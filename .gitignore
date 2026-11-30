@@ -9,3 +9,4 @@ local.properties
 __pycache__/
 .speech-source/
 app/src/main/assets/ai/qwen-q4.part*
+app/src/main/assets/topic-library.bin

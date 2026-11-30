@@ -8,8 +8,8 @@ android {
         minSdk 26
         testInstrumentationRunner 'studio.tingye.reader.SlovoChecks'
         targetSdk 34
-        versionCode 14
-        versionName '0.11.0'
+        versionCode 15
+        versionName '0.12.0'
     }
     def devKey = new File(System.getenv('LOCALAPPDATA') ?: '.', 'Tingye/keys/development.jks')
     signingConfigs {
@@ -29,3 +29,23 @@ dependencies {
     implementation files('libs/tesseract4android-4.9.0.aar', 'libs/sherpa-onnx-1.12.17.aar')
     implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.20'
 }
+
+// Reassemble the published dictionary snapshot without a network dependency during builds.
+def vocabularyParts = fileTree('../tools/vocabulary-parts') { include 'catalog-*.part' }
+def vocabularyAsset = file('src/main/assets/topic-library.bin')
+def prepareVocabulary = tasks.register('prepareTopicVocabulary') {
+    inputs.files(vocabularyParts)
+    outputs.file(vocabularyAsset)
+    doLast {
+        def ordered = vocabularyParts.files.sort { it.name }
+        if (ordered.isEmpty()) throw new GradleException("Vocabulary snapshot missing")
+        def temporary = new File(vocabularyAsset.parentFile, vocabularyAsset.name + '.tmp')
+        try {
+            temporary.withOutputStream { stream -> ordered.each { part -> part.withInputStream { stream << it } } }
+            java.nio.file.Files.move(temporary.toPath(), vocabularyAsset.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            if (temporary.exists()) temporary.delete()
+        }
+    }
+}
+tasks.named('preBuild').configure { dependsOn(prepareVocabulary) }

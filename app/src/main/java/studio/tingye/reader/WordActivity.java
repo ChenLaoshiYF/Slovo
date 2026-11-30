@@ -25,6 +25,7 @@ public final class WordActivity extends PaperActivity {
   Voice voice;
   private final DictionaryDetails details=new DictionaryDetails(this);
   private final AppUpdates updates=new AppUpdates(this);
+  final TopicLibrary topics=new TopicLibrary(this);
   final StudyDesk desk=new StudyDesk(this);
   String screen = "desk", query = "", detailFrom = "search", attachKey = "";
   String quoteFrom = "home";
@@ -67,6 +68,7 @@ public final class WordActivity extends PaperActivity {
 
     if (state != null) {
       desk.restore(state);
+      topics.restore(state);
       roleChat.restore(state);
       quoteFrom = state.getString("quoteFrom", "home");
       labFrom = state.getString("labFrom", "home");
@@ -146,6 +148,7 @@ public final class WordActivity extends PaperActivity {
   public void onSaveInstanceState(Bundle b) {
     super.onSaveInstanceState(b);
     desk.save(b);
+    topics.save(b);
     roleChat.save(b);
     b.putString("screen", screen);
     b.putString("quoteFrom", quoteFrom);
@@ -217,6 +220,7 @@ public final class WordActivity extends PaperActivity {
   }
 
   private void returnToParent() {
+    if(screen.equals("library")){topics.back();return;}
     if(desk.back())return;
     if(StudyDesk.module(screen)>=0 || screen.equals("role_chat")){show("desk");return;}
     if(screen.equals("desk")){super.onBackPressed();return;}
@@ -282,7 +286,7 @@ public final class WordActivity extends PaperActivity {
     boolean sub =
         (StudyDesk.module(next)>=0 || next.equals("role_chat")) || next.equals("detail")
             || next.equals("settings")
-            || next.equals("bookwords")
+            || next.equals("library") || next.equals("bookwords")
             || next.equals("portrait")
             || next.equals("quotes")
             || next.equals("lab") || next.equals("memory") || next.equals("appearance") || next.equals("keepsakes")
@@ -301,6 +305,7 @@ public final class WordActivity extends PaperActivity {
                         : next.equals("settings")
                             ? "设置"
                             : next.equals("bookwords") ? lex.book(listBook).title : "词条";
+    if(next.equals("library"))name=topics.title();
     if(next.equals("desk")) name="学习";
     if(StudyDesk.module(next)>=0)name=StudyDesk.TITLES[StudyDesk.module(next)];
     if (next.equals("portrait")) name = "我的粒子像";
@@ -351,6 +356,7 @@ public final class WordActivity extends PaperActivity {
       case "ai_translate": ai.translation(); break;
       case "role_chat": roleChat.render(); break;
       case "keepsakes": notebook.collection(); break;
+      case "library": topics.render(); break;
       case "shelf":
         shelf();
         break;
@@ -744,7 +750,9 @@ public final class WordActivity extends PaperActivity {
     metric(counts, "待学新词", data.newRemaining());
     metric(counts, "已练过", data.todayCount());
     add(body, counts, -2);
-    section("我的词库", (lex.books.size()-1) + " 册 · 分级词表");
+    topics.shelf();
+    LinearLayout booksPane=secondary();
+    section(booksPane,"我的词库", (lex.books.size()-1) + " 册 · 分级词表");
     String[] groups = {"", "travel", "university", "modern", "school", "four", "six", "mine"};
     String[] labels = {"全部系列", "走遍俄罗斯", "东方大学俄语", "新一代大学俄语", "中学与高考",
         "大学俄语四级", "大学俄语六级", "我的生词本"};
@@ -752,10 +760,10 @@ public final class WordActivity extends PaperActivity {
     picker.setContentDescription("按系列找书");
     picker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, labels));
     picker.setSelection(shelfSeries);
-    add(body, picker, 50);
+    add(booksPane, picker, 50);
     LinearLayout catalog = box(true);
     if(tablet())row(body,"继续斩词",lex.book(data.plan).title,R.drawable.s_book,()->show("home"));
-    add(body,catalog,-2);
+    add(booksPane,catalog,-2);
     shelfBooks(catalog, groups[shelfSeries], groups, labels);
     picker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
       @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view,
@@ -779,7 +787,8 @@ public final class WordActivity extends PaperActivity {
     catalog.removeAllViews();
     String previous = "";
     int width=getResources().getConfiguration().screenWidthDp;
-    int columns=width>=1100?4:width>=840?3:width>=600?2:1;
+    int paneWidth=width>=840?(width-72)/2:width-40;
+    int columns=Math.max(1,Math.min(4,paneWidth/250));
     LinearLayout shelfRow=null;int inRow=0;
     for (Lexicon.Book b : lex.books) {
       if (!series.isEmpty() && !b.series.equals(series)) continue;
@@ -1383,6 +1392,16 @@ public final class WordActivity extends PaperActivity {
               () -> {
                 try {
                   List<Lexicon.Word> found = lex.search(q, false);
+                  if(!found.isEmpty() && !topics.isPrepared()) {
+                    List<Lexicon.Word> first=new ArrayList<>(found);
+                    ui.post(()->{
+                      if(seq!=searchGeneration || !screen.equals("search") || isDestroyed())return;
+                      matches.removeAllViews();subhead(matches,"搜索结果");
+                      for(Lexicon.Word item:first)row(matches,item.ru,brief(item.zh),R.drawable.s_book,()->open(item,"search"));
+                    });
+                  }
+                  try { topics.extendSearch(q,found); }
+                  catch(IOException e){if(found.isEmpty())throw e; android.util.Log.w("Slovo","Additional vocabulary",e);}
                   ui.post(
                       () -> {
                         if (seq != searchGeneration || !screen.equals("search") || isDestroyed())
@@ -1546,6 +1565,7 @@ public final class WordActivity extends PaperActivity {
     io.execute(()->{
       try {
         List<Lexicon.Word> found=lex.search(term,true);
+        topics.extendExact(term,found);
         if(found.isEmpty() && term.matches("(?s).*\\p{IsHan}.*"))found=lex.search(term,false);
         List<Lexicon.Word> results=found;
         ui.post(()->{
@@ -1710,6 +1730,7 @@ public final class WordActivity extends PaperActivity {
             ArrayList<String> unknown = new ArrayList<>();
             for (String token : selected) {
               List<Lexicon.Word> options = lex.search(token, true);
+              topics.extendExact(token,options);
               if (options.isEmpty()) unknown.add(token);
               else {
                 Lexicon.Word w = options.get(0);
@@ -2046,6 +2067,9 @@ public final class WordActivity extends PaperActivity {
                 getAssets().open("photography.json"), java.nio.charset.StandardCharsets.UTF_8))) {
       JSONObject meta = new JSONObject(reader.readLine());
       JSONArray works = meta.getJSONArray("scenes"), books = meta.getJSONArray("books");
+      section("分类词库来源","");
+      credit("俄语维基词典","Wiktionary 贡献者 · Kaikki / CC BY-SA 4.0","https://kaikki.org/ruwiktionary/");
+      credit("考试分级词表","OpenRussian · CC BY-SA","https://en.openrussian.org/dictionary-data");
       section("风景摄影", "裁切、缩放与模糊处理");
       for (int i = 0; i < works.length(); i++) {
         JSONObject item = works.getJSONObject(i);
@@ -2270,6 +2294,7 @@ public final class WordActivity extends PaperActivity {
               () -> saveWords(Collections.singletonList(w), Collections.emptyList())),
           -2);
     }
+    topics.dictionaryNote(w,body);
     details.render(w);
     if (!lex.core.containsKey(w.k) && !w.pos.equals("自录词")) {
       gap(body, 22);
@@ -2488,6 +2513,7 @@ public final class WordActivity extends PaperActivity {
     if (voice != null) voice.close();
     io.execute(
         () -> {
+          topics.close();
           details.close();
           if (lex != null) lex.close();
           if (data != null) data.close();

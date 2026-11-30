@@ -1,0 +1,12 @@
+分类词库与俄语大词典
+俄语维基词典、英语维基词典与中文维基词典的俄语部分，通过 Kaikki / Wiktextract 整理。原作者为各词条历史页所列 Wikimedia 贡献者。保留原词目拼写并归并检索键，提取语域、语义分类与释义，组合成离线索引，改编词典数据按 CC BY-SA 4.0 分享。许可正文见同目录 CC-BY-SA-4.0.txt。
+https://kaikki.org/ruwiktionary/Русский/index.html
+https://kaikki.org/dictionary/Russian/index.html
+https://kaikki.org/zhwiktionary/
+https://ru.wiktionary.org/
+俄文版快照为 2026-11-01 数据。完整词目保留大小写及 ё，应用跨词典查询会归并大小写、重音和 е/ё。同形词共用检索入口。释义由原词典提供，有些词目只有词形说明，部分词目原文未提供释义。
+A1–C2 来自 OpenRussian 公开的分级列表。不是 ТРКИ 官方考试大纲。原贡献者、许可与各级数据见 https://en.openrussian.org/dictionary-data 和 https://en.openrussian.org/list/all?level=B1 。同拼写的重复分级记录按应用检索键合并。
+地方用语结合词典中的地域标记，以及 Gramota、Yandex 的地域用词研究；中文说明和语法示例由词汐编写。
+https://gramota.ru/journal/monologi/ya-kupila-sotnyu-mukh-regionalizmy-u-kotorykh-net-analogov
+https://yandex.ru/company/researches/2013/ya_regional_words
+源代码、分类规则与学习例句见项目 tools/build_vocabulary.py、tools/russian_vocabulary.py、tools/vocabulary-content.txt 与 tools/fetch_exam_lists.py。

@@ -33,10 +33,47 @@ final class DeskChecks {
         if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){EditText e=edit(g.getChildAt(i));if(e!=null)return e;}}
         return null;
     }
+    void waitFor(String label)throws Exception{
+        for(int i=0;i<250;i++){
+            java.util.concurrent.atomic.AtomicBoolean found=new java.util.concurrent.atomic.AtomicBoolean();
+            main(()->found.set(find(a.shell,label)!=null));
+            if(found.get())return;
+            Thread.sleep(100);
+        }
+        throw new AssertionError("timed out: "+label);
+    }
+    void topicLibrary()throws Exception{
+        main(()->{a.show("shelf");click("考试专区");});
+        waitFor("B2 分级词表");
+        main(()->click("B2 分级词表"));waitFor("978 条");
+        main(()->click("下一页"));waitFor("第 2 / 62 页");
+        main(()->click("练习这一组"));waitFor("看释义");
+        main(()->click("看释义"));waitFor("加入生词本");main(()->click("下一个"));waitFor("看释义");
+        main(()->{a.onBackPressed();a.onBackPressed();a.onBackPressed();click("专业区");});
+        waitFor("建筑与施工");main(()->click("建筑与施工"));waitFor("несущая стена");
+        main(()->click("несущая стена"));check(a.shown.zh.contains("承重墙"),"architecture sense");
+        main(()->{a.onBackPressed();a.onBackPressed();a.onBackPressed();click("语法句型");});
+        waitFor("格与动词搭配");main(()->click("格与动词搭配"));waitFor("Я пишу карандашом.");
+        main(()->click("Я пишу карандашом."));check(a.shown.zh.contains("第五格"),"case example");
+        main(()->{a.onBackPressed();a.onBackPressed();a.onBackPressed();click("地方俚语区");});
+        waitFor("西伯利亚");main(()->click("西伯利亚"));waitFor("мультифора");
+        main(()->click("мультифора"));check(a.shown.zh.contains("文件保护袋"),"regional sense");
+        main(()->{a.onBackPressed();a.onBackPressed();a.onBackPressed();click("大词典");});
+        waitFor("名词");main(()->click("名词"));waitFor("练习这一组");main(()->a.onBackPressed());
+        waitFor("俄语维基词典 · 完整词目");main(()->click("俄语维基词典 · 完整词目"));waitFor("474446 条");
+        main(()->{edit(a.body).setText("архитект");click("在本组查找");});waitFor("архитектор");
+        main(()->click("архитектор"));check(a.shown.zh.contains("俄释"),"offline Russian article");
+        java.util.ArrayList<Lexicon.Word> entries=new java.util.ArrayList<>();
+        a.topics.extendSearch("теплообменник",entries);
+        check(!entries.isEmpty() && entries.get(0).k.equals("теплообменник"),"search exact first");
+        main(()->a.finish());
+    }
+
     void run(String suite)throws Exception{
         a=(WordActivity)test.startActivitySync(new Intent(test.getTargetContext(),WordActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         for(int i=0;i<250&&a.data==null;i++)Thread.sleep(80);
         check(a.data!=null,"database ready");
+        if(suite.equals("topics")){topicLibrary();return;}
         if(suite.equals("packs")){models();return;}
         if(suite.equals("feed")){feed();return;}
         if(suite.equals("ask")){ask();return;}
