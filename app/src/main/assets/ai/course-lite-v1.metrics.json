@@ -1,0 +1,23 @@
+{
+  "base_sha256": "7671c0c304e6ce5a7fc577bcb12aba01e2c155cc2efd29b2213c95b18edaf6ed",
+  "train_pairs": 576,
+  "held_out_pairs": 48,
+  "seed": 1837,
+  "rank": 8,
+  "steps": 192,
+  "metrics": [
+    "ru_zh_token_nll",
+    "zh_ru_token_nll",
+    "teaching_token_nll"
+  ],
+  "before": [
+    2.7443,
+    1.9084,
+    2.4518
+  ],
+  "after": [
+    1.925,
+    1.7267,
+    1.1981
+  ]
+}

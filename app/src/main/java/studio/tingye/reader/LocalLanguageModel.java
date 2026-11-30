@@ -75,11 +75,11 @@ final class LocalLanguageModel {
     return respond(context,prompt,tokens,false);
   }
 
-  private static synchronized File adapter(Context context) throws IOException {
-    File target=new File(context.getNoBackupFilesDir(),"ru-zh-v2.gguf");
+  private static synchronized File adapter(Context context,String name) throws IOException {
+    File target=new File(context.getNoBackupFilesDir(),name);
     if(target.isFile())return target;
     File tmp=new File(target.getPath()+".part");
-    try(InputStream in=context.getAssets().open("ai/ru-zh-v2.gguf");
+    try(InputStream in=context.getAssets().open("ai/"+name);
         FileOutputStream out=new FileOutputStream(tmp)) {
       byte[] buf=new byte[65536];int n;
       while((n=in.read(buf))!=-1)out.write(buf,0,n);
@@ -90,14 +90,22 @@ final class LocalLanguageModel {
 
   private static String respond(Context context,String prompt,int tokens,boolean translate) throws IOException {
     if(!loadLibrary()) throw new IOException("模型不支持此系统架构");
-    File model=prepare(context);
+    CourseModels.Pack pack=CourseModels.active(context);
+    File model=pack==null?prepare(context):pack.ready(context);
     if(Thread.currentThread().isInterrupted()) throw new IOException("已取消");
-    prompt += "<|im_start|>assistant\n<think>\n\n</think>\n\n";
+    prompt += "<|im_start|>assistant\n"+(pack==null?"<think>\n\n</think>\n\n":"");
     int threads=Math.max(1,Math.min(3,Runtime.getRuntime().availableProcessors()-1));
-    byte[] result=infer(model.getPath().getBytes(StandardCharsets.UTF_8),
-        prompt.getBytes(StandardCharsets.UTF_8),threads,tokens,translate?adapter(context).getPath().getBytes(StandardCharsets.UTF_8):null);
+    String weights=pack!=null?pack.adapterName():translate?"ru-zh-v2.gguf":null;
+    byte[] result=run(model,prompt,threads,tokens,weights==null?null:adapter(context,weights));
     if(result==null) throw new IOException("端侧模型暂未生成文字");
     return new String(result,StandardCharsets.UTF_8).replaceAll("(?s)<think>.*?</think>", "").replaceAll("(?i)\\s*/(?:no(?:_think)?|think)\\s*$","").trim();
+  }
+
+  private static String runningPath="";
+  private static synchronized byte[] run(File model,String prompt,int threads,int tokens,File adapter) {
+    if(!runningPath.equals(model.getPath())){release();runningPath=model.getPath();}
+    return infer(runningPath.getBytes(StandardCharsets.UTF_8),prompt.getBytes(StandardCharsets.UTF_8),threads,tokens,
+        adapter==null?null:adapter.getPath().getBytes(StandardCharsets.UTF_8));
   }
 
   private static synchronized File prepare(Context context) throws IOException {

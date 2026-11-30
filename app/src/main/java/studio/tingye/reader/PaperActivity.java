@@ -36,7 +36,7 @@ abstract class PaperActivity extends Activity {
   private int activeTab = -1;
   private final ImageView[] tabIcons = new ImageView[PaperActivity.TAB_IDS.length];
   private final TextView[] tabLabels = new TextView[PaperActivity.TAB_IDS.length];
-  static final String[] TAB_IDS = {"role_chat", "home", "shelf", "search", "atlas"};
+  static final String[] TAB_IDS = {"desk", "home", "shelf", "search", "atlas"};
   static final PathInterpolator SETTLE = new PathInterpolator(.18f, .78f, .22f, 1f);
   static final PathInterpolator RELEASE = new PathInterpolator(.18f, 1.24f, .30f, 1f);
   ScrollView scroll;
@@ -52,6 +52,8 @@ abstract class PaperActivity extends Activity {
     if(getResources().getConfiguration().screenWidthDp<840)return body;
     workspace.getLayoutParams().width=-1;
     workspace.requestLayout();
+    scroll.setFillViewport(true);
+    sideScroll.setFillViewport(true);
     sideScroll.setVisibility(View.VISIBLE);
     return sideBody;
   }
@@ -435,11 +437,13 @@ abstract class PaperActivity extends Activity {
     workspace=box(false);
     workspace.setGravity(Gravity.TOP);
     int width=getResources().getConfiguration().screenWidthDp;
+    if(width>=840)readingArea.setBackgroundColor(0xbcdee8e1);
     FrameLayout.LayoutParams columns=new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER_HORIZONTAL);
     readingArea.addView(workspace,columns);
     workspace.addView(scroll,new LinearLayout.LayoutParams(0,-1,1));
     body = box(true);
-    pad(body,12,3,12,16);
+    int gutter=width>=840?18:12;
+    pad(body,gutter,width>=840?10:3,gutter,16);
     body.setBackground(TideControls.surface(this,0xe9faf8ef,0xe2f2f3e9,16,0x79ffffff));
     FrameLayout.LayoutParams sheet=new FrameLayout.LayoutParams(-1,-2);
     sheet.setMargins(dp(8),dp(7),dp(8),dp(8));
@@ -447,12 +451,12 @@ abstract class PaperActivity extends Activity {
     sideScroll=new ScrollView(this);
     sideScroll.setVerticalScrollBarEnabled(false);
     sideBody=box(true);
-    pad(sideBody,16,12,16,20);
+    pad(sideBody,gutter,10,gutter,16);
     sideBody.setBackground(TideControls.surface(this,0xe9faf8ef,0xe2f2f3e9,16,0x79ffffff));
     FrameLayout.LayoutParams sideSheet=new FrameLayout.LayoutParams(-1,-2);
-    sideSheet.setMargins(dp(4),dp(7),dp(8),dp(8));
+    sideSheet.setMargins(dp(8),dp(7),dp(8),dp(8));
     sideScroll.addView(sideBody,sideSheet);
-    workspace.addView(sideScroll,new LinearLayout.LayoutParams(0,-1,.85f));
+    workspace.addView(sideScroll,new LinearLayout.LayoutParams(0,-1,1f));
     sideScroll.setVisibility(View.GONE);
   }
 
@@ -476,7 +480,7 @@ abstract class PaperActivity extends Activity {
       add(root, tabTrack, 64);
       nav = box(false);
       tabTrack.addView(nav, new FrameLayout.LayoutParams(-1, -1));
-      String[] titles = {"对话", "斩词", "词库", "搜词", "我的"};
+      String[] titles = {"学习", "斩词", "词库", "搜词", "我的"};
       int[] icons = {R.drawable.s_book, R.drawable.s_home, R.drawable.s_shelf, R.drawable.s_search, R.drawable.s_orb};
       for (int i = 0; i < TAB_IDS.length; i++) {
         final int index = i;

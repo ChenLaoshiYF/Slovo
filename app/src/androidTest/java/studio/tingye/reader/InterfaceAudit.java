@@ -27,7 +27,7 @@ final class InterfaceAudit {
     a=(WordActivity)test.startActivitySync(new Intent(test.getTargetContext(),WordActivity.class)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     for(int i=0;i<100 && a.data==null;i++)Thread.sleep(100);
-    for(String page:new String[]{"role_chat","home","shelf","search","atlas","portrait","memory","lab","bookwords","detail",
+    for(String page:new String[]{"desk","course","radio","puzzle","cases","readings","role_chat","home","shelf","search","atlas","portrait","memory","lab","bookwords","detail",
         "settings","quotes","keepsakes","appearance","reminder_settings","assistant","ai_translate","ai_settings","updates","credits"}){
       main(()->{
         switch(page){
@@ -57,6 +57,7 @@ final class InterfaceAudit {
           inspect(a.shell,"revealed review");
         });
         capture("review");
+        boolean[] personal={false};
         main(()->{
           android.database.sqlite.SQLiteDatabase db=a.data.getWritableDatabase();db.beginTransaction();
           try {
@@ -65,13 +66,19 @@ final class InterfaceAudit {
               if(previous.equals(a.quizKey) || described(a.shell,"朗读例句")!=null)
                 throw new AssertionError("stale example on next card");
               a.reveal(4);
-              if(described(a.shell,"朗读例句")==null)throw new AssertionError("next card missing example");
+              personal[0]=!a.lex.reviewEvidence.has(a.quizKey);
+              if(!personal[0]&&described(a.shell,"朗读例句")==null)throw new AssertionError("missing built-in example "+a.quizKey);
             }
           }finally{db.endTransaction();}
         });
+        if(personal[0]){
+          boolean[] ready={false};
+          for(int tries=0;tries<60&&!ready[0];tries++){Thread.sleep(80);main(()->ready[0]=described(a.shell,"朗读例句")!=null||described(a.shell,"请俄语老师举例")!=null);}
+          if(!ready[0])throw new AssertionError("personal word has no example or tutor action");
+        }
       }
     }
-    android.util.Log.i("SlovoChecks","LAYOUT tested 20 screens, "+controls+" measured buttons");
+    android.util.Log.i("SlovoChecks","LAYOUT tested 26 screens, "+controls+" measured buttons");
     roles();
     keyboard();
   }
@@ -119,10 +126,16 @@ final class InterfaceAudit {
     int[] before=new int[2],after=new int[2];
     main(()->{
       described(a.shell,"发送").getLocationOnScreen(before);
-      input.requestFocus();
-      ((android.view.inputmethod.InputMethodManager)a.getSystemService("input_method")).showSoftInput(input,1);
     });
-    Thread.sleep(900);
+    Rect hit=new Rect();main(()->input.getGlobalVisibleRect(hit));
+    long now=android.os.SystemClock.uptimeMillis();
+    for(int action:new int[]{android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP}){
+      android.view.MotionEvent e=android.view.MotionEvent.obtain(now,android.os.SystemClock.uptimeMillis(),action,hit.centerX(),hit.centerY(),0);
+      e.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);test.sendPointerSync(e);e.recycle();
+    }
+    if(android.os.Build.VERSION.SDK_INT>=30){boolean[] visible={false};
+      for(int i=0;i<60&&!visible[0];i++){Thread.sleep(100);main(()->visible[0]=input.getRootWindowInsets().isVisible(android.view.WindowInsets.Type.ime()));}
+    }else Thread.sleep(900);
     int[] typed=new int[2];
     main(()->{
       if(android.os.Build.VERSION.SDK_INT>=30 && !input.getRootWindowInsets().isVisible(android.view.WindowInsets.Type.ime()))

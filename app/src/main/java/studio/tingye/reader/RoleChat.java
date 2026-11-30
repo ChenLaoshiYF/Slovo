@@ -353,6 +353,11 @@ final class RoleChat {
     scroll.post(()->{ if(scroll==a.scroll && messages!=null)scroll.scrollTo(0,scroll.getChildAt(0).getHeight()); });
   }
 
+  void ask(String message) {
+    leave();role=Role.TUTOR;rooms.get(role).draft=message;
+    a.show("role_chat");if(!generating)send();
+  }
+
   void fromWord(String word) {
     leave();role=Role.TUTOR;
     rooms.get(role).draft="请教我 "+word+" 的意思和用法，并给一句简单俄语例句。";

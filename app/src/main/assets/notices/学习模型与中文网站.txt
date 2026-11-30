@@ -1,0 +1,8 @@
+轻量底座 Qwen2.5-0.5B-Instruct，Q4_0。作者 Qwen Team，Apache License 2.0。
+https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67
+增强底座 Qwen2.5-1.5B-Instruct，取自 Ollama library/qwen2.5:1.5b 的 GGUF 模型层。作者 Qwen Team，Apache License 2.0。
+https://ollama.com/library/qwen2.5:1.5b
+https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+底座文件未经修改。词汐的两套学习 LoRA 权重以 GGUF 适配器形式与底座配合，训练使用随应用发布的 Tatoeba 俄汉句对，参见原句库许可与署名。原句作者与链接可从原句库记录追溯。训练工具、任务指令和语序训练题由本项目编写。
+网站的贝加尔湖横幅摄影 Sergey Pesterev，原图 https://www.pexels.com/photo/8784370/ ，按 Pexels License 裁切并转换 WebP。手机词卡截图来自词汐，背景摄影原图 https://www.pexels.com/photo/9149214/ 。https://www.pexels.com/license/
+

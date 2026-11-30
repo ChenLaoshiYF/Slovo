@@ -1,24 +1,24 @@
 {
   "package": "studio.tingye.reader",
-  "versionCode": 13,
-  "versionName": "0.10.1",
+  "versionCode": 14,
+  "versionName": "0.11.0",
   "minSdk": 26,
-  "notes": "斩词查看释义即可阅读、朗读双语例句。7,219 个内置学习词配有国际音标。书架恢复原书封面，优化按钮对齐、键盘和俄语角色对话。",
+  "notes": "词汐 0.11.0。首页书框支持查词和问 AI。新增中文学俄语闯关、听力电台、拼句台、格的用法、城市读本。手机 AI 新增两档经过俄汉语料微调的模型。多数安卓手机和平板请选择 Slovo-ARM64.apk。",
   "assets": {
     "arm64-v8a": {
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.10.1/Slovo-ARM64.apk",
-      "sha256": "6bd54fa54e8adc51d50ae1a4fda4f040c002ed0aad37abdc3628d088de21ced6",
-      "size": 538798145
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.11.0/Slovo-ARM64.apk",
+      "sha256": "1bae016841abd8a38ef95d2a40b555308cc0c49d9765e58bf6365de413475313",
+      "size": 539888371
     },
     "armeabi-v7a": {
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.10.1/Slovo-ARM32.apk",
-      "sha256": "a68ba36b694a317453634cb015995374d7d6aa9c2998c8ca9c8af1fe865cb437",
-      "size": 527464289
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.11.0/Slovo-ARM32.apk",
+      "sha256": "6c96169b3d4f371a0dfa27d62859728ff5cb8839a68d4c81ba6e215eaf72d0d9",
+      "size": 528554515
     },
     "x86_64": {
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.10.1/Slovo-x86_64.apk",
-      "sha256": "174d55c49431e266dbb51611c82c8bb9b1c9f9a9706f05b464e4637922c55972",
-      "size": 542439299
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.11.0/Slovo-x86_64.apk",
+      "sha256": "2231d7d17ce61e4787d7285e2bd26061a09164bd0a95ff9a67f59b63e0cfb900",
+      "size": 543529525
     }
   }
 }

@@ -268,7 +268,8 @@ final class SceneryPane extends View {
       int[] colors;
       if(level==HEADER) colors=new int[]{0xf3fafbf3,0xdef1f6eb,0x72e9f3e9};
       else if(level==TABS) colors=new int[]{0xd0f9faef,0xbcecf4e8,0xe3f2f5ec};
-      else if((level==SHEET||level==SIDE_SHEET)) colors=new int[]{0xd5faf9f0,0xc6f6f6ed,0xcbf1f4ea};
+      else if(level==SHEET||level==SIDE_SHEET) colors=getResources().getConfiguration().screenWidthDp>=840
+            ?new int[]{0xf3f8faf4,0xe6eff4ed,0xe6edf3ed}:new int[]{0xd5faf9f0,0xc6f6f6ed,0xcbf1f4ea};
       else colors=new int[]{0x84fbfcf2,0xa6e7f0e5,0xc5f3f6ed};
       tint=level==HEADER
           ? new LinearGradient(panel.left,panel.top,panel.right,panel.top,colors,

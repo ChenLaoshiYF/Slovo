@@ -37,10 +37,14 @@ final class AiPanel {
 
   void settings() {
     a.gap(a.body,12);
-    a.section("手机模型","Qwen3 · 0.6B");
+    CourseModels.Pack current=CourseModels.active(a);
+    a.section("手机模型",current==null?"标准 · 0.6B":current.label);
     a.settingSwitch("启用手机 AI","可在离线时生成短建议和试译俄语句子。首次启用后使用时会准备模型文件。",
         LocalLanguageModel.ENABLED);
     a.gap(a.body,15);
+    a.row(a.body,"模型档位",CourseModels.title(prefs().getString("desk.model",CourseModels.AUTO)),R.drawable.s_gear,()->CourseModels.menu(a));
+    for(CourseModels.Pack pack:CourseModels.Pack.values())CourseModels.row(a,pack);
+    a.row(a.body,"从文件导入模型","可使用从电脑传来的词汐模型包",R.drawable.s_book,()->CourseModels.pick(a));
     a.section("自带 API","");
     CloudAi.Provider provider=CloudAi.selected(prefs());
     String model=CloudAi.model(prefs(),provider);

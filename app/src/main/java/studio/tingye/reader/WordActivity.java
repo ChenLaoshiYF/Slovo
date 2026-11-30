@@ -25,7 +25,8 @@ public final class WordActivity extends PaperActivity {
   Voice voice;
   private final DictionaryDetails details=new DictionaryDetails(this);
   private final AppUpdates updates=new AppUpdates(this);
-  String screen = "role_chat", query = "", detailFrom = "search", attachKey = "";
+  final StudyDesk desk=new StudyDesk(this);
+  String screen = "desk", query = "", detailFrom = "search", attachKey = "";
   String quoteFrom = "home";
   String labFrom = "home", restoredQuiz = "", bookQuery = "";
   int restoredAnswer = -1, detailScroll, bookFilter;
@@ -65,6 +66,7 @@ public final class WordActivity extends PaperActivity {
     layout("", false, null, null);
 
     if (state != null) {
+      desk.restore(state);
       roleChat.restore(state);
       quoteFrom = state.getString("quoteFrom", "home");
       labFrom = state.getString("labFrom", "home");
@@ -143,6 +145,7 @@ public final class WordActivity extends PaperActivity {
   @Override
   public void onSaveInstanceState(Bundle b) {
     super.onSaveInstanceState(b);
+    desk.save(b);
     roleChat.save(b);
     b.putString("screen", screen);
     b.putString("quoteFrom", quoteFrom);
@@ -214,6 +217,9 @@ public final class WordActivity extends PaperActivity {
   }
 
   private void returnToParent() {
+    if(desk.back())return;
+    if(StudyDesk.module(screen)>=0 || screen.equals("role_chat")){show("desk");return;}
+    if(screen.equals("desk")){super.onBackPressed();return;}
     if (screen.equals("detail")) {
       int y = detailScroll;
       show(detailFrom);
@@ -228,7 +234,7 @@ public final class WordActivity extends PaperActivity {
     else if (screen.equals("lab")) { if (!lab.back()) show(labFrom); }
     else if (screen.equals("assistant")) show(assistantFrom);
     else if (screen.equals("ai_translate")) show("assistant");
-    else if (screen.equals("role_chat")) super.onBackPressed();
+    else if (screen.equals("search")) show("desk");
     else if (screen.equals("ai_settings")) ai.back();
     else if (screen.equals("memory")) { if (!memory.back()) show("atlas"); }
     else if (screen.equals("settings") || screen.equals("portrait")) show("atlas");
@@ -249,6 +255,7 @@ public final class WordActivity extends PaperActivity {
   void show(String next) {
     if (data == null) return;
     String from = screen;
+    if(from.equals("desk"))desk.remember();
     if (from.equals("role_chat") && !from.equals(next)) roleChat.leave();
     if (!next.equals("home") && !next.equals("quiz") && !next.equals("done")) historyOffset=-1;
     if (from.startsWith("ai_") && !from.equals(next)) ai.leave();
@@ -273,7 +280,7 @@ public final class WordActivity extends PaperActivity {
     place = Math.floorMod(Calendar.getInstance().get(Calendar.DAY_OF_YEAR), FieldArt.LAND.length);
     if (screen.equals("portrait") || screen.equals("atlas")) place = 4;
     boolean sub =
-        next.equals("detail")
+        (StudyDesk.module(next)>=0 || next.equals("role_chat")) || next.equals("detail")
             || next.equals("settings")
             || next.equals("bookwords")
             || next.equals("portrait")
@@ -294,6 +301,8 @@ public final class WordActivity extends PaperActivity {
                         : next.equals("settings")
                             ? "设置"
                             : next.equals("bookwords") ? lex.book(listBook).title : "词条";
+    if(next.equals("desk")) name="学习";
+    if(StudyDesk.module(next)>=0)name=StudyDesk.TITLES[StudyDesk.module(next)];
     if (next.equals("portrait")) name = "我的粒子像";
     if (next.equals("quotes")) name = "俄语明信片";
     if (next.equals("credits")) name = "摄影与书目";
@@ -326,6 +335,8 @@ public final class WordActivity extends PaperActivity {
       bar.addView(change, -2, dp(48));
     }
     switch (next) {
+      case "desk": desk.home(); break;
+      case "course": case "radio": case "puzzle": case "cases": case "readings": desk.render(StudyDesk.module(next)); break;
       case "updates": updates.render(); break;
       case "lab":
         if (lab == null) lab = new StudyLab(this);
@@ -608,6 +619,8 @@ public final class WordActivity extends PaperActivity {
     });
   }
 
+  void askFromDesk(String message){roleChat.ask(message);}
+
   void openTutor(String word) { roleChat.fromWord(word); }
 
   void openAiSettings(String from) { ai.open(from); }
@@ -741,14 +754,8 @@ public final class WordActivity extends PaperActivity {
     picker.setSelection(shelfSeries);
     add(body, picker, 50);
     LinearLayout catalog = box(true);
-    LinearLayout library=secondary();
-    if(library!=body) {
-      Lexicon.Book current=lex.book(data.plan);
-      section("正在学","");
-      add(body,serif(current.title,23,ink),-2);
-      add(body,action("继续斩词",R.drawable.s_arrow,true,()->show("home")),-2);
-    }
-    add(library, catalog, -2);
+    if(tablet())row(body,"继续斩词",lex.book(data.plan).title,R.drawable.s_book,()->show("home"));
+    add(body,catalog,-2);
     shelfBooks(catalog, groups[shelfSeries], groups, labels);
     picker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
       @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view,
@@ -771,15 +778,18 @@ public final class WordActivity extends PaperActivity {
   private void shelfBooks(LinearLayout catalog, String series, String[] groups, String[] labels) {
     catalog.removeAllViews();
     String previous = "";
+    int width=getResources().getConfiguration().screenWidthDp;
+    int columns=width>=1100?4:width>=840?3:width>=600?2:1;
+    LinearLayout shelfRow=null;int inRow=0;
     for (Lexicon.Book b : lex.books) {
       if (!series.isEmpty() && !b.series.equals(series)) continue;
       if (!b.series.equals(previous)) {
         int index = java.util.Arrays.asList(groups).indexOf(b.series);
         if (index > 0) section(catalog, labels[index], "");
-        previous = b.series;
+        previous = b.series;inRow=0;
       }
       LinearLayout r = box(false);
-      click(r, paper, 3, 0, () -> choose(b));
+      click(r, columns==1?paper:0xfff5f5ee, columns==1?3:14, columns==1?0:0x5595a89c, () -> choose(b));
       pad(r, 11, 9, 11, 9);
       ImageView cover = new ImageView(this);
       cover.setImageBitmap(FieldArt.bitmap(getResources(), coverResource(b)));
@@ -815,8 +825,13 @@ public final class WordActivity extends PaperActivity {
       }
       wide(r, t);
       sym(r, R.drawable.s_arrow, muted, 15);
-      add(catalog, r, -2);
-      rule(catalog);
+      if(columns==1){add(catalog,r,-2);rule(catalog);}
+      else{
+        if(inRow==0){shelfRow=box(false);shelfRow.setWeightSum(columns);add(catalog,shelfRow,-2);gap(catalog,8);}
+        LinearLayout.LayoutParams tile=new LinearLayout.LayoutParams(0,-1,1);
+        tile.setMargins(dp(3),0,dp(3),0);shelfRow.addView(r,tile);
+        inRow=(inRow+1)%columns;
+      }
     }
   }
 
@@ -981,6 +996,12 @@ public final class WordActivity extends PaperActivity {
     LinearLayout buttons = answerDock;
     wordFace.setClickable(answer == -1);
     if (answer == -1) {
+      if(getResources().getConfiguration().screenWidthDp>=840){
+        section(answerPanel,"今天的练习","");
+        LinearLayout summary=box(false);summary.setBackground(surface(0xffe6efe8,14,0));pad(summary,6,13,6,13);
+        metric(summary,"已练习",data.todayCount());metric(summary,"待复习",data.due());metric(summary,"待学新词",data.newRemaining());
+        add(answerPanel,summary,-2);gap(answerPanel,12);
+      }
       row(answerPanel,"学习助手","按可用时间安排今天的词",R.drawable.s_orb,()->openAssistant("home"));
 
       row(answerPanel, "专项练习", "听音、拼写与词形", R.drawable.s_book, () -> openLab("home"));
@@ -1282,6 +1303,13 @@ public final class WordActivity extends PaperActivity {
     gap(photoTools, 8);
     wide(photoTools, action("从相册选", R.drawable.s_image, false, () -> pick(PHOTO)));
     add(body, photoTools, -2);
+    if(getResources().getConfiguration().screenWidthDp>=840){
+      gap(body,16);section(body,"按词形查","");
+      String[][] forms={{"иду","我走 · 动词变位"},{"книгу","书 · 第四格"},{"друзья","朋友们 · 复数"}};
+      for(String[] form:forms)row(body,form[0],form[1],R.drawable.s_search,()->{
+        searchBox.setText(form[0]);searchBox.setSelection(searchBox.length());hideKeys();
+      });
+    }
     matches = box(true);
     add(secondary(), matches, -2);
     searchBox.addTextChangedListener(
@@ -2335,6 +2363,7 @@ public final class WordActivity extends PaperActivity {
           150);
       return;
     }
+    if(req==CourseModels.IMPORT){CourseModels.importFile(this,uri);return;}
     if (req == MEMO) {
       String key = attachKey;
       io.execute(
@@ -2429,8 +2458,18 @@ public final class WordActivity extends PaperActivity {
     destination.post(()->destination.scrollTo(0,position));
   }
 
+  private final Runnable modelDownloads=new Runnable(){
+    @Override public void run(){
+      if(CourseModels.reconcile(WordActivity.this))ui.postDelayed(this,2500);
+    }
+  };
+  void watchModelDownload(){ui.removeCallbacks(modelDownloads);ui.post(modelDownloads);}
+  @Override protected void onStart(){
+    super.onStart();watchModelDownload();
+  }
   @Override
   protected void onStop() {
+    ui.removeCallbacks(modelDownloads);
     onContentAction();
     super.onStop();
     if (voice != null) voice.stop();
@@ -2438,6 +2477,7 @@ public final class WordActivity extends PaperActivity {
 
   @Override
   protected void onDestroy() {
+    desk.close();
     updates.close();
     roleChat.close();
     ai.close();
