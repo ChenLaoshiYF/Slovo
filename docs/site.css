@@ -8,3 +8,4 @@ h2{font-size:clamp(1.8rem,3.3vw,3.1rem);letter-spacing:-.048em}.kicker{margin-bo
 @media(max-width:370px){.hero h1{font-size:3.25rem}.btn{padding:.6rem 1.1rem}.mode-tabs{gap:0}.mode-tabs button{padding-inline:.35rem}.route{gap:.75rem}.route-copy i{font-size:.92rem}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}
 html.still{scroll-behavior:auto}html.still *,html.still *:before,html.still *:after{animation:none!important;transition:none!important}
+@media(max-width:600px){.hero h1 br{display:block}.hero h1 em{white-space:nowrap}}
