@@ -49,3 +49,4 @@ html.still{scroll-behavior:auto}html.still *,html.still *:before,html.still *:af
 }
 .feedback-page textarea { resize: vertical; }
 .feedback-page :focus-visible { outline: 3px solid var(--scarlet); outline-offset: 2px; }
+#copy-feedback[hidden] { display: none; }

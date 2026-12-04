@@ -22,7 +22,11 @@ form.addEventListener("submit",event=>{
   url.searchParams.set("body",data.body);
   window.open(url.href,"_blank","noopener,noreferrer");
 });
-document.querySelector("#copy-feedback").addEventListener("click",()=>{
-  const data=feedback();
-  if(data)copyAddress(data.title+"\n\n"+data.body,document.querySelector("#feedback-status"));
-});
+if(typeof copyAddress==="function") {
+  const copyButton=document.querySelector("#copy-feedback");
+  copyButton.hidden=false;
+  copyButton.addEventListener("click",()=>{
+    const data=feedback();
+    if(data)copyAddress(data.title+"\n\n"+data.body,document.querySelector("#feedback-status"));
+  });
+}

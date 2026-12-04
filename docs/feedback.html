@@ -19,20 +19,20 @@
   <main id="main"><div class="shell inner feedback-page">
     <h1 class="page-title">使用反馈</h1>
     <p class="lede">遇到了什么问题？说说当时在做什么，我们更容易复现。</p>
-    <form id="feedback-form">
+    <form id="feedback-form" action="https://github.com/ChenLaoshiYF/Slovo/issues/new" method="get" target="_blank" rel="noopener noreferrer">
       <label for="category">反馈类型</label>
       <select id="category">
         <option>安装与更新</option><option>斩词与复习</option><option>词库与释义</option>
         <option>翻译与对话</option><option>听力与发音</option><option>官网体验</option><option>其他建议</option>
       </select>
       <label for="feedback-title">简短标题</label>
-      <input id="feedback-title" maxlength="72" required>
+      <input id="feedback-title" name="title" maxlength="72" required>
       <label for="feedback-detail">问题或建议</label>
-      <textarea id="feedback-detail" maxlength="600" rows="5" required></textarea>
+      <textarea id="feedback-detail" name="body" maxlength="600" rows="5" required></textarea>
       <p class="small">反馈会在 GitHub 公开。请先删去手机号、邮箱和 API 密钥等私人信息。</p>
       <div class="actions">
         <button class="btn primary" type="submit">在 GitHub 确认提交</button>
-        <button class="btn quiet" type="button" id="copy-feedback">复制反馈文字</button>
+        <button class="btn quiet" type="button" id="copy-feedback" hidden>复制反馈文字</button>
       </div>
       <p id="feedback-status" role="status"></p>
     </form>
