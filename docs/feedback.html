@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8f6ef">
+  <title>使用反馈 · 词汐</title>
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+  <script src="feedback.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="top"><div class="shell bar">
+    <a class="brand" href="index.html" aria-label="词汐首页"><span class="glyph" aria-hidden="true">ф</span>词汐</a>
+    <nav aria-label="网站导航"><a href="index.html">首页</a><a href="practice.html">网页试学</a><a href="stories.html">城市读本</a><a href="guide.html">安卓功能</a></nav>
+    <a class="nav-dl" href="guide.html#install">安卓下载</a>
+  </div></header>
+  <main id="main"><div class="shell inner feedback-page">
+    <h1 class="page-title">使用反馈</h1>
+    <p class="lede">遇到了什么问题？说说当时在做什么，我们更容易复现。</p>
+    <form id="feedback-form">
+      <label for="category">反馈类型</label>
+      <select id="category">
+        <option>安装与更新</option><option>斩词与复习</option><option>词库与释义</option>
+        <option>翻译与对话</option><option>听力与发音</option><option>官网体验</option><option>其他建议</option>
+      </select>
+      <label for="feedback-title">简短标题</label>
+      <input id="feedback-title" maxlength="72" required>
+      <label for="feedback-detail">问题或建议</label>
+      <textarea id="feedback-detail" maxlength="600" rows="5" required></textarea>
+      <p class="small">反馈会在 GitHub 公开。请先删去手机号、邮箱和 API 密钥等私人信息。</p>
+      <div class="actions">
+        <button class="btn primary" type="submit">在 GitHub 确认提交</button>
+        <button class="btn quiet" type="button" id="copy-feedback">复制反馈文字</button>
+      </div>
+      <p id="feedback-status" role="status"></p>
+    </form>
+    <noscript><p><a href="https://github.com/ChenLaoshiYF/Slovo/issues/new">打开 GitHub 反馈入口</a></p></noscript>
+  </div></main>
+  <footer><div class="shell foot"><a class="brand" href="index.html"><span class="glyph" aria-hidden="true">ф</span>词汐</a><a href="guide.html#install">返回下载页</a><button class="motion" id="motion" aria-pressed="false" hidden>减少动效</button></div></footer>
+</body>
+</html>

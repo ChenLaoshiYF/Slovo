@@ -11,18 +11,50 @@ const bundled=[
 const themes={platform:["train","车站 · 指路"],cafe:["cafe","咖啡馆 · 点单"]};
 let articles=[],active="";
 const list=document.querySelector("#story-list");
+const article=document.querySelector("#article");
+let turn=null;
+
+function turnStory(direction, update) {
+  if (turn) turn.skipTransition();
+  if (!document.startViewTransition || document.documentElement.classList.contains("still")) {
+    update();
+    return;
+  }
+  document.documentElement.classList.add("turning-story");
+  document.documentElement.classList.toggle("backward-turn",direction<0);
+  const current=document.startViewTransition(update);
+  turn=current;
+  current.finished.finally(()=>{
+    if (turn!==current)return;
+    document.documentElement.classList.remove("turning-story","backward-turn");
+    turn=null;
+  }).catch(()=>{});
+}
+document.addEventListener("slovo-motion",()=>{if(turn)turn.skipTransition();});
+
 function openStory(id,updateURL=false) {
   const item=articles.find(v=>v.id===id)||articles[0];
   if (!item)return;
+  const direction=articles.indexOf(item)-articles.findIndex(v=>v.id===active);
+  const previous=active;
   active=item.id;
   const [image,category]=themes[active]||[item.image||"tram",item.category||"城市 · 短文"];
-  document.querySelector("#story-photo").src="media/journal-"+image+".webp";
-  document.querySelector("#story-category").textContent=category;
-  for(const [key,target] of [["title","article-title"],["ru","ru"],["zh","zh"],["note","note"]])document.getElementById(target).textContent=item[key];
-  document.querySelector("#meaning").open=false;
-  document.querySelector("#story-status").textContent="";
-  list.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===active)));
-  if(updateURL){const url=new URL(location.href);url.searchParams.set("story",active);history.pushState(null,"",url);}
+  const update=()=>{
+    if(active!==item.id)return;
+    article.querySelector("#story-photo").src="media/journal-"+image+".webp";
+    article.querySelector("#story-category").textContent=category;
+    for(const [key,target] of [["title","article-title"],["ru","ru"],["zh","zh"],["note","note"]])
+      document.getElementById(target).textContent=item[key];
+    document.querySelector("#meaning").open=false;
+    document.querySelector("#story-status").textContent="";
+    list.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===active)));
+    if(updateURL){const url=new URL(location.href);url.searchParams.set("story",active);history.pushState(null,"",url);}
+  };
+  if(updateURL && previous && previous!==active)turnStory(direction,update);
+  else {
+    if(turn)turn.skipTransition();
+    update();
+  }
 }
 function populate(feed) {
   const valid=feed.filter(item=>["id","title","ru","zh","note"].every(key=>typeof item?.[key]==="string" && item[key].length>0));

@@ -20,7 +20,7 @@ public final class SlovoChecks extends Instrumentation {
     Bundle output=new Bundle();
     try {
       String suite=arguments.getString("suite","data");
-      if(java.util.Arrays.asList("desk","packs","feed","ask","path","topics").contains(suite)){new DeskChecks(this).run(suite);require(true,suite);}
+      if(java.util.Arrays.asList("desk","packs","feed","ask","path","topics","polish").contains(suite)){new DeskChecks(this).run(suite);require(true,suite);}
       else if(suite.equals("speech"))speech();
       else if(suite.equals("installer"))installer();
       else if(suite.equals("interface")){new InterfaceAudit(this).run();require(true,"layout and role conversations");}

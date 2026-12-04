@@ -1,24 +1,24 @@
 {
   "package": "studio.tingye.reader",
-  "versionCode": 16,
-  "versionName": "0.12.1",
+  "versionCode": 17,
+  "versionName": "0.12.2",
   "minSdk": 26,
-  "notes": "到期词优先复习。选择题、独立回忆和短时重答分别记录。\n新增 8,544 条离线中译俄句对和星期校验。中俄整句翻译固定使用内置专用模型。\n可直接覆盖安装，保留学习记录。",
+  "notes": "「问 AI」直接打开对话。听力电台加入节目单、慢速与逐句播放。\n分类词库支持勾选，新增三套备考专项。最近练词改用独立词表和算法熟练度。\n下载新版可覆盖安装。",
   "assets": {
     "arm64-v8a": {
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.12.1/Slovo-ARM64.apk",
-      "sha256": "55b3adbbe5dc0421d9aa5df2a16ffd4440031f5489eea067420a40b7da8de668",
-      "size": 595948537
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.12.2/Slovo-ARM64.apk",
+      "sha256": "6f41f9797e4f27cf0460f82059f5933f6ea6fd42c08083ec33e9859d19aabd3b",
+      "size": 596308463
     },
     "armeabi-v7a": {
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.12.1/Slovo-ARM32.apk",
-      "sha256": "cda1ec8bd0f7125c3817e65634a0661ad558d69bf87f655bdb5995219750c21b",
-      "size": 584614681
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.12.2/Slovo-ARM32.apk",
+      "sha256": "732234429ac36e47592e957b5b6c96726ae94738f4b56c626b451cb3df4bbdf2",
+      "size": 584974607
     },
     "x86_64": {
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.12.1/Slovo-x86_64.apk",
-      "sha256": "60d3bd4b821a1bafbfb8cebb66f3d513c85986dc705112b9fa5ed16f7980b7d9",
-      "size": 599589691
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.12.2/Slovo-x86_64.apk",
+      "sha256": "a219382d2bfd2d321ede0f4c217658f28b214fffdcdd2b2c2e0ad9d461b889e4",
+      "size": 599949617
     }
   }
 }

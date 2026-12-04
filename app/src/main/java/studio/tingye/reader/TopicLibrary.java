@@ -4,7 +4,11 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.os.Bundle;
 import android.view.inputmethod.EditorInfo;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.io.*;
@@ -63,23 +67,84 @@ final class TopicLibrary {
     a.show("library");
   }
 
-  void shelf() {
-    a.section("分类词库","");
-    for(int i=0;i<ZONES.length;i+=2) {
-      LinearLayout line=a.box(false);
-      for(int j=i;j<i+2;j++) {
-        final int id=j;
-        if(j>i)a.gap(line,8);
-        a.wide(line,a.action(TITLES[j],0,false,()->openZone(id)));
-      }
-      a.add(a.body,line,50); a.gap(a.body,6);
+  void shelf(LinearLayout parent) {
+    a.gap(parent,16);
+    LinearLayout heading=a.box(true);
+    heading.setTag("topic-shelf");
+    a.add(parent,heading,-2);
+    a.section(heading,"分类词库","勾选常用分类");
+    CheckBox filter=new CheckBox(a);
+    filter.setText("只看已勾选");
+    filter.setTextColor(PaperActivity.ink);
+    filter.setMinHeight(a.dp(48));
+    filter.setChecked(a.getPreferences(0).getBoolean("topic.onlySelected",false));
+    a.add(parent,filter,-2);
+    LinearLayout covers=a.box(true);
+    a.add(parent,covers,-2);
+    drawCovers(covers,filter.isChecked());
+    filter.setOnCheckedChangeListener((v,checked)->{
+      a.getPreferences(0).edit().putBoolean("topic.onlySelected",checked).apply();
+      drawCovers(covers,checked);
+    });
+  }
+
+  private void drawCovers(LinearLayout host,boolean onlySelected) {
+    host.removeAllViews();
+    int columns=a.getResources().getConfiguration().screenWidthDp>=420?3:2;
+    LinearLayout line=null;
+    int shown=0;
+    for(int i=0;i<ZONES.length;i++) {
+      final int zoneIndex=i;
+      String pref="topic.selected."+ZONES[i];
+      boolean selected=a.getPreferences(0).getBoolean(pref,false);
+      if(onlySelected&&!selected)continue;
+      if(shown%columns==0){
+        line=a.box(false);
+        line.setWeightSum(columns);
+        a.add(host,line,-2);
+        a.gap(host,8);
+      } else a.gap(line,8);
+      LinearLayout tile=a.box(true,12);
+      tile.setBackground(a.surface(0xfff7f6ee,12,0xffb7cabc));
+      int imageId=a.getResources().getIdentifier("topic_"+ZONES[i],"drawable",a.getPackageName());
+      ImageView photo=new ImageView(a);
+      photo.setImageResource(imageId==0?R.drawable.desk_baikal:imageId);
+      photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+      a.add(tile,photo,122);
+      TextView name=a.txt(TITLES[i],15,PaperActivity.ink,true);
+      name.setGravity(Gravity.CENTER_VERTICAL);
+      a.pad(name,8,2,2,2);
+      a.click(name,0x00ffffff,7,0,()->openZone(zoneIndex));
+      a.touchAction(photo,()->openZone(zoneIndex));
+      LinearLayout caption=a.box(false);
+      caption.setGravity(Gravity.CENTER_VERTICAL);
+      a.wide(caption,name);
+      CheckBox toggle=new CheckBox(a);
+      toggle.setContentDescription("勾选"+TITLES[i]);
+      toggle.setChecked(selected);
+      toggle.setGravity(Gravity.CENTER);
+      caption.addView(toggle,a.dp(48),a.dp(48));
+      toggle.setOnCheckedChangeListener((v,checked)->{
+        a.getPreferences(0).edit().putBoolean(pref,checked).apply();
+        if(onlySelected)drawCovers(host,true);
+      });
+      a.add(tile,caption,48);
+      line.addView(tile,new LinearLayout.LayoutParams(0,-2,1));
+      shown++;
     }
+    if(shown==0)note(host,"还没有勾选的分类。取消筛选后可以选择。");
   }
 
   void back(){
     if(practice){practice=false;revealed=false;}
     else if(!group.isEmpty()){group="";filter="";page=0;}
-    else {a.show("shelf");return;}
+    else {
+      a.show("shelf");
+      View anchor=a.shell.findViewWithTag("topic-shelf");
+      if(anchor!=null)anchor.post(()->anchor.requestRectangleOnScreen(
+          new android.graphics.Rect(0,0,anchor.getWidth(),anchor.getHeight()),true));
+      return;
+    }
     a.show("library");
   }
 
@@ -112,8 +177,8 @@ final class TopicLibrary {
       if(current.equals("all"))note="俄语版维基词典的原始拼写单独保留。全库按查词拼写归并，中文、俄文与英文释义分别显示。";
       if(current.equals("pro"))note="同一个词可以跨专业。分组内优先给出本学科的义项。";
       note(a.body,note);
+      if(current.equals("exam"))a.row(a.body,"中高考与俄语专八专项","查看书架上的按主题补充练习",R.drawable.s_shelf,a::openExamShelf);
       LinearLayout list=a.secondary();
-      if(list!=a.body)shelf();
       read(()->{
         List<String[]> rows=new ArrayList<>();
         try(Cursor c=database().rawQuery("select id,title,n from groups where zone=? order by ord",new String[]{current})){
@@ -147,7 +212,6 @@ final class TopicLibrary {
         index=filter.isEmpty()?a.getSharedPreferences("topic-practice",0).getInt(group,0):0;
         practice=true;revealed=false;a.show("library");
       }),52);
-      if(list!=a.body)shelf();
       a.section(list,count,"第 "+(current+1)+" / "+((result.total+PAGE-1)/PAGE)+" 页");
       for(Lexicon.Word w:result.rows)a.row(list,w.ru,brief(w.zh),R.drawable.s_arrow,()->a.open(w,"library"));
       LinearLayout pages=a.box(false);

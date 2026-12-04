@@ -39,7 +39,9 @@ public final class WordActivity extends PaperActivity {
   private String assistantFrom="home";
   private final PocketNotebook notebook = new PocketNotebook(this);
   Lexicon.Word shown;
-  int answer = -1, searchGeneration, limit = 24;
+  int answer = -1, searchGeneration;
+  private int recentPage;
+  private static final int RECENT_PAGE_SIZE = 24;
   private long lastDirectGrade;
   private int historyOffset=-1;
   private boolean maySwipeHistory;
@@ -76,6 +78,7 @@ public final class WordActivity extends PaperActivity {
       restoredQuiz = state.getString("quizKey", "");
       restoredAnswer = state.getInt("answer", -1);
       detailScroll = state.getInt("detailScroll");
+      recentPage = state.getInt("recentPage");
       bookQuery = state.getString("bookQuery", "");
       bookFilter = state.getInt("bookFilter");
       query = state.getString("q", "");
@@ -151,6 +154,7 @@ public final class WordActivity extends PaperActivity {
     topics.save(b);
     roleChat.save(b);
     b.putString("screen", screen);
+    b.putInt("recentPage",recentPage);
     b.putString("quoteFrom", quoteFrom);
     b.putString("labFrom", labFrom);
     b.putString("assistantFrom",assistantFrom);
@@ -241,7 +245,7 @@ public final class WordActivity extends PaperActivity {
     else if (screen.equals("search")) show("desk");
     else if (screen.equals("ai_settings")) ai.back();
     else if (screen.equals("memory")) { if (!memory.back()) show("atlas"); }
-    else if (screen.equals("settings") || screen.equals("portrait")) show("atlas");
+    else if (screen.equals("settings") || screen.equals("portrait") || screen.equals("recent")) show("atlas");
     else if (screen.equals("quotes")) show(quoteFrom);
     else if (screen.equals("credits")) show("settings");
     else if (screen.equals("bookwords")) show("shelf");
@@ -291,7 +295,7 @@ public final class WordActivity extends PaperActivity {
             || next.equals("quotes")
             || next.equals("lab") || next.equals("memory") || next.equals("appearance") || next.equals("keepsakes")
             || next.equals("credits") || next.equals("assistant") || next.equals("reminder_settings")
-            || next.equals("updates")
+            || next.equals("updates") || next.equals("recent")
             || next.startsWith("ai_");
     String name =
         next.equals("home")
@@ -318,6 +322,7 @@ public final class WordActivity extends PaperActivity {
     if (next.equals("ai_translate")) name="AI 译句";
     if (next.equals("role_chat")) name="俄语对话";
     if (next.equals("updates")) name="应用更新";
+    if (next.equals("recent")) name="最近练过";
     if (next.equals("memory")) name = "记忆曲线";
     if (next.equals("appearance")) name = "风景与动效";
     if (next.equals("keepsakes")) name = "收藏的明信片";
@@ -343,6 +348,7 @@ public final class WordActivity extends PaperActivity {
       case "desk": desk.home(); break;
       case "course": case "radio": case "puzzle": case "cases": case "readings": desk.render(StudyDesk.module(next)); break;
       case "updates": updates.render(); break;
+      case "recent": recentWords(); break;
       case "lab":
         if (lab == null) lab = new StudyLab(this);
         lab.render(); break;
@@ -507,9 +513,9 @@ public final class WordActivity extends PaperActivity {
         canvas.restoreToCount(save);
       }
     };
-    logo.setImageResource(R.drawable.slovo_icon);
+    logo.setImageResource(R.drawable.slovo_mark);
     logo.setContentDescription("词汐应用图标");
-    logo.setBackground(surface(ink, 18, 0));
+    logo.setBackground(surface(0xfff8f6ef, 18, 0));
     brand.addView(logo, dp(76), dp(76));
     gap(brand, 16);
     LinearLayout text = box(true);
@@ -542,7 +548,8 @@ public final class WordActivity extends PaperActivity {
         R.drawable.s_book,
         () -> startActivity(new Intent(this, ReaderActivity.class)));
     section("关于", "");
-    row(body,"检查更新","国内加速下载 · GitHub 发布",R.drawable.s_arrow,()->show("updates"));
+    row(body,"词汐官网","网页试学与产品介绍",R.drawable.s_image,()->updates.browse(StudyDesk.SITE));
+    row(body,"下载与更新","在词汐官网下载新版",R.drawable.s_arrow,()->show("updates"));
     add(body,txt("开发者",15,blue,true),-2);
     gap(body,5);
     add(body,txt("小陈同学 · 小余同学",16,ink,false),-2);
@@ -632,7 +639,9 @@ public final class WordActivity extends PaperActivity {
     return keys;
   }
 
-  void askFromDesk(String message){roleChat.ask(message);}
+  void askFromDesk(EditText source){roleChat.openFromDesk(source);}
+
+  void openSite(String path){updates.browse(StudyDesk.SITE+path);}
 
   void openTutor(String word) { roleChat.fromWord(word); }
 
@@ -757,12 +766,11 @@ public final class WordActivity extends PaperActivity {
     metric(counts, "待学新词", data.newRemaining());
     metric(counts, "已练过", data.todayCount());
     add(body, counts, -2);
-    topics.shelf();
     LinearLayout booksPane=secondary();
     section(booksPane,"我的词库", (lex.books.size()-1) + " 册 · 分级词表");
-    String[] groups = {"", "travel", "university", "modern", "school", "four", "six", "mine"};
+    String[] groups = {"", "travel", "university", "modern", "school", "four", "six", "mine", "exam_practice"};
     String[] labels = {"全部系列", "走遍俄罗斯", "东方大学俄语", "新一代大学俄语", "中学与高考",
-        "大学俄语四级", "大学俄语六级", "我的生词本"};
+        "大学俄语四级", "大学俄语六级", "我的生词本", "中高考与俄语专八专项"};
     Spinner picker = new Spinner(this);
     picker.setContentDescription("按系列找书");
     picker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, labels));
@@ -781,9 +789,15 @@ public final class WordActivity extends PaperActivity {
       }
       @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
     });
+    topics.shelf(booksPane);
   }
 
   private int shelfSeries;
+
+  void openExamShelf() {
+    shelfSeries=8;
+    show("shelf");
+  }
 
   private int coverResource(Lexicon.Book book) {
     int resource = getResources().getIdentifier(book.cover, "drawable", getPackageName());
@@ -2176,52 +2190,62 @@ public final class WordActivity extends PaperActivity {
       }
     }
     row(body, "俄语对话", "用离线模型练真实场景", R.drawable.s_orb, () -> show("role_chat"));
-    ArrayList<StudyStore.Card> list = new ArrayList<>(data.cards.values());
-    list.sort((a, b) -> Long.compare(b.last, a.last));
     row(body, "记忆曲线", "预测、复习计划与练习记录", R.drawable.s_orb, this::memoryChart);
+    row(body, "最近练过", "查看词表和熟练度", R.drawable.s_clock, () -> {
+      recentPage=0;
+      show("recent");
+    });
     row(body, "专项练习", "听音、拼写与词形", R.drawable.s_book, () -> openLab("atlas"));
-    section("最近练过", list.size() + " 个词");
+  }
+
+  private void recentWords() {
+    ArrayList<StudyStore.Card> list = new ArrayList<>();
+    for (StudyStore.Card card : data.cards.values()) if (card.seen>0) list.add(card);
+    list.sort(Comparator.<StudyStore.Card>comparingLong(c->c.last).reversed().thenComparing(c->c.k));
+    section("练习记录",list.size()+" 个词");
     if (list.isEmpty()) {
       add(body, txt("练过的词会收在这里。", 15, muted, false), -2);
       gap(body, 12);
-      add(
-          body,
-          action(
-              "去斩词",
-              R.drawable.s_arrow,
-              true,
-              () -> {
-                if (data.plan.isEmpty()) show("shelf");
-                else start();
-              }),
-          -2);
+      add(body,action("去斩词",R.drawable.s_arrow,true,this::start),-2);
+      return;
     }
-    for (int i = 0; i < Math.min(limit, list.size()); i++) {
+    add(body,txt("熟练度是现在看到俄文时，算法估算你能想起词义的概率。",14,muted,false),-2);
+    gap(body,8);
+    int pages=(list.size()+RECENT_PAGE_SIZE-1)/RECENT_PAGE_SIZE;
+    recentPage=Math.max(0,Math.min(recentPage,pages-1));
+    long now=System.currentTimeMillis();
+    int end=Math.min(list.size(),(recentPage+1)*RECENT_PAGE_SIZE);
+    for (int i=recentPage*RECENT_PAGE_SIZE;i<end;i++) {
       StudyStore.Card c = list.get(i);
       LinearLayout r = box(false);
-      click(r, paper, 5, 0, () -> open(c.word(), "atlas"));
-      pad(r, 9, 7, 12, 7);
+      click(r, paper, 12, 0, () -> open(data.word(c.k), "recent"));
+      r.setGravity(Gravity.CENTER_VERTICAL);
+      r.setMinimumHeight(dp(56));
+      pad(r,12,8,12,8);
       LinearLayout words = box(true);
       add(words, serif(c.ru, 18, ink), -2);
       gap(words, 3);
-      add(words, txt(c.note.isEmpty() ? brief(c.zh) : c.note, 13, muted, false), -2);
+      add(words, txt(brief(c.zh), 13, muted, false), -2);
       wide(r, words);
-      sym(r, R.drawable.s_arrow, muted, 16);
+      gap(r,8);
+      LinearLayout maturity=box(false);
+      maturity.setGravity(Gravity.CENTER_VERTICAL);
+      String value=MemoryForecast.percent(MemoryForecast.probability(c,now));
+      sym(maturity,R.drawable.s_clock,blue,18);
+      gap(maturity,4);
+      TextView percent=txt(value,15,blue,true);
+      percent.setContentDescription("熟练度 "+value);
+      maturity.addView(percent);
+      r.addView(maturity);
       add(body, r, -2);
       gap(body, 6);
     }
-    if (list.size() > limit)
-      add(
-          body,
-          action(
-              "查看更多",
-              0,
-              false,
-              () -> {
-                limit += 24;
-                show("atlas");
-              }),
-          -2);
+    if (pages>1) {
+      LinearLayout nav=box(false);
+      if(recentPage>0)wide(nav,action("上一页",R.drawable.s_back,false,()->{recentPage--;show("recent");}));
+      if(recentPage+1<pages)wide(nav,action("下一页",R.drawable.s_arrow,false,()->{recentPage++;show("recent");}));
+      add(body,nav,-2);
+    }
   }
 
   void detail() {

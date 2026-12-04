@@ -107,7 +107,7 @@ final class CourseModels {
         new FeedbackDialog(a).setTitle("下载"+p.label+"？")
             .setMessage("需要 "+p.size+"。下载完成后会校验文件，以后可以离线使用。准备期间仍可用标准模型。")
             .setPositiveButton("下载",(d,i)->download(a,p,false))
-            .setNeutralButton("备用线路",(d,i)->download(a,p,true)).setNegativeButton("稍后",null).show();
+            .setNeutralButton("打开官网",(d,i)->a.openSite("guide.html#install")).setNegativeButton("稍后",null).show();
     }
     private static void download(WordActivity a,Pack p,boolean relay){
         try{

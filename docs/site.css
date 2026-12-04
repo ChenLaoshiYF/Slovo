@@ -9,3 +9,43 @@ h2{font-size:clamp(1.8rem,3.3vw,3.1rem);letter-spacing:-.048em}.kicker{margin-bo
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}
 html.still{scroll-behavior:auto}html.still *,html.still *:before,html.still *:after{animation:none!important;transition:none!important}
 @media(max-width:600px){.hero h1 br{display:block}.hero h1 em{white-space:nowrap}}
+
+/* Keep the masthead fixed while the content feels like a page turning from its binding. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  html:not(.still) #main { view-transition-name: journal-page; }
+  ::view-transition-old(journal-page) { transform-origin: left center; animation: journal-fold-out 340ms cubic-bezier(.27,.58,.3,1) both; }
+  ::view-transition-new(journal-page) { animation: journal-fold-in 420ms cubic-bezier(.15,.7,.25,1) both; }
+  .turning-story #main { view-transition-name: none; }
+  .turning-story #story-photo { view-transition-name: story-page; }
+  .turning-story::view-transition-old(root), .turning-story::view-transition-new(root) { animation: none; }
+  .turning-story::view-transition-old(story-page) { transform-origin: left center; animation: journal-fold-out 360ms ease-in-out both; }
+  .turning-story::view-transition-new(story-page) { animation: journal-fold-in 420ms ease-out both; }
+  .backward-turn::view-transition-old(story-page) { transform-origin: right center; animation-name: journal-fold-back; }
+  .backward-turn::view-transition-new(story-page) { animation-name: journal-back-in; }
+}
+@keyframes journal-fold-out {
+  from { opacity: 1; transform: perspective(1000px) rotateY(0); }
+  to { opacity: 0; transform: perspective(1000px) rotateY(-34deg) translateX(-3%); filter: brightness(.68); }
+}
+@keyframes journal-fold-in {
+  from { opacity: .15; transform: perspective(1000px) translateX(3%) rotateY(8deg); transform-origin: left center; }
+  to { opacity: 1; transform: perspective(1000px) rotateY(0); transform-origin: left center; }
+}
+@keyframes journal-fold-back {
+  to { opacity: 0; transform: perspective(1000px) rotateY(34deg) translateX(3%); filter: brightness(.68); }
+}
+@keyframes journal-back-in {
+  from { opacity: .15; transform: perspective(1000px) translateX(-3%) rotateY(-8deg); transform-origin: right center; }
+  to { opacity: 1; transform: perspective(1000px) rotateY(0); transform-origin: right center; }
+}
+
+.feedback-page form { max-width: 39rem; display: grid; gap: .55rem; margin: 1.5rem 0; }
+.feedback-page label { font-weight: 650; }
+.feedback-page input, .feedback-page textarea, .feedback-page select {
+  width: 100%; min-height: 46px; padding: .6rem .8rem; margin-bottom: .45rem;
+  color: var(--ink); font: inherit; background: var(--white);
+  border: 1px solid #aab8ab; border-radius: 9px;
+}
+.feedback-page textarea { resize: vertical; }
+.feedback-page :focus-visible { outline: 3px solid var(--scarlet); outline-offset: 2px; }

@@ -129,9 +129,9 @@ final class StudyDesk {
                 LinearLayout panel=a.box(true);a.pad(panel,5,6,5,7);a.add(a.body,panel,-2);
                 field=new EditText(a);field.setSingleLine();field.setHint("输入俄语、中文或一个问题");field.setText(draft);
                 field.setSelection(field.length());field.setMinHeight(a.dp(50));field.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-                field.setOnEditorActionListener((v,id,e)->{if(id!=EditorInfo.IME_ACTION_SEARCH)return false;submit(false);return true;});a.add(panel,field,-2);
-                LinearLayout actions=a.box(false);a.wide(actions,a.action("查单词",R.drawable.s_search,true,()->submit(false)));
-                a.gap(actions,8);a.wide(actions,a.action("问 AI",0,false,()->submit(true)));a.add(panel,actions,-2);
+                field.setOnEditorActionListener((v,id,e)->{if(id!=EditorInfo.IME_ACTION_SEARCH)return false;submitSearch();return true;});a.add(panel,field,-2);
+                LinearLayout actions=a.box(false);a.wide(actions,a.action("查单词",R.drawable.s_search,true,this::submitSearch));
+                a.gap(actions,8);a.wide(actions,a.action("问 AI",0,false,()->a.askFromDesk(field)));a.add(panel,actions,-2);
                 if(android.animation.ValueAnimator.areAnimatorsEnabled()){
                     panel.setTranslationY(-a.dp(8));panel.setAlpha(.55f);
                     panel.animate().translationY(0f).alpha(1f).setDuration(180).setInterpolator(PaperActivity.SETTLE).start();
@@ -166,10 +166,11 @@ final class StudyDesk {
             }
         }catch(Exception e){a.fail(e);}
     }
-    private void submit(boolean ask){
+    private void submitSearch(){
         String value=field.getText().toString().trim();
         if(value.isEmpty()){field.setError("先写一个词或问题");return;}
-        if(ask)a.askFromDesk(value);else{a.query=value;a.show("search");}
+        a.query=value;
+        a.show("search");
     }
     boolean back(){
         if(a.screen.equals("desk")&&expanded){remember();expanded=false;a.show("desk");return true;}
@@ -258,11 +259,37 @@ final class StudyDesk {
     }
     private void radio()throws Exception{
         JSONArray list=data().getJSONArray("radio");JSONArray row=list.getJSONArray(Math.floorMod(practice,list.length()));
+        int episode=Math.floorMod(practice,list.length());
         heading(a.body,row.getString(0));String line=row.getString(1);
-        button(a.body,"播放广播",true,()->a.voice.playExtracted(line));
+        text(a.body,"第 "+(episode+1)+" / "+list.length()+" 期 · 听之前，先看要找什么信息。",14,PaperActivity.muted);
+        heading(a.body,row.getString(2));
+        LinearLayout playback=a.box(false);
+        a.wide(playback,a.action("播放广播",R.drawable.s_audio,true,()->a.voice.playExtracted(line)));
+        a.gap(playback,8);
+        a.wide(playback,a.action("慢速重听",R.drawable.s_clock,false,()->a.voice.playSlow(line)));
+        a.add(a.body,playback,-2);
         button(a.body,showAnswer?"收起原文":"查看原文",false,()->{showAnswer=!showAnswer;redraw();});
-        if(showAnswer)text(a.body,line,18,PaperActivity.ink);heading(a.body,row.getString(2));
+        if(showAnswer) {
+            TextView script=a.serif(line,20,PaperActivity.ink);
+            a.selectableWords(script,"radio");
+            a.add(a.body,script,-2);
+            for(String sentence:line.split("(?<=[.!?])\\s+"))
+                button(a.body,"听 · "+sentence,false,()->a.voice.playExtracted(sentence));
+        }
         answers(new String[]{row.getString(3),row.getString(4),row.getString(5)},0,practice,line+"\n"+row.getString(6),()->next("radio",list.length()));
+        LinearLayout episodes=a.secondary();
+        heading(episodes,"节目单");
+        for(int i=0;i<list.length();i++) {
+            final int target=i;
+            a.row(episodes,list.getJSONArray(i).getString(0),i==episode?"正在听":"",R.drawable.s_audio,()->{
+                practice=target;
+                prefs().edit().putInt("desk.cursor.radio",target).apply();
+                clear();
+                redraw();
+            });
+        }
+        a.row(episodes,"去官网读场景短文","城市读本可联网获取新篇目",R.drawable.s_book,
+            ()->a.openSite("stories.html"));
     }
     private void cases()throws Exception{
         JSONArray list=data().getJSONArray("cases");JSONArray row=list.getJSONArray(Math.floorMod(practice,list.length()));

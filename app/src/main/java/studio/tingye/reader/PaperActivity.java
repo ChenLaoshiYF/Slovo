@@ -98,8 +98,8 @@ abstract class PaperActivity extends Activity {
     scenery.bindGlass(headerFrame, SceneryPane.HEADER);
     scenery.bindGlass(shell.findViewWithTag("scenery.dock"), SceneryPane.DOCK);
     scenery.bindGlass(tabTrack,SceneryPane.TABS);
-    scenery.bindGlass(body,SceneryPane.SHEET);
-    if(sideBody!=null && sideScroll.getVisibility()==View.VISIBLE)scenery.bindGlass(sideBody,SceneryPane.SIDE_SHEET);
+    scenery.bindGlass(scroll,SceneryPane.SHEET);
+    scenery.bindGlass(sideScroll.getVisibility()==View.VISIBLE?sideScroll:null,SceneryPane.SIDE_SHEET);
     android.os.PowerManager power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
     boolean animate=ValueAnimator.areAnimatorsEnabled() && !power.isPowerSaveMode();
     boolean glow=getPreferences(0).getBoolean(SceneryPane.CROSSFADE,false);
@@ -444,7 +444,6 @@ abstract class PaperActivity extends Activity {
     body = box(true);
     int gutter=width>=840?18:12;
     pad(body,gutter,width>=840?10:3,gutter,16);
-    body.setBackground(TideControls.surface(this,0xe9faf8ef,0xe2f2f3e9,16,0x79ffffff));
     FrameLayout.LayoutParams sheet=new FrameLayout.LayoutParams(-1,-2);
     sheet.setMargins(dp(8),dp(7),dp(8),dp(8));
     scroll.addView(body,sheet);
@@ -452,7 +451,6 @@ abstract class PaperActivity extends Activity {
     sideScroll.setVerticalScrollBarEnabled(false);
     sideBody=box(true);
     pad(sideBody,gutter,10,gutter,16);
-    sideBody.setBackground(TideControls.surface(this,0xe9faf8ef,0xe2f2f3e9,16,0x79ffffff));
     FrameLayout.LayoutParams sideSheet=new FrameLayout.LayoutParams(-1,-2);
     sideSheet.setMargins(dp(8),dp(7),dp(8),dp(8));
     sideScroll.addView(sideBody,sideSheet);

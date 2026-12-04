@@ -100,6 +100,13 @@ final class Lexicon {
         core.put(k, new Word(k, v.getString(0), v.getString(1), v.getString(2)));
       }
     }
+    try (InputStream input=c.getAssets().open("prep-shelves.json");
+         ByteArrayOutputStream buffer=new ByteArrayOutputStream()) {
+      byte[] bytes=new byte[8192];
+      for(int n;(n=input.read(bytes))!=-1;)buffer.write(bytes,0,n);
+      JSONArray rows=new JSONArray(new String(buffer.toByteArray(),StandardCharsets.UTF_8));
+      for(int i=0;i<rows.length();i++)books.add(books.size()-1,new Book(rows.getJSONObject(i)));
+    }
     try (BufferedReader reader = new BufferedReader(new InputStreamReader(
         c.getAssets().open("supplements.json"), StandardCharsets.UTF_8))) {
       JSONObject words = new JSONObject(reader.readLine());

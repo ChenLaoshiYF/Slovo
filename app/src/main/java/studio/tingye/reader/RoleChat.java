@@ -75,6 +75,7 @@ final class RoleChat {
   private Role role=Role.TUTOR;
   private LinearLayout messages;
   private EditText input;
+  private Integer deskInputY;
   private View send;
   private boolean generating;
   private boolean cloud() { return a.getPreferences(0).getBoolean("roleChatCloud",false); }
@@ -129,6 +130,30 @@ final class RoleChat {
     dock.addView(send);
     updateSend();
     a.dock(dock);
+    if(deskInputY!=null) {
+      int from=deskInputY;
+      deskInputY=null;
+      EditText destination=input;
+      destination.post(()->{
+        if(!destination.isAttachedToWindow())return;
+        Runnable focus=()->{
+          if(!destination.isAttachedToWindow()||!a.screen.equals("role_chat"))return;
+          destination.requestFocus();
+          android.view.inputmethod.InputMethodManager keyboard=
+              (android.view.inputmethod.InputMethodManager)a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+          keyboard.showSoftInput(destination,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        };
+        int[] to=new int[2];
+        destination.getLocationInWindow(to);
+        if(!android.animation.ValueAnimator.areAnimatorsEnabled() || destination.getHeight()==0) {
+          focus.run();
+          return;
+        }
+        destination.setTranslationY(from-to[1]);
+        destination.animate().translationY(0).setDuration(330)
+            .setInterpolator(PaperActivity.SETTLE).withEndAction(focus).start();
+      });
+    }
     if(a.getResources().getConfiguration().screenWidthDp>=840) {
       LinearLayout side=a.secondary();
       a.add(side,a.txt("试试这句",20,PaperActivity.blue,true),-2);
@@ -353,9 +378,15 @@ final class RoleChat {
     scroll.post(()->{ if(scroll==a.scroll && messages!=null)scroll.scrollTo(0,scroll.getChildAt(0).getHeight()); });
   }
 
-  void ask(String message) {
-    leave();role=Role.TUTOR;rooms.get(role).draft=message;
-    a.show("role_chat");if(!generating)send();
+  void openFromDesk(EditText source) {
+    int[] origin = new int[2];
+    source.getLocationInWindow(origin);
+    String question=source.getText().toString().trim();
+    leave();
+    role=Role.TUTOR;
+    if(!question.isEmpty())rooms.get(role).draft=question;
+    deskInputY=origin[1];
+    a.show("role_chat");
   }
 
   void fromWord(String word) {

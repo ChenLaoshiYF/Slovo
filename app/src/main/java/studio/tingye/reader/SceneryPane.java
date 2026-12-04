@@ -44,6 +44,8 @@ final class SceneryPane extends View {
   private boolean requestedGlass,shimmer;
   private SceneFrame pending;
   private volatile int generation;
+  private boolean glassDirty=true;
+  private ViewportBlur viewportBlur;
 
   private static final class SceneFrame {
     final int scene;
@@ -92,6 +94,7 @@ final class SceneryPane extends View {
   }
 
   void scene(int next, boolean needsGlass, boolean animate,boolean glow) {
+    needsGlass = needsGlass && android.os.Build.VERSION.SDK_INT < 31;
     if(next==requestedScene && needsGlass==requestedGlass)return;
     requestedScene=next;
     requestedGlass=needsGlass;
@@ -99,6 +102,7 @@ final class SceneryPane extends View {
     int ticket = ++generation;
     if(next==visibleScene && (!needsGlass||textures[DOCK]!=null))return;
     String name = FieldArt.SCENES[next];
+    final boolean loadFallback=needsGlass;
     AssetManager assets = getResources().getAssets();
     Bitmap[] ready = cached(name, needsGlass);
     if (ready != null) {
@@ -111,7 +115,7 @@ final class SceneryPane extends View {
         Bitmap[] photos = new Bitmap[2];
         photos[0] = read(assets, name + "/photo");
         if(generation!=ticket)return;
-        if (needsGlass) {
+        if (loadFallback) {
           photos[DOCK] = read(assets, name + "/dock");
         }
         post(() -> { if (generation == ticket) accept(new SceneFrame(next,photos,animate,glow)); });
@@ -186,11 +190,49 @@ final class SceneryPane extends View {
   }
 
   private void redraw() {
+    glassDirty=true;
     invalidate();
     for(View surface:surfaces) {
       if(surface!=null && surface.getBackground()!=null)surface.getBackground().invalidateSelf();
     }
     if(card!=null && card.getBackground()!=null)card.getBackground().invalidateSelf();
+  }
+
+  @Override protected void onSizeChanged(int w,int h,int oldW,int oldH) {
+    super.onSizeChanged(w,h,oldW,oldH);
+    redraw();
+  }
+
+  private void drawGlassPhoto(Canvas canvas,int x,int y,Paint brush) {
+    if (android.os.Build.VERSION.SDK_INT>=31 && canvas.isHardwareAccelerated()
+        && getWidth()>0 && getHeight()>0) {
+      if(viewportBlur==null)viewportBlur=new ViewportBlur();
+      if(glassDirty) {
+        viewportBlur.record();
+        glassDirty=false;
+      }
+      canvas.translate(-x,-y);
+      viewportBlur.draw(canvas);
+      canvas.translate(x,y);
+    } else crossfade(canvas,DOCK,x,y,brush);
+  }
+
+  /** Render the moving backdrop once per frame, shared by all stationary glass panels. */
+  @android.annotation.TargetApi(31)
+  private final class ViewportBlur {
+    private final RenderNode node=new RenderNode("Slovo backdrop");
+    ViewportBlur() {
+      float radius=19*getResources().getDisplayMetrics().density;
+      node.setRenderEffect(RenderEffect.createBlurEffect(radius,radius,Shader.TileMode.CLAMP));
+    }
+    void record() {
+      node.setPosition(0,0,getWidth(),getHeight());
+      RecordingCanvas recording=node.beginRecording();
+      recording.drawColor(0xffced8c9);
+      crossfade(recording,0,0,0,paint);
+      node.endRecording();
+    }
+    void draw(Canvas canvas) { canvas.drawRenderNode(node); }
   }
 
   private static Bitmap texture(Bitmap[] photos,int level) {
@@ -236,6 +278,8 @@ final class SceneryPane extends View {
       blending=null;
     }
     previous=null;
+    viewportBlur=null;
+    glassDirty=true;
     fadeAlpha=255;
     captionScene=visibleScene;
     super.onDetachedFromWindow();
@@ -262,6 +306,7 @@ final class SceneryPane extends View {
       float dp=getResources().getDisplayMetrics().density;
       panel.set(bounds);
       if(level==TABS||level==DOCK)panel.inset(8*dp,level==DOCK?2*dp:4*dp);
+      if(level==SHEET||level==SIDE_SHEET)panel.inset(8*dp,0);
       if(panel.width()<=0||panel.height()<=0)return;
       SoftCorners.trace(clip,panel.left,panel.top,panel.right,panel.bottom,
           level==HEADER?0:((level==SHEET||level==SIDE_SHEET)?21:23)*dp);
@@ -286,10 +331,7 @@ final class SceneryPane extends View {
       getLocationInWindow(origin);
       int saved = canvas.save();
       canvas.clipPath(clip);
-      if(level==HEADER) {
-        if(previous!=null)headerPhoto(canvas,previous[0],255);
-        headerPhoto(canvas,textures[0],fadeAlpha);
-      } else crossfade(canvas,DOCK,position[0]-origin[0],position[1]-origin[1],brush);
+      drawGlassPhoto(canvas,position[0]-origin[0],position[1]-origin[1],brush);
       brush.setShader(tint);
       canvas.drawRect(panel, brush);
       brush.setShader(null);
@@ -301,17 +343,6 @@ final class SceneryPane extends View {
             panel.right,panel.bottom,brush);
         brush.setColor(0xffffffff);
       } else canvas.drawPath(clip,rim);
-    }
-
-    private void headerPhoto(Canvas canvas,Bitmap photo,int opacity) {
-      if(photo==null)return;
-      float scale=Math.max(panel.width()/photo.getWidth(),panel.height()/photo.getHeight());
-      float height=photo.getHeight()*scale;
-      float top=panel.top-(height-panel.height())*.47f;
-      target.set(panel.left,top,panel.left+photo.getWidth()*scale,top+height);
-      brush.setAlpha(opacity);
-      canvas.drawBitmap(photo,null,target,brush);
-      brush.setAlpha(255);
     }
 
     @Override public void setAlpha(int alpha) {}

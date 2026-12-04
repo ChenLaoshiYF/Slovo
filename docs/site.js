@@ -28,6 +28,12 @@ motion.addEventListener("click", () => {
 motionPreference.addEventListener("change", syncMotion);
 syncMotion();
 
+function skipPageTurn(event) {
+  if (motionPreference.matches || stored("slovo.reduced") === "true") event.viewTransition?.skipTransition();
+}
+addEventListener("pageswap", skipPageTurn);
+addEventListener("pagereveal", skipPageTurn);
+
 function travelCover() {
   const card = document.querySelector("#postcard");
   if (!card) return;

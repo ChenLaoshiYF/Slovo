@@ -34,19 +34,14 @@ final class AppUpdates {
     a.gap(a.body,20);
     a.add(a.body,a.txt("词汐 "+version(),26,PaperActivity.ink,true),-2);
     a.gap(a.body,8);
-    a.add(a.body,a.txt("手机和平板使用同一个安装包。更新会保留学习记录、词库和设置。",15,PaperActivity.muted,false),-2);
+    a.add(a.body,a.txt("到官网查看最新版本。下载适合设备的安装包，覆盖安装即可保留学习记录。",15,PaperActivity.muted,false),-2);
     a.gap(a.body,18);
-    a.row(a.body,"下载线路",direct()?"GitHub 原站":"国内加速 · 失败自动尝试原站",R.drawable.s_options,this::route);
-    status=a.txt(message,16,PaperActivity.ink,false);a.add(a.body,status,-2);
-    progress=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
-    progress.setMax(1000);progress.setVisibility(busy?android.view.View.VISIBLE:android.view.View.GONE);
-    a.add(a.body,progress,12);a.gap(a.body,14);
-    actions=a.box(true);a.add(a.body,actions,-2);drawActions();
-    a.gap(a.body,20);
-    a.row(a.body,"GitHub 发布页","查看版本说明和全部安装包",R.drawable.s_arrow,()->browse("https://github.com/ChenLaoshiYF/Slovo/releases"));
-    a.row(a.body,"下载加速服务","GH-Proxy · 免费公共服务",R.drawable.s_arrow,()->browse("https://gh-proxy.org/"));
+    a.add(a.body,a.action("前往官网下载",R.drawable.s_arrow,true,
+        ()->browse(StudyDesk.SITE+"guide.html#install")),-2);
+    a.row(a.body,"查看更新说明","了解这一版有什么变化",R.drawable.s_book,
+        ()->browse(StudyDesk.SITE+"guide.html#release-notes"));
   }
-  private void browse(String url) {
+  void browse(String url) {
     try { a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url))); }
     catch(ActivityNotFoundException unavailable) { a.tip("当前设备没有浏览器"); }
   }

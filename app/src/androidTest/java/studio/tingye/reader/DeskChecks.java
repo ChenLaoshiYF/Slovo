@@ -43,7 +43,21 @@ final class DeskChecks {
         throw new AssertionError("timed out: "+label);
     }
     void topicLibrary()throws Exception{
-        main(()->{a.show("shelf");click("考试专区");});
+        main(()->{
+            a.show("shelf");
+            check(find(a.shell,"走遍俄罗斯 1")!=null && find(a.shell,"考试专区")!=null,
+                "books and selectable topic covers load in the shelf");
+            check(a.lex.book("prep_junior").words.size()==88 && a.lex.book("prep_gaokao").words.size()==72
+                && a.lex.book("prep_major8").words.size()==70,"three bootstrapped exam practice shelves");
+            android.widget.CheckBox checkBox=(android.widget.CheckBox)find(a.shell,"勾选考试专区");
+            check(!checkBox.isChecked(),"exam cover starts unchecked");
+            click("勾选考试专区");
+            click("只看已勾选");
+            check(find(a.shell,"考试专区")!=null && find(a.shell,"专业区")==null,"checkbox filters the covers");
+            click("只看已勾选");
+            click("勾选考试专区");
+            click("考试专区");
+        });
         waitFor("B2 分级词表");
         main(()->click("B2 分级词表"));waitFor("978 条");
         main(()->click("下一页"));waitFor("第 2 / 62 页");
@@ -78,6 +92,7 @@ final class DeskChecks {
         if(suite.equals("feed")){feed();return;}
         if(suite.equals("ask")){ask();return;}
         if(suite.equals("path")){wholePath();return;}
+        if(suite.equals("polish")){polish();return;}
         SharedPreferences prefs=a.getPreferences(0);
         int done=prefs.getInt("course.completed",0),step=prefs.getInt("course.step",0);
         int cases=prefs.getInt("desk.cursor.cases",0),puzzle=prefs.getInt("desk.cursor.puzzle",0),radio=prefs.getInt("desk.cursor.radio",0);
@@ -135,13 +150,54 @@ final class DeskChecks {
         String old=p.getString("desk.model","auto"),q="教我怎样用俄语问好";
         p.edit().putBoolean(LocalLanguageModel.ENABLED,true).putBoolean("roleChatCloud",false).putString("desk.model","standard").commit();
         try{
-            main(()->{a.show("desk");if(find(a.body,"展开查询书框")!=null)click("展开查询书框");edit(a.body).setText(q);click("问 AI");check(a.screen.equals("role_chat")&&find(a.body,q)!=null,"typed question sent to tutor");});
+            main(()->{
+                a.show("desk");
+                if(find(a.body,"展开查询书框")!=null)click("展开查询书框");
+                edit(a.body).setText("");
+                click("问 AI");
+                check(a.screen.equals("role_chat")&&find(a.shell,"对话输入")!=null,"empty search opens tutor");
+            });
+            Thread.sleep(480);
+            main(()->{
+                View composer=find(a.shell,"对话输入");
+                check(composer.hasFocus()&&composer.getTranslationY()==0f,"composer settles and receives focus");
+                a.onBackPressed();
+                if(find(a.body,"展开查询书框")!=null)click("展开查询书框");
+                edit(a.body).setText(q);
+                click("问 AI");
+                EditText draft=(EditText)find(a.shell,"对话输入");
+                check(a.screen.equals("role_chat")&&draft.getText().toString().equals(q)&&find(a.body,q)==null,
+                    "typed question stays as an unsent draft");
+                click("发送");
+                check(find(a.body,q)!=null,"draft can be sent from the tutor");
+            });
             java.lang.reflect.Field f=RoleChat.class.getDeclaredField("generating");f.setAccessible(true);
             java.lang.reflect.Field chat=WordActivity.class.getDeclaredField("roleChat");chat.setAccessible(true);
             for(int i=0;i<1000&&f.getBoolean(chat.get(a));i++)Thread.sleep(120);
             check(!f.getBoolean(chat.get(a)),"tutor finished generation");
             main(()->check(find(a.body,"重试")==null,"tutor did not show failure"));
         }finally{p.edit().putBoolean(LocalLanguageModel.ENABLED,enabled).putBoolean("roleChatCloud",cloud).putString("desk.model",old).commit();}
+    }
+
+    void polish()throws Exception{
+        main(()->{
+            a.show("settings");
+            check(find(a.body,"词汐官网")!=null,"settings has the public site");
+            click("下载与更新");
+            check(find(a.body,"前往官网下载")!=null && find(a.body,"下载加速服务")==null
+                && find(a.body,"下载线路")==null,"download screen links to the public site");
+            a.show("atlas");
+            click("最近练过");
+            check(a.screen.equals("recent")&&find(a.body,"练习记录")!=null,"recent words use a separate screen");
+            a.onBackPressed();
+            check(a.screen.equals("atlas"),"recent words returns to my page");
+            a.show("radio");
+            check(find(a.body,"慢速重听")!=null,"radio offers slow playback");
+            click("查看原文");
+            check(find(a.body,"收起原文")!=null,"radio transcript opens");
+            check(find(a.shell,"节目单")!=null && find(a.shell,"去官网读场景短文")!=null,"radio offers episode choices and linked reading");
+            a.finish();
+        });
     }
     void models()throws Exception{
         String old=CourseModels.prefs(a).getString("desk.model","auto");
