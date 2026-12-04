@@ -608,21 +608,28 @@ public final class WordActivity extends PaperActivity {
 
   void learnFromChat(String task,String message,String reply) {
     if(getPreferences(0).getBoolean("pauseChatLearning",false))return;
-    java.util.Set<String> keys=new LinkedHashSet<>();
-    // Fold inflections on the dictionary worker. Prefer the learner’s own vocabulary.
     io.execute(()->{
-      for(String token:new PhotoText(message+" "+reply).russianWords) {
-        if(keys.size()>=24)break;
-        String key=Lexicon.key(token);
-        try {
-          JSONObject found=details.resolve(key);
-          if(found==null)continue;
-          key=Lexicon.key(found.getJSONObject("entry").optString("word",key));
-          if(key.length()>2)keys.add(key);
-        } catch(Exception ignored) {}
-      }
-      if(!isDestroyed() && !getPreferences(0).getBoolean("pauseChatLearning",false))data.recordChat(task,keys);
+      Set<String> own = chatLemmas(message,24);
+      Set<String> context = chatLemmas(reply,24-own.size());
+      context.removeAll(own);
+      if(!isDestroyed() && !getPreferences(0).getBoolean("pauseChatLearning",false))
+        data.recordChat(task,own,context);
     });
+  }
+
+  private Set<String> chatLemmas(String text,int limit) {
+    Set<String> keys = new LinkedHashSet<>();
+    for (String token : new PhotoText(text).russianWords) {
+      if (keys.size() >= limit) break;
+      String key=Lexicon.key(token);
+      try {
+        JSONObject found=details.resolve(key);
+        if(found==null)continue;
+        key=Lexicon.key(found.getJSONObject("entry").optString("word",key));
+        if(key.length()>2)keys.add(key);
+      } catch(Exception ignored) {}
+    }
+    return keys;
   }
 
   void askFromDesk(String message){roleChat.ask(message);}
@@ -927,25 +934,26 @@ public final class WordActivity extends PaperActivity {
     if (entering) {
       quizKey = w.k;
       choices = options(w);
-      answer = w.k.equals(restoredQuiz) && restoredAnswer >= -2 && restoredAnswer <= 4 ? restoredAnswer : -1;
+      answer = w.k.equals(restoredQuiz) && restoredAnswer >= -2 && restoredAnswer <= 5 ? restoredAnswer : -1;
       restoredQuiz = "";
     }
     int index = data.session.index, total = data.session.queue.size();
+    boolean compactHeight = getResources().getConfiguration().screenHeightDp < 640;
     LinearLayout meta = box(false);
     meta.addView(previousButton(),dp(48),dp(48));
     gap(meta,8);
     wide(meta, txt(lex.book(data.plan).title, 14, muted, true));
     meta.addView(txt((index + 1) + " / " + total, 14, blue, true));
-    gap(body, 12);
+    gap(body, compactHeight ? 6 : 12);
     add(body, meta, -2);
-    gap(body, 10);
+    gap(body, compactHeight ? 6 : 10);
     ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
     progress.setMax(total);
     progress.setProgress(advance ? index : index + 1);
     if (advance) progress.setProgress(index + 1, android.animation.ValueAnimator.areAnimatorsEnabled());
     progress.setProgressTintList(android.content.res.ColorStateList.valueOf(blue));
     add(body, progress, 5);
-    gap(body, 16);
+    gap(body, compactHeight ? 10 : 16);
     StudyStore.Card rec = data.cards.get(w.k);
     JSONObject hint = lex.usage.optJSONObject(w.k);
     String stressed = hint == null ? w.ru : hint.optString("stress", w.ru);
@@ -967,7 +975,7 @@ public final class WordActivity extends PaperActivity {
     glass(sound, true, () -> voice.play(w.ru));
     head.addView(sound, dp(48), dp(48));
     add(card, head, -2);
-    gap(card, tablet()?65:22);
+    gap(card, tablet() && !compactHeight ? 65 : compactHeight ? 16 : 22);
     TextView word = serif(stressed, w.ru.length() > 14 ? 30 : w.ru.length() > 10 ? 36 : 46, white);
     float available=dp(getResources().getConfiguration().screenWidthDp-76);
     float measured=word.getPaint().measureText(stressed);
@@ -1010,10 +1018,16 @@ public final class WordActivity extends PaperActivity {
         LinearLayout summary=box(false);summary.setBackground(surface(0xffe6efe8,14,0));pad(summary,6,13,6,13);
         metric(summary,"已练习",data.todayCount());metric(summary,"待复习",data.due());metric(summary,"待学新词",data.newRemaining());
         add(answerPanel,summary,-2);gap(answerPanel,12);
+        row(answerPanel, "学习助手", "按可用时间安排今天的词", R.drawable.s_orb, () -> openAssistant("home"));
+        row(answerPanel, "专项练习", "听音、拼写与词形", R.drawable.s_book, () -> openLab("home"));
+      } else {
+        LinearLayout shortcuts = box(false);
+        wide(shortcuts, action("学习助手", R.drawable.s_orb, false, () -> openAssistant("home")));
+        gap(shortcuts, 8);
+        wide(shortcuts, action("专项练习", R.drawable.s_book, false, () -> openLab("home")));
+        gap(answerPanel, 8);
+        add(answerPanel, shortcuts, -2);
       }
-      row(answerPanel,"学习助手","按可用时间安排今天的词",R.drawable.s_orb,()->openAssistant("home"));
-
-      row(answerPanel, "专项练习", "听音、拼写与词形", R.drawable.s_book, () -> openLab("home"));
       wide(buttons, answerAction("看选项", false, () -> reveal(-2)));
       gap(buttons, 6);
       wide(buttons, answerAction("看释义", false, () -> reveal(4)));
@@ -1031,11 +1045,12 @@ public final class WordActivity extends PaperActivity {
         add(answerPanel, action(choices.get(i), 0, false, () -> reveal(n)), -2);
         gap(answerPanel, 6);
       }
-      wide(buttons, answerAction("看释义", false, () -> reveal(4)));
+      wide(buttons, answerAction("看释义", false, () -> reveal(5)));
     } else {
       boolean tried = answer >= 0 && answer < 3;
       boolean correct = tried && choices.get(answer).equals(w.zh);
-      section(answerPanel, tried && correct ? "答对了" : "词义", "");
+      section(answerPanel, tried ? (correct ? "答对了" : "选错了") : "词义",
+          answer == 4 ? "翻卡前想起来了吗？" : "");
       add(answerPanel, txt(w.zh, 23, ink, true), -2);
       if (tried && !correct) {
         gap(answerPanel, 4);
@@ -1062,10 +1077,23 @@ public final class WordActivity extends PaperActivity {
     return button;
   }
 
+  private StudyStore.AnswerSource answerSource(String key) {
+    if (answer == -1) return StudyStore.AnswerSource.DIRECT;
+    if (answer == 4) return StudyStore.AnswerSource.SELF_REPORT;
+    if (answer >= 0 && answer < choices.size())
+      return choices.get(answer).equals(data.word(key).zh)
+          ? StudyStore.AnswerSource.CHOICE_CORRECT : StudyStore.AnswerSource.CHOICE_WRONG;
+    return StudyStore.AnswerSource.AFTER_OPTIONS;
+  }
+
   private View rating(String label, String key, int grade) {
     long now=System.currentTimeMillis();
-    long minutes=Math.max(1,Math.round((data.estimate(key,grade,now).card.due-now)/60000d));
-    String later=minutes<60 ? minutes+" 分钟后" : minutes<1440 ? "约 "+Math.round(minutes/60d)+" 小时后" : "约 "+Math.round(minutes/1440d)+" 天后";
+    StudyStore.AnswerSource source = answerSource(key);
+    long minutes=Math.max(1,Math.round((data.estimate(key,grade,source,now).card.due-now)/60000d));
+    String later = data.repeatsThisRound(key, grade, source) ? "本轮再练"
+        : minutes < 60 ? minutes + " 分钟后"
+        : minutes < 1440 ? "约 " + Math.round(minutes / 60d) + " 小时后"
+        : "约 " + Math.round(minutes / 1440d) + " 天后";
     LinearLayout button=box(true); button.setGravity(Gravity.CENTER);
     button.setMinimumHeight(dp(56)); pad(button,3,6,3,6);
     glass(button,grade==2,()->grade(key,grade));
@@ -1213,7 +1241,7 @@ public final class WordActivity extends PaperActivity {
       if (!StudyStore.today().equals(data.session.day)) {
         quizKey = ""; answer = -1; show("home"); tip("新的一天，已更新今天的词卡"); return;
       }
-      data.grade(key, grade, System.currentTimeMillis());
+      data.grade(key, grade, answerSource(key), System.currentTimeMillis());
       quizKey = "";
       answer = -1;
       voice.stop();

@@ -27,6 +27,10 @@ public final class SlovoChecks extends Instrumentation {
       else if(suite.equals("evidence"))evidence();
       else if(suite.equals("adapt"))adapt();
       else if(suite.equals("chat"))chat();
+      else if(suite.equals("review-order"))reviewOrder();
+      else if(suite.equals("recall-replay"))recallReplay();
+      else if(suite.equals("translation-weights"))translationWeights();
+      else if(suite.equals("translation-memory"))translationMemory();
       else data();
       output.putString("stream","PASS "+suite+" · "+checks+" checks\n");finish(-1,output);
     } catch(Throwable error) {
@@ -34,6 +38,107 @@ public final class SlovoChecks extends Instrumentation {
       output.putString("stream","FAIL "+error+"\n");finish(0,output);
     }
   }
+  private void reviewOrder() throws Exception {
+    Lexicon lex = new Lexicon(getTargetContext());
+    try (StudyStore store = new StudyStore(getTargetContext(), lex)) {
+      android.database.sqlite.SQLiteDatabase db = store.getWritableDatabase();
+      db.beginTransaction();
+      try {
+        store.cards.clear();
+        store.goal = 0;
+        store.session = new StudyStore.Session();
+        long now = System.currentTimeMillis();
+        long day = (long) MemoryModel.DAY;
+        StudyStore.Card lowerRisk = testCard("low", now - 7 * day, now - 2 * day, 14, 1);
+        StudyStore.Card higherRisk = testCard("high", now - 7 * day, now - day, 3, 1);
+        StudyStore.Card future = testCard("future", now - 7 * day, now + day, .5, 1);
+        StudyStore.Card newWord = testCard("new", 0, 0, 2, 0);
+        for (StudyStore.Card card : Arrays.asList(lowerRisk, higherRisk, future, newWord))
+          store.cards.put(card.k, card);
+        store.start();
+        require(store.session.queue.equals(Arrays.asList("high", "low")),
+            "lower predicted recall takes precedence, future and unstudied cards stay out");
+        store.cards.remove("high");
+        store.start();
+        require(store.session.queue.equals(Arrays.asList("high", "low")),
+            "in-progress queue keeps its order");
+      } finally {
+        db.endTransaction();
+      }
+    } finally {
+      lex.close();
+    }
+  }
+
+  private StudyStore.Card testCard(String key, long last, long due, double half, int seen) {
+    StudyStore.Card card = new StudyStore.Card(new Lexicon.Word(key, key, "", ""));
+    card.seen = seen;
+    card.last = last;
+    card.due = due;
+    card.half = half;
+    return card;
+  }
+
+  private void recallReplay() throws Exception {
+    Lexicon lex = new Lexicon(getTargetContext());
+    try (StudyStore store = new StudyStore(getTargetContext(), lex)) {
+      android.database.sqlite.SQLiteDatabase db = store.getWritableDatabase();
+      db.beginTransaction();
+      try {
+        long now = System.currentTimeMillis();
+        store.cards.clear();
+        store.clearChat();
+        store.plan = lex.books.get(0).k;
+        store.goal = 50;
+        store.session = new StudyStore.Session();
+        System.arraycopy(MemoryModel.PRIOR, 0, store.weights, 0, store.weights.length);
+        for (int i = 0; i < 26; i++) {
+          StudyStore.Card card = testCard("due" + i, now - (long) MemoryModel.DAY, now - 1000, 2, 1);
+          store.cards.put(card.k, card);
+        }
+        store.start();
+        int batchSize = store.session.queue.size();
+        String key = lex.book(store.plan).words.get(0);
+        store.session = new StudyStore.Session();
+        store.session.day = StudyStore.today();
+        store.session.queue.add(key);
+        store.grade(key, 0, StudyStore.AnswerSource.SELF_REPORT, now);
+        long originalDue = store.cards.get(key).due;
+        store.grade(key, 2, StudyStore.AnswerSource.DIRECT, now + 30_000);
+        StudyStore.Card retry = store.cards.get(key);
+        android.util.Log.i("SlovoChecks", "REPLAY batch=" + batchSize + " newBefore26=" + (batchSize-25)
+            + " shortRetryHits=" + retry.hits + " originalDueMinutes=" + (originalDue-now)/60000.0
+            + " retryDueMinutes=" + (retry.due-now)/60000.0);
+        require(batchSize == 25, "all outstanding due batches precede new learning");
+        require(retry.hits == 0 && retry.due == originalDue, "30-second retry preserves the spaced appointment");
+        require(retry.seen == 2 && retry.miss == 1, "retry still appears in practice activity");
+        require(store.estimate(key, 2, StudyStore.AnswerSource.DIRECT, originalDue).card.due > originalDue,
+            "successful on-time relearning can graduate");
+        long later = now + (long) MemoryModel.DAY;
+        StudyStore.Estimate choice = store.estimate(key, 2, StudyStore.AnswerSource.CHOICE_CORRECT, later);
+        StudyStore.Estimate direct = store.estimate(key, 2, StudyStore.AnswerSource.DIRECT, later);
+        require(!choice.calibrated && choice.card.hits == 0 && choice.card.due < direct.card.due,
+            "choice recognition does not produce long-term evidence");
+        require(direct.calibrated && direct.card.hits == 1, "spaced direct recall updates the model");
+        StudyStore.Estimate wrong = store.estimate(key, 1, StudyStore.AnswerSource.CHOICE_WRONG, later);
+        require(!wrong.calibrated && wrong.card.miss == 2 && wrong.card.due == later + 480_000,
+            "wrong recognition schedules relearning without calibrating the model");
+        require(MemoryModel.boundedWeight(1,-1)==0 && MemoryModel.boundedWeight(2,1)==0,
+            "learned weights preserve the directions of success and lapses");
+        double weakHalf = .12 * .45;
+        double weakAtDue = MemoryModel.recall(MemoryModel.delay(weakHalf,2)/MemoryModel.DAY,weakHalf);
+        require(Math.abs(weakAtDue-MemoryModel.TARGET)<.0001,
+            "short half-life reaches the recall target without a six-hour artificial floor");
+        MemoryModel.Replay replay = new MemoryModel.Replay();
+        for (int i=0;i<10;i++) replay.observe(.9, 2);
+        replay.observe(.4,1);
+        replay.observe(.25,0);
+        require(replay.scored==1 && replay.observed==11 && replay.modelError==.0625 && replay.baselineError==1,
+            "replay compares against previous answers only");
+      } finally { db.endTransaction(); }
+    } finally { lex.close(); }
+  }
+
   private void evidence() throws Exception {
     Lexicon lex=new Lexicon(getTargetContext());
     try {
@@ -69,15 +174,82 @@ public final class SlovoChecks extends Instrumentation {
       store.clearChat();
       Lexicon.Book book=lex.books.get(0);
       String word=book.words.get(book.words.size()-1);
-      store.recordChat("POLISH",Collections.singleton(word));
-      store.recordChat("TRANSLATE",Collections.singleton(word));
+      String modelWord=book.words.get(book.words.size()-2);
+      store.recordChat("POLISH",Collections.singleton(word),Collections.singleton(modelWord));
+      store.recordChat("TRANSLATE",Collections.singleton(word),Collections.singleton(modelWord));
       require(Arrays.equals(store.chatHabits(),new int[]{2,2,1}),"portrait reflects multi-turn practice");
       require(store.interests().get(word)>1.9,"repeat exposure increases recommendation weight");
+      require(store.interests().get(modelWord)<.81, "assistant vocabulary has a smaller interest weight");
       store.plan=book.k;store.goal=100;store.session=new StudyStore.Session();store.start();
       require(store.session.queue.contains(word),"conversation vocabulary enters new-word queue");
       require(Collections.frequency(store.session.queue,word)==1,"no duplicated recommendation");
       store.clearChat();require(store.interests().isEmpty(),"forget conversation dataset");
     } finally { db.endTransaction();store.close();lex.close(); }
+  }
+
+  private void translationWeights() throws Exception {
+    android.content.Context context=getTargetContext();
+    android.content.SharedPreferences prefs=CourseModels.prefs(context);
+    String previous=prefs.getString("desk.model",null);
+    String ru="Маша ещё не отправила два письма.";
+    String chinese="昨晚我买了两张音乐会门票。";
+    try {
+      prefs.edit().putString("desk.model",CourseModels.BASE).commit();
+      String adapted=LocalLanguageModel.translate(context,ru);
+      String baseline=LocalLanguageModel.translateModel(context,ru,null);
+      android.util.Log.i("SlovoChecks","WEIGHTS BASE "+ru+" => "+baseline);
+      android.util.Log.i("SlovoChecks","WEIGHTS LORA "+ru+" => "+adapted);
+      require(!baseline.equals(adapted), "same greedy decoder produces different text with translation weights");
+      String translated=LocalLanguageModel.translate(context,chinese);
+      android.util.Log.i("SlovoChecks","WEIGHTS LORA "+chinese+" => "+translated);
+      require(translated.matches("(?s).*[А-Яа-яЁё].*") && LocalLanguageModel.toRussian(chinese),
+          "Chinese source chooses a Russian translation");
+      require(!LocalLanguageModel.toRussian("Пожалуйста, напишите имя Анна (安娜)."),
+          "a Chinese name in a Russian sentence does not flip translation direction");
+      require(TranslationAgreement.weekdays("в четве́рг",true)==TranslationAgreement.weekdays("星期四",false)
+          && TranslationAgreement.weekdays("周四，星期一不上班",false)!=TranslationAgreement.weekdays("星期四",false)
+          && TranslationAgreement.weekdays("в этой среде",true)==0,
+          "weekday checks detect changed and added dates without confusing the word for environment");
+      for(CourseModels.Pack pack:CourseModels.Pack.values()) {
+        if(!pack.installed(context)) continue;
+        prefs.edit().putString("desk.model",pack.id).commit();
+        require(CourseModels.active(context)==pack, "installed "+pack.id+" model selected for conversation");
+        String reply=LocalLanguageModel.complete(context,
+            "Ты учитель русского. Ответь кратко по-русски.","Поздоровайся с учеником.",48);
+        require(reply.matches("(?s).*[А-Яа-яЁё]{2,}.*"),pack.id+" model and course adapter load in JNI");
+        require(adapted.equals(LocalLanguageModel.translate(context,ru)),
+            pack.id+" selection preserves bundled translation weights");
+      }
+    } finally {
+      if(previous==null) prefs.edit().remove("desk.model").commit();
+      else prefs.edit().putString("desk.model",previous).commit();
+    }
+  }
+
+  private void translationMemory() throws Exception {
+    WordActivity a=(WordActivity)startActivitySync(new android.content.Intent(getTargetContext(),WordActivity.class)
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+    try {
+      for(int i=0;i<100 && a.data==null;i++)Thread.sleep(100);
+      require(a.data!=null,"study activity becomes ready");
+      require(a.translations.find("请填写电话号码。").equals("Укажите номер телефона."),
+          "Chinese input reaches the offline memory and preserves original Russian spelling");
+      require(a.translations.find("Где находится камера хранения?").equals("行李寄存处在哪里？"),
+          "existing Russian-to-Chinese exact match still works");
+      require(a.translations.find("行李寄存处在哪里？").equals("Где находится камера хранения?")
+          && a.translations.find("行李寄存处在哪里。").isEmpty(),
+          "full-width question mark is canonicalized without conflating statement and question");
+      String broken="На этой неделе Анна не работает в четверг.";
+      try {
+        String clean=LocalLanguageModel.translate(getTargetContext(),broken);
+        android.util.Log.i("SlovoChecks","WEEKDAY RETRY => "+clean);
+        require(TranslationAgreement.weekdays(clean,false)==TranslationAgreement.weekdays(broken,true),
+            "wrong weekday is repaired before being displayed");
+      } catch(java.io.IOException error) {
+        require("译文中的星期未能核对".equals(error.getMessage()),
+            "unresolved wrong weekday is surfaced as an error");
+      }
+    } finally { runOnMainSync(a::finish); }
   }
 
   private void speech() throws Exception {

@@ -20,19 +20,29 @@ final class OfflineTranslation {
   private static final Pattern RUSSIAN=Pattern.compile("[А-Яа-яЁё]+(?:-[А-Яа-яЁё]+)*");
   private final WordActivity a;
   private final LruCache<String,String> matches=new LruCache<>(96);
+  private final LruCache<String,String> generated=new LruCache<>(64);
   private JSONObject sentences;
+  private JSONObject chineseSentences;
 
   OfflineTranslation(WordActivity activity) { a=activity; }
 
   private synchronized JSONObject sentences() throws Exception {
-    if(sentences!=null)return sentences;
-    try(InputStream file=a.getAssets().open("photo_sentences.json")) {
+    if (sentences == null) sentences = readAsset("photo_sentences.json");
+    return sentences;
+  }
+
+  private synchronized JSONObject chineseSentences() throws Exception {
+    if (chineseSentences == null) chineseSentences = readAsset("chinese_sentences.json");
+    return chineseSentences;
+  }
+
+  private JSONObject readAsset(String filename) throws Exception {
+    try(InputStream file=a.getAssets().open(filename)) {
       ByteArrayOutputStream bytes=new ByteArrayOutputStream();
       byte[] buffer=new byte[8192];
       for(int n;(n=file.read(buffer))!=-1;)bytes.write(buffer,0,n);
-      sentences=new JSONObject(new String(bytes.toByteArray(),StandardCharsets.UTF_8));
+      return new JSONObject(new String(bytes.toByteArray(),StandardCharsets.UTF_8));
     }
-    return sentences;
   }
 
   private static String key(String raw) {
@@ -43,6 +53,12 @@ final class OfflineTranslation {
   }
 
   String find(String input) throws Exception {
+    if (LocalLanguageModel.toRussian(input)) {
+      String chinese = Normalizer.normalize(input,Normalizer.Form.NFC).trim()
+          .replace('？','?').replace('！','!').replace('。','.')
+          .replaceAll("\\s+"," ").replaceAll("\\.+$","");
+      return chineseSentences().optString(chinese,"");
+    }
     String normalized=key(input);
     String cached=matches.get(normalized);
     if(cached!=null)return cached;
@@ -89,17 +105,11 @@ final class OfflineTranslation {
   }
 
   String infer(String sentence) throws Exception {
-    Map<String,String> words=words(sentence);
-    String translated=LocalLanguageModel.translate(a,sentence);
-    if(!translated.codePoints().anyMatch(cp->Character.UnicodeScript.of(cp)==Character.UnicodeScript.HAN))
-      throw new java.io.IOException("没有译出中文");
-    Matcher leftovers=RUSSIAN.matcher(translated);
-    StringBuffer readable=new StringBuffer();
-    while(leftovers.find()) {
-      String meaning=words.get(Lexicon.key(leftovers.group()));
-      leftovers.appendReplacement(readable,Matcher.quoteReplacement(meaning==null?leftovers.group():meaning));
-    }
-    leftovers.appendTail(readable);
-    return readable.toString();
+    String source=sentence.trim();
+    String cached=generated.get(source);
+    if(cached!=null)return cached;
+    String translated=LocalLanguageModel.translate(a,source);
+    generated.put(source,translated);
+    return translated;
   }
 }

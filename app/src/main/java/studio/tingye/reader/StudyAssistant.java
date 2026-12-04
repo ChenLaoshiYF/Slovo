@@ -100,7 +100,7 @@ final class StudyAssistant {
     long now=System.currentTimeMillis();
     long from=(long)(now-7*MemoryModel.DAY);
     try(Cursor cursor=a.data.getReadableDatabase().rawQuery(
-        "SELECT grade,COUNT(*) FROM review_log WHERE at>=? AND prior IS NOT NULL GROUP BY grade",
+        "SELECT grade,COUNT(*) FROM review_log WHERE at>=? AND calibrated=1 GROUP BY grade",
         new String[]{Long.toString(from)})) {
       while(cursor.moveToNext()) {
         int count=cursor.getInt(1);

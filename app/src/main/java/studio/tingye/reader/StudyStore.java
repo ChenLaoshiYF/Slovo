@@ -10,6 +10,7 @@ import org.json.*;
 final class StudyStore extends SQLiteOpenHelper {
   static final int MAX_NEW_WORDS = 9999;
   private static final int NEW_PER_ROUND = 100;
+  private static final int REVIEWS_PER_ROUND = 25;
   static final class Card {
     String k, ru, zh, pos, note = "", image = "";
     int seen, hits, miss;
@@ -68,7 +69,7 @@ final class StudyStore extends SQLiteOpenHelper {
   final Lexicon lex;
 
   StudyStore(Context c, Lexicon lex) throws JSONException {
-    super(c, "slovo-study.db", null, 4);
+    super(c, "slovo-study.db", null, 5);
     this.lex = lex;
     setWriteAheadLoggingEnabled(true);
     try (Cursor cur =
@@ -106,7 +107,8 @@ final class StudyStore extends SQLiteOpenHelper {
     catch (NumberFormatException ignored) { goal = 10; }
     adjustments = Integer.parseInt(get("adjustments", "0"));
     JSONArray model = new JSONArray(get("theta", "[]"));
-    for (int i = 0; i < weights.length && i < model.length(); i++) weights[i] = model.getDouble(i);
+    for (int i = 0; i < weights.length && i < model.length(); i++)
+      weights[i] = MemoryModel.boundedWeight(i, model.optDouble(i, MemoryModel.PRIOR[i]));
     JSONObject j = new JSONObject(get("session", "{}"));
     if (today().equals(j.optString("d"))) {
       session.day = today();
@@ -129,6 +131,7 @@ final class StudyStore extends SQLiteOpenHelper {
     createShelf(d);
     createLog(d);
     createChat(d);
+    addEvidenceColumns(d);
   }
 
   @Override
@@ -141,6 +144,14 @@ final class StudyStore extends SQLiteOpenHelper {
     }
     if (a < 3) createLog(d);
     if (a < 4) createChat(d);
+    if (a < 5) addEvidenceColumns(d);
+  }
+
+  private static void addEvidenceColumns(SQLiteDatabase db) {
+    // NULL preserves the unknown origin of historical grades and mixed chat vocabulary.
+    db.execSQL("alter table review_log add column source text");
+    db.execSQL("alter table review_log add column calibrated integer not null default 0");
+    db.execSQL("alter table chat_practice add column reply_words text");
   }
 
   static void createChat(SQLiteDatabase db) {
@@ -149,12 +160,12 @@ final class StudyStore extends SQLiteOpenHelper {
 
   void clearChat() { getWritableDatabase().delete("chat_practice",null,null); }
 
-  void recordChat(String task,Set<String> words) {
+  void recordChat(String task,Set<String> words,Set<String> replyWords) {
     SQLiteDatabase db=getWritableDatabase();
     db.beginTransaction();
     try {
-      db.execSQL("insert into chat_practice(task,words,at) values(?,?,?)",
-          new Object[]{task,String.join(" ",words),System.currentTimeMillis()});
+      db.execSQL("insert into chat_practice(task,words,reply_words,at) values(?,?,?,?)",
+          new Object[]{task,String.join(" ",words),String.join(" ",replyWords),System.currentTimeMillis()});
       db.execSQL("delete from chat_practice where id <= (select max(id)-256 from chat_practice)");
       db.setTransactionSuccessful();
     } finally { db.endTransaction(); }
@@ -163,10 +174,21 @@ final class StudyStore extends SQLiteOpenHelper {
   Map<String,Double> interests() {
     Map<String,Double> scores=new HashMap<>();
     long now=System.currentTimeMillis();
-    try(Cursor c=getReadableDatabase().rawQuery("select words,at from chat_practice",null)) {
+    try(Cursor c=getReadableDatabase().rawQuery("select words,at,reply_words from chat_practice",null)) {
       while(c.moveToNext()) {
         double weight=Math.pow(.5,Math.max(0,now-c.getLong(1))/(14.0*MemoryModel.DAY));
-        for(String token:c.getString(0).split(" "))if(!token.isEmpty())scores.merge(token,weight,Double::sum);
+        boolean legacy = c.isNull(2);
+        if (!legacy) {
+          for (String token : c.getString(0).split(" "))
+            if (!token.isEmpty()) scores.merge(token,weight,Double::sum);
+        }
+        String context = c.getString(legacy ? 0 : 2);
+        if (!context.isEmpty()) {
+          String[] tokens = context.split(" ");
+          // A long explanation gets the same total interest weight as a short one.
+          double share = .4 * weight / tokens.length;
+          for (String token : tokens) scores.merge(token,share,Double::sum);
+        }
       }
     }
     return scores;
@@ -358,27 +380,39 @@ final class StudyStore extends SQLiteOpenHelper {
     if (resumable()) return;
     session = new Session();
     session.day = today();
-    List<Card> all = new ArrayList<>(cards.values());
-    all.sort(Comparator.comparingLong(c -> c.due));
     long now = System.currentTimeMillis();
-    for (Card c : all)
-      if (c.seen > 0 && c.due <= now && session.queue.size() < 25) session.queue.add(c.k);
+    List<Card> dueCards = new ArrayList<>();
+    List<Card> savedNew = new ArrayList<>();
+    for (Card card : cards.values()) {
+      if (card.seen == 0) savedNew.add(card);
+      else if (card.due <= now) dueCards.add(card);
+    }
+    dueCards.sort(reviewOrder(now));
+    for (int i = 0; i < Math.min(REVIEWS_PER_ROUND, dueCards.size()); i++)
+      session.queue.add(dueCards.get(i).k);
+    if (dueCards.size() > REVIEWS_PER_ROUND) {
+      put("session", session.json());
+      return;
+    }
     int limit = Math.min(NEW_PER_ROUND,Math.max(0,goal-todayNew()));
     List<String> book = lex.book(plan).words;
     Set<String> keys = new HashSet<>(book);
     Map<String,Double> interests=interests();
     if(!interests.isEmpty()) {
+      int interestSlots = (limit + 1) / 2;
       List<String> related=new ArrayList<>(interests.keySet());
       related.sort(Comparator.<String>comparingDouble(interests::get).reversed().thenComparing(k->k));
       for(String k:related) {
+        if (interestSlots == 0) break;
         Card card=cards.get(k);
         if(limit>0 && keys.contains(k) && (card==null || card.seen==0)) {
-          session.queue.add(k);limit--;
+          session.queue.add(k);limit--;interestSlots--;
         }
       }
     }
-    for (Card c : all)
-      if (!session.queue.contains(c.k) && c.seen == 0 && limit > 0 && keys.contains(c.k)) {
+    savedNew.sort(Comparator.comparingLong(c -> c.due));
+    for (Card c : savedNew)
+      if (!session.queue.contains(c.k) && limit > 0 && keys.contains(c.k)) {
         session.queue.add(c.k);
         limit--;
       }
@@ -392,19 +426,24 @@ final class StudyStore extends SQLiteOpenHelper {
     put("session", session.json());
   }
 
+  private static Comparator<Card> reviewOrder(long now) {
+    // Recall falls as elapsed time grows relative to the card's memory half-life.
+    return Comparator.<Card>comparingDouble(card -> {
+          double half = Double.isFinite(card.half) && card.half > 0 ? card.half : 2;
+          return Math.max(0d, (double) now - card.last) / (MemoryModel.DAY * half);
+        })
+        .reversed()
+        .thenComparingLong(card -> card.due)
+        .thenComparing(card -> card.k);
+  }
+
   void extraRound() throws JSONException {
     session = new Session();
     session.day = today();
-    List<Card> candidates = new ArrayList<>(cards.values());
-    candidates.sort(
-        Comparator.comparingDouble(
-            c ->
-                c.seen == 0
-                    ? 0
-                    : MemoryModel.recall(
-                        (System.currentTimeMillis() - c.last) / MemoryModel.DAY, c.half)));
+    List<Card> candidates = new ArrayList<>();
+    for (Card card : cards.values()) if (card.seen > 0) candidates.add(card);
+    candidates.sort(reviewOrder(System.currentTimeMillis()));
     for (Card c : candidates) {
-      if (c.seen == 0) continue;
       session.queue.add(c.k);
       if (session.queue.size() == 5) break;
     }
@@ -419,43 +458,71 @@ final class StudyStore extends SQLiteOpenHelper {
     Estimate(Card c, double[] w) { card=c; weights=w; }
   }
 
-  Estimate estimate(String expected, int g, long now) {
+  enum AnswerSource {
+    DIRECT, SELF_REPORT, CHOICE_CORRECT, CHOICE_WRONG, AFTER_OPTIONS;
+
+    boolean unaided() { return this == DIRECT || this == SELF_REPORT; }
+
+    int schedulingGrade(int grade) {
+      if (this == CHOICE_WRONG) return 0;
+      return unaided() ? grade : Math.min(grade, 1);
+    }
+  }
+
+  Estimate estimate(String expected, int grade, AnswerSource source, long now) {
+    int g = source.schedulingGrade(grade);
     Card old = cards.get(expected);
     Card c = old == null ? new Card(word(expected)) : old.copy();
     double[] learned = weights.clone();
     Estimate outcome = new Estimate(c,learned);
-    if (c.seen > 0) {
-      double age = Math.max(0, now - c.last) / MemoryModel.DAY;
+    boolean seen = c.seen > 0;
+    long elapsed = Math.max(0L, now - c.last);
+    boolean spaced = elapsed >= MemoryModel.MIN_SPACING_MS;
+    if (seen) {
+      double age = elapsed / MemoryModel.DAY;
       outcome.prior = MemoryModel.recall(age, c.half);
-      if (age >= 10.0 / 1440) {
+      if (spaced && source.unaided()) {
         MemoryModel.update(
             learned, MemoryModel.features(c.hits, c.miss, c.k.length()), age, g / 2.0, c.half);
         outcome.calibrated = true;
       }
     } else c.first = now;
     c.seen++;
+    if (seen && !spaced && g == 2) {
+      c.last = now;
+      // Let an on-time eight-minute relearning step graduate without counting a long-term hit.
+      if (c.due <= now) c.due = now + MemoryModel.delay(c.half, 2);
+      return outcome;
+    }
     if (g == 2) c.hits++;
-    else if (g == 0) c.miss++;
-    c.half =
-        MemoryModel.half(learned, MemoryModel.features(c.hits, c.miss, c.k.length()))
-            * (g == 0 ? .45 : g == 1 ? .72 : 1);
+    else if (g == 0 && (!seen || spaced)) c.miss++;
+    double nextHalf = MemoryModel.half(learned, MemoryModel.features(c.hits, c.miss, c.k.length()))
+        * (g == 0 ? .45 : g == 1 ? .72 : 1);
+    c.half = seen && g < 2 ? Math.min(c.half, nextHalf) : nextHalf;
     c.last = now;
     c.due = now + MemoryModel.delay(c.half, g);
+    if (seen && g < 2 && old.due > now) c.due = Math.min(c.due,old.due);
     return outcome;
   }
 
-  long grade(String expected, int g, long now) throws JSONException {
+  boolean repeatsThisRound(String key, int grade, AnswerSource source) {
+    return source.schedulingGrade(grade) < 2 && !session.retry.contains(key);
+  }
+
+  long grade(String expected, int g, AnswerSource source, long now) throws JSONException {
     if (g < 0 || g > 2) throw new IllegalArgumentException("请选择一个记忆程度");
     if (!session.active() || !session.queue.get(session.index).equals(expected))
       throw new IllegalStateException("词卡已提交");
-    Estimate estimate = estimate(expected,g,now);
+    Estimate estimate = estimate(expected,g,source,now);
     Card c = estimate.card;
     double[] learned = estimate.weights;
     int updates = adjustments + (estimate.calibrated ? 1 : 0);
     Double prior = estimate.prior;
     Session upcoming = session.copy();
-    if (g < 2 && upcoming.retry.add(c.k))
+    if (repeatsThisRound(c.k, g, source)) {
+      upcoming.retry.add(c.k);
       upcoming.queue.add(Math.min(upcoming.queue.size(), upcoming.index + 3), c.k);
+    }
     if (g == 2) upcoming.right++;
     upcoming.index++;
     SQLiteDatabase d = getWritableDatabase();
@@ -465,8 +532,8 @@ final class StudyStore extends SQLiteOpenHelper {
       String day = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date(now));
       d.execSQL("insert or ignore into activity values(?,?,0)", new Object[] {day, c.k});
       d.execSQL("update activity set n=n+1 where day=? and k=?", new Object[] {day, c.k});
-      d.execSQL("insert into review_log(k,at,grade,prior,half,next_due,book) values(?,?,?,?,?,?,?)",
-          new Object[] {c.k, now, g, prior, c.half, c.due, plan});
+      d.execSQL("insert into review_log(k,at,grade,prior,half,next_due,book,source,calibrated) values(?,?,?,?,?,?,?,?,?)",
+          new Object[] {c.k, now, g, prior, c.half, c.due, plan, source.name(), estimate.calibrated ? 1 : 0});
       JSONArray a = new JSONArray();
       for (double v : learned) a.put(v);
       put("theta", a);

@@ -522,19 +522,19 @@ final class MemoryPage {
   }
 
   private void calibration() {
-    heading("预测准不准","最近三十天 · 有上次记录的复习");
+    heading("预测准不准","近三十天 · 无选项、间隔至少十分钟的自评");
     long total=0; double predicted=0,observed=0; int[] n=new int[3];
     double[] p=new double[3],o=new double[3];
     try(Cursor c=a.data.getReadableDatabase().rawQuery(
         "SELECT CASE WHEN prior < 0.6 THEN 0 WHEN prior < 0.8 THEN 1 ELSE 2 END, COUNT(*),SUM(prior),SUM(grade)*0.5 "
-        +"FROM review_log WHERE at>=? AND prior IS NOT NULL GROUP BY 1",new String[]{logSince()})) {
+        +"FROM review_log WHERE at>=? AND calibrated=1 GROUP BY 1",new String[]{logSince()})) {
       while(c.moveToNext()) {
         int b=c.getInt(0);n[b]=c.getInt(1);p[b]=c.getDouble(2);o[b]=c.getDouble(3);
         total+=n[b];predicted+=p[b];observed+=o[b];
       }
     }
     LinearLayout card=panel();
-    if(total==0) {text(card,"还缺一次复习",22,PaperActivity.ink,true);note(card,"首次见词没有提前预测。再遇到它并评分，才能比较。");return;}
+    if(total==0) {text(card,"还没有可对照的复习",22,PaperActivity.ink,true);note(card,"隔至少十分钟再遇到学过的词，先自己回忆，再翻卡核对或点「我认识」。旧版记录保留在评分流水里。");return;}
     text(card,total+" 次复习",24,PaperActivity.ink,true);
     note(card,"平均预计 "+pct(predicted/total)+"  ·  实际自评折算 "+pct(observed/total));
     a.gap(card,8); a.add(card,new MemoryCalibrationPlot(a,n,p,o),174);
@@ -544,14 +544,29 @@ final class MemoryPage {
     for(int b=0;b<3;b++) if(n[b]>0)
       meter(card,bands[b]+" · "+n[b]+" 次","预计 "+pct(p[b]/n[b])+"  ·  自评 "+pct(o[b]/n[b]),o[b]/n[b],0xffa75f3b);
     note(card,"记住、模糊、忘记分别折算为 1、0.5、0。预测取自评分之前。");
+    MemoryModel.Replay replay = new MemoryModel.Replay();
+    try (Cursor reviews = a.data.getReadableDatabase().rawQuery(
+        "SELECT prior,grade FROM review_log WHERE at>=? AND at<=? AND calibrated=1 AND grade IN (0,2) ORDER BY at,id",
+        new String[]{logSince(),Long.toString(now)})) {
+      while (reviews.moveToNext()) replay.observe(reviews.getDouble(0),reviews.getInt(1));
+    }
+    a.gap(card,12);
+    text(card,"按答题顺序回测",16,PaperActivity.ink,true);
+    if (replay.scored > 0) {
+      note(card,String.format(Locale.CHINA,"%d 次对照 · 模型 %.3f · 历史命中率 %.3f",
+          replay.scored,replay.modelError/replay.scored,replay.baselineError/replay.scored));
+      note(card,"前十次明确自评建立基线。此后每次都和作答前的历史命中率比较，Brier 误差越低越好。");
+    } else {
+      note(card,"近三十天已有 "+replay.observed+" 次明确自评。前十次建立基线，从第十一次起显示预测误差。");
+    }
   }
 
   private void clock() {
-    heading("一天中何时记得牢","最近三十天 · 按手机本地时间归组");
+    heading("一天中何时记得牢","无选项的间隔复习 · 最近三十天");
     int[] n=new int[4],hits=new int[4];int best=-1;
     try(Cursor c=a.data.getReadableDatabase().rawQuery(
         "SELECT CAST(strftime('%H',at/1000,'unixepoch','localtime') AS INTEGER)/6,COUNT(*),SUM(CASE WHEN grade=2 THEN 1 ELSE 0 END) "
-        +"FROM review_log WHERE at>=? AND prior IS NOT NULL GROUP BY 1",new String[]{logSince()})) {
+        +"FROM review_log WHERE at>=? AND calibrated=1 GROUP BY 1",new String[]{logSince()})) {
       while(c.moveToNext()){int k=c.getInt(0);n[k]=c.getInt(1);hits[k]=c.getInt(2);}
     }
     LinearLayout card=panel();String[] names={"凌晨 0–6 时","早晨 6–12 时","午后 12–18 时","夜间 18–24 时"};

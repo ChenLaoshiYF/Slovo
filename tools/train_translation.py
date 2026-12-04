@@ -1,10 +1,11 @@
 """Fit a rank-8 translation adapter on the shipped quantized base and bundled parallel corpus.
-Usage: python tools/train_translation.py BASE.gguf CONFIG_DIR OUTPUT.gguf
+Usage: python tools/train_translation.py BASE.gguf CONFIG_DIR OUTPUT.gguf [--resume ADAPTER.gguf] [--steps 320]
 Requires torch, transformers, tokenizers and gguf (llama.cpp b7371 gguf-py).
 """
+import argparse
 import json
 import random
-import sys
+import re
 from pathlib import Path
 
 from zhconv import convert
@@ -14,7 +15,14 @@ from tokenizers import Regex, Tokenizer, models, pre_tokenizers
 from transformers import Qwen3Config, Qwen3ForCausalLM
 
 root = Path(__file__).resolve().parents[1]
-base, config, output = sys.argv[1:]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("base")
+parser.add_argument("config")
+parser.add_argument("output")
+parser.add_argument("--resume")
+parser.add_argument("--steps",type=int,default=320)
+args=parser.parse_args()
+base,config,output=args.base,args.config,args.output
 rng = random.Random(947)
 torch.manual_seed(947)
 reader = gguf.GGUFReader(base)
@@ -49,7 +57,7 @@ with torch.no_grad():
         params[target].copy_(torch.from_numpy(gguf.dequantize(t.data,t.tensor_type).copy()))
     model.tie_weights()
     # Recreate non-persistent rotary buffers after meta-device initialization.
-    rot = type(model.model.rotary_emb)(config=cfg,device="cuda")
+    rot = type(model.model.rotary_emb)(config=cfg).to("cuda")
     model.model.rotary_emb = rot
 model.requires_grad_(False)
 class Adapt(torch.nn.Module):
@@ -70,6 +78,12 @@ for i in range(cfg.num_hidden_layers-8,cfg.num_hidden_layers):
         layer = Adapt(getattr(attn,attr))
         setattr(attn,attr,layer)
         adapters[f"blk.{i}.attn_{'output' if name=='o' else 'v'}.weight"] = layer
+if args.resume:
+    tensors={t.name:t for t in gguf.GGUFReader(args.resume).tensors}
+    with torch.no_grad():
+        for name,layer in adapters.items():
+            for suffix,parameter in (("a",layer.a),("b",layer.b)):
+                parameter.copy_(torch.from_numpy(tensors[name+".lora_"+suffix].data.copy()))
 corpus = json.loads((root/"app/src/main/assets/photo_sentences.json").read_text(encoding="utf8"))
 pairs = [(ru[0].upper()+ru[1:]+("?" if v[0].endswith(("？","?")) else "."), convert(v[0],"zh-cn")) for ru,v in corpus.items() if 8<len(ru)<100 and 3<len(v[0])<60]
 rng.shuffle(pairs)
@@ -109,9 +123,19 @@ for n,cn in enumerate("一两三四五",1):
         anchors.append(("У нас есть "+ru+".","我们有"+cn+count+noun+"。"))
         anchors.append(("Здесь "+ru+".","这里有"+cn+count+noun+"。"))
 before=validate()
-opt=torch.optim.AdamW([p for p in model.parameters() if p.requires_grad],lr=.00045)
-for step in range(320):
-    batch=[sample(p,(step+j)%2) for j,p in enumerate(pairs[32+4*step:36+4*step])]
+opt=torch.optim.AdamW([p for p in model.parameters() if p.requires_grad],lr=.00012 if args.resume else .00045)
+if args.resume:
+    # Continue on previously unused corpus rows; reserve validation examples in both languages.
+    held_out_ru,held_out_zh=map(set,zip(*pairs[:32]))
+    pool=[p for p in pairs[1312:] if p[0] not in held_out_ru and p[1] not in held_out_zh]
+    cues=re.compile(r"星期|周[一二三四五六日]|没有|并非|尚未|以前|以后|\d|[两三四五六七八九十百][张本封个点杯支]")
+    hard=[p for p in pool if cues.search(p[1])]
+for step in range(args.steps):
+    if args.resume:
+        batch=[sample(rng.choice(pool),False),sample(rng.choice(pool),True)]
+        batch.extend(sample(p,True) for p in rng.sample(hard,2))
+    else:
+        batch=[sample(p,(step+j)%2) for j,p in enumerate(pairs[32+4*step:36+4*step])]
     if step%2==0: batch.append(sample(rng.choice(anchors), step%4==0))
     opt.zero_grad(); value=loss(batch); value.backward()
     torch.nn.utils.clip_grad_norm_([p for p in model.parameters() if p.requires_grad],1.)

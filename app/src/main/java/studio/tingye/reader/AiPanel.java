@@ -15,7 +15,6 @@ import java.util.concurrent.Executors;
 final class AiPanel {
   private final WordActivity a;
   private final ExecutorService requests=Executors.newSingleThreadExecutor();
-  private final android.util.LruCache<String,String> translated=new android.util.LruCache<>(48);
   private int generation;
   private String back="settings";
   private EditText source;
@@ -38,11 +37,11 @@ final class AiPanel {
   void settings() {
     a.gap(a.body,12);
     CourseModels.Pack current=CourseModels.active(a);
-    a.section("手机模型",current==null?"标准 · 0.6B":current.label);
-    a.settingSwitch("启用手机 AI","可在离线时生成短建议和试译俄语句子。首次启用后使用时会准备模型文件。",
+    a.section("手机模型",current==null?"对话使用标准 · 0.6B":"对话使用"+current.label);
+    a.settingSwitch("启用手机 AI","离线对话、学习建议和中俄互译。整句翻译使用内置的中俄专用模型。",
         LocalLanguageModel.ENABLED);
     a.gap(a.body,15);
-    a.row(a.body,"模型档位",CourseModels.title(prefs().getString("desk.model",CourseModels.AUTO)),R.drawable.s_gear,()->CourseModels.menu(a));
+    a.row(a.body,"对话模型档位",CourseModels.title(prefs().getString("desk.model",CourseModels.AUTO)),R.drawable.s_gear,()->CourseModels.menu(a));
     for(CourseModels.Pack pack:CourseModels.Pack.values())CourseModels.row(a,pack);
     a.row(a.body,"从文件导入模型","可使用从电脑传来的词汐模型包",R.drawable.s_book,()->CourseModels.pick(a));
     a.section("自带 API","");
@@ -151,13 +150,13 @@ final class AiPanel {
 
   void translation() {
     a.gap(a.body,12);
-    a.section("俄语译句","");
+    a.section("中俄互译","");
     source=new EditText(a);
     source.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
     source.setGravity(android.view.Gravity.TOP);
     source.setMinLines(3);
-    source.setHint("粘贴一小段俄语");
-    source.setContentDescription("俄语原文");
+    source.setHint("输入一小段中文或俄语");
+    source.setContentDescription("翻译原文");
     source.setFilters(new InputFilter[]{new InputFilter.LengthFilter(160)});
     source.setText(draft);
     a.add(a.body,source,-2);
@@ -177,7 +176,7 @@ final class AiPanel {
   private void translate(boolean cloud) {
     if(translating)return;
     String input=source.getText().toString().trim();
-    if(input.isEmpty()) { source.setError("请先输入俄语"); return; }
+    if(input.isEmpty()) { source.setError("请先输入中文或俄语"); return; }
     CloudAi.Provider provider=CloudAi.selected(prefs());
     if(cloud && !CloudAi.configured(prefs(),provider)) {
       a.tip("请先填写 API 密钥");
@@ -189,7 +188,9 @@ final class AiPanel {
     result.setText(cloud?"正在联系 "+provider.title+"…":"正在查本地词典和句库…");
     requests.execute(()->{
       String display;
-      String instruction="把给定的俄语译成简体中文。只输出中文译文，不添加解释。";
+      String instruction=LocalLanguageModel.toRussian(input)
+          ? "把输入译成俄语。只输出译文。"
+          : "把输入译成简体中文。只输出译文。";
       try {
         if(cloud) display=provider.title+" · 译文\n"+CloudAi.complete(prefs(),provider,instruction,input).text;
         else display=offline(input,id);
@@ -213,14 +214,10 @@ final class AiPanel {
       return meanings.isEmpty()?"离线词库里没有匹配项。可开启手机 AI 试译。"
           :"词义参考\n"+meanings+"\n开启手机 AI 可翻译整句。";
     }
-    String already=translated.get(input);
-    if(already!=null)return already;
     a.ui.post(()->{
       if(id==generation && a.screen.equals("ai_translate"))result.setText("手机正在翻译…");
     });
-    String generated="手机 AI · 译文\n"+a.translations.infer(input);
-    translated.put(input,generated);
-    return generated;
+    return "手机 AI · 译文\n"+a.translations.infer(input);
   }
 
 

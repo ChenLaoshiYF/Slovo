@@ -3,20 +3,28 @@ package studio.tingye.reader;
 import android.content.Context;
 import android.content.SharedPreferences;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** The model ships with the APK. It is prepared and memory-mapped only on the first request. */
 final class LocalLanguageModel {
   static final String ENABLED="onDeviceLanguageModel";
+  static final String TRANSLATION_ADAPTER="ru-zh-v2.gguf";
   private static final int CHUNKS=8;
   private static final long BYTES=396705472L;
   private static final ExecutorService RELEASE=Executors.newSingleThreadExecutor();
+  private static final Set<String> verifiedAdapters = new HashSet<>();
   private static volatile boolean loaded;
   private static boolean available=true;
 
@@ -41,10 +49,31 @@ final class LocalLanguageModel {
   static final String TRANSLATION="中文译成俄语，俄文译成中文。忠实保留否定、人名、数字、时态和体。只输出译文。 /no_think";
 
   static String translate(Context context,String text) throws IOException {
+    if(text == null || text.trim().isEmpty()) throw new IOException("先输入要翻译的文字");
     String travel=TranslationAgreement.travel(text);
     if(travel!=null)return travel;
-    String result=respond(context,turn("system",TRANSLATION)+turn("user",text),192,true);
-    return TranslationAgreement.correct(result);
+    boolean toRussian = toRussian(text);
+    String result=translateModel(context,text,TRANSLATION_ADAPTER);
+    int days = TranslationAgreement.weekdays(text,!toRussian);
+    if (days != 0 && days != TranslationAgreement.weekdays(result,toRussian)) {
+      String instruction = TRANSLATION + TranslationAgreement.weekdayInstruction(days,toRussian);
+      result = generate(context,turn("system",instruction)+turn("user",text),192,null,TRANSLATION_ADAPTER,true);
+      if (days != TranslationAgreement.weekdays(result,toRussian)) throw new IOException("译文中的星期未能核对");
+    }
+    Character.UnicodeScript target = toRussian ? Character.UnicodeScript.CYRILLIC : Character.UnicodeScript.HAN;
+    if (result.equalsIgnoreCase(text.trim()) || result.codePoints().noneMatch(cp -> Character.UnicodeScript.of(cp) == target))
+      throw new IOException(toRussian ? "没有译出俄语" : "没有译出中文");
+    return toRussian ? TranslationAgreement.correct(result) : result;
+  }
+
+  static boolean toRussian(String text) {
+    long chinese = text.codePoints().filter(cp -> Character.UnicodeScript.of(cp) == Character.UnicodeScript.HAN).count();
+    long russian = text.codePoints().filter(cp -> Character.UnicodeScript.of(cp) == Character.UnicodeScript.CYRILLIC).count();
+    return chinese > 0 && (russian == 0 || chinese * 2 >= russian);
+  }
+
+  static String translateModel(Context context, String text, String weights) throws IOException {
+    return generate(context,turn("system",TRANSLATION)+turn("user",text),192,null,weights,true);
   }
 
   static String chat(Context context,String instruction,List<String> history,String message)
@@ -72,40 +101,74 @@ final class LocalLanguageModel {
   }
 
   private static String respond(Context context,String prompt,int tokens) throws IOException {
-    return respond(context,prompt,tokens,false);
+    CourseModels.Pack pack=CourseModels.active(context);
+    return generate(context,prompt,tokens,pack,pack==null?null:pack.adapterName(),false);
   }
 
   private static synchronized File adapter(Context context,String name) throws IOException {
     File target=new File(context.getNoBackupFilesDir(),name);
-    if(target.isFile())return target;
-    File tmp=new File(target.getPath()+".part");
-    try(InputStream in=context.getAssets().open("ai/"+name);
-        FileOutputStream out=new FileOutputStream(tmp)) {
-      byte[] buf=new byte[65536];int n;
-      while((n=in.read(buf))!=-1)out.write(buf,0,n);
+    String expected;
+    switch(name) {
+      case TRANSLATION_ADAPTER:
+        expected="7c26e370b9fe30163c514f75c72709f6c86664ba1ac1f24d8174a94fde8bb963";
+        break;
+      case "course-lite-v1.gguf":
+        expected="29bddf7159a6676d260ca8d6107ab71a242fb9dd6d56f059d37518aa67e043da";
+        break;
+      case "course-plus-v1.gguf":
+        expected="12190f421b696ece89da264f9248897aa84c795f782ff0b74dfa4d98204e6b96";
+        break;
+      default: throw new IOException("找不到适配权重");
     }
-    if(!tmp.renameTo(target))throw new IOException("无法准备翻译模型");
-    return target;
+    if(target.isFile() && (verifiedAdapters.contains(name) || expected.equals(sha256(target)))) {
+      verifiedAdapters.add(name);
+      return target;
+    }
+    File tmp=new File(target.getPath()+".part");
+    try {
+      try(InputStream in=context.getAssets().open("ai/"+name);
+          FileOutputStream out=new FileOutputStream(tmp)) {
+        byte[] buf=new byte[65536];int n;
+        while((n=in.read(buf))!=-1)out.write(buf,0,n);
+      }
+      if(!expected.equals(sha256(tmp)) || !tmp.renameTo(target)) throw new IOException("无法校验端侧权重");
+      verifiedAdapters.add(name);
+      return target;
+    } finally {
+      tmp.delete();
+    }
   }
 
-  private static String respond(Context context,String prompt,int tokens,boolean translate) throws IOException {
+  private static String sha256(File file) throws IOException {
+    try(InputStream in=new FileInputStream(file)) {
+      MessageDigest digest=MessageDigest.getInstance("SHA-256");
+      byte[] buffer=new byte[65536];
+      for(int n;(n=in.read(buffer))!=-1;) digest.update(buffer,0,n);
+      StringBuilder hex = new StringBuilder(64);
+      for(byte value:digest.digest()) hex.append(String.format(Locale.ROOT,"%02x",value&255));
+      return hex.toString();
+    } catch(NoSuchAlgorithmException error) {
+      throw new IOException("无法校验端侧权重",error);
+    }
+  }
+
+  private static String generate(Context context,String prompt,int tokens,CourseModels.Pack pack,
+                                 String weights,boolean deterministic) throws IOException {
     if(!loadLibrary()) throw new IOException("模型不支持此系统架构");
-    CourseModels.Pack pack=CourseModels.active(context);
     File model=pack==null?prepare(context):pack.ready(context);
     if(Thread.currentThread().isInterrupted()) throw new IOException("已取消");
     prompt += "<|im_start|>assistant\n"+(pack==null?"<think>\n\n</think>\n\n":"");
     int threads=Math.max(1,Math.min(3,Runtime.getRuntime().availableProcessors()-1));
-    String weights=pack!=null?pack.adapterName():translate?"ru-zh-v2.gguf":null;
-    byte[] result=run(model,prompt,threads,tokens,weights==null?null:adapter(context,weights));
+    byte[] result=run(model,prompt,threads,tokens,weights==null?null:adapter(context,weights),deterministic);
     if(result==null) throw new IOException("端侧模型暂未生成文字");
     return new String(result,StandardCharsets.UTF_8).replaceAll("(?s)<think>.*?</think>", "").replaceAll("(?i)\\s*/(?:no(?:_think)?|think)\\s*$","").trim();
   }
 
   private static String runningPath="";
-  private static synchronized byte[] run(File model,String prompt,int threads,int tokens,File adapter) {
+  private static synchronized byte[] run(File model,String prompt,int threads,int tokens,File adapter,boolean deterministic) {
     if(!runningPath.equals(model.getPath())){release();runningPath=model.getPath();}
     return infer(runningPath.getBytes(StandardCharsets.UTF_8),prompt.getBytes(StandardCharsets.UTF_8),threads,tokens,
-        adapter==null?null:adapter.getPath().getBytes(StandardCharsets.UTF_8));
+        adapter==null?null:adapter.getPath().getBytes(StandardCharsets.UTF_8),deterministic);
   }
 
   private static synchronized File prepare(Context context) throws IOException {
@@ -144,7 +207,7 @@ final class LocalLanguageModel {
     RELEASE.execute(LocalLanguageModel::release);
   }
 
-  private static native byte[] infer(byte[] filename,byte[] prompt,int threads,int maxTokens,byte[] adapter);
+  private static native byte[] infer(byte[] filename,byte[] prompt,int threads,int maxTokens,byte[] adapter,boolean deterministic);
   private static native void interrupt();
   private static native void release();
 }

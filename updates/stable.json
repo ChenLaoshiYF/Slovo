@@ -1,24 +1,24 @@
 {
   "package": "studio.tingye.reader",
-  "versionCode": 15,
-  "versionName": "0.12.0",
+  "versionCode": 16,
+  "versionName": "0.12.1",
   "minSdk": 26,
-  "notes": "词汐 0.12.0 · 分类词库\n在「词库」进入大词典、日常区、考试专区、专业区、地方俚语区或语法句型。原有 21 册套书继续使用。\n大词典合并索引收录 498,339 条。俄语维基词典完整保留本次快照的 474,446 个不同拼写。可查俄文释义，有中文翻译的条目同时保留中文。一般词条与明确标注的屈折词形分别列出。\n考试区提供 OpenRussian A1–C2 分级练习，其中 B1 有 492 条，B2 有 978 条。分级词表用于补充学习，非 ТРКИ 官方大纲。\n专业词汇包括政治与公共事务、化学与化工、历史与考古、建筑与施工、计算机与经济金融。地方词按地区标注；语法区有 32 个带译文、用法和例句的句型。\n分组支持筛选、听音、翻卡练习、进度续练和加入生词本。俄文词库随包提供，可以离线使用。\n",
+  "notes": "到期词优先复习。选择题、独立回忆和短时重答分别记录。\n新增 8,544 条离线中译俄句对和星期校验。中俄整句翻译固定使用内置专用模型。\n可直接覆盖安装，保留学习记录。",
   "assets": {
     "arm64-v8a": {
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.12.0/Slovo-ARM64.apk",
-      "sha256": "a498f166f52b632661d067bf1fbb7caa9e84da63b3e09a8756e53d5ddf88d67d",
-      "size": 595650198
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.12.1/Slovo-ARM64.apk",
+      "sha256": "55b3adbbe5dc0421d9aa5df2a16ffd4440031f5489eea067420a40b7da8de668",
+      "size": 595948537
     },
     "armeabi-v7a": {
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.12.0/Slovo-ARM32.apk",
-      "sha256": "b9f8be5550f83d8c111976222eb45b0873377f23baceee5c9dc467c2f6557172",
-      "size": 584316342
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.12.1/Slovo-ARM32.apk",
+      "sha256": "cda1ec8bd0f7125c3817e65634a0661ad558d69bf87f655bdb5995219750c21b",
+      "size": 584614681
     },
     "x86_64": {
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.12.0/Slovo-x86_64.apk",
-      "sha256": "7646aa2a8d0cd72b556ebd0955379d3b2ff1b794a9ce7c6c5716243a4d2e190a",
-      "size": 599291352
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.12.1/Slovo-x86_64.apk",
+      "sha256": "60d3bd4b821a1bafbfb8cebb66f3d513c85986dc705112b9fa5ed16f7980b7d9",
+      "size": 599589691
     }
   }
 }

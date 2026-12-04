@@ -33,6 +33,12 @@ ru = {i: r[2] for r in rows('rus/rus_sentences.tsv.bz2')
 zh = {i: r[2] for r in rows('cmn/cmn_sentences.tsv.bz2')
       if len(r) == 3 and (i := int(r[0])) in zh_ids}
 records = {}
+reverse = {}
+
+def chinese_key(text):
+    text = unicodedata.normalize('NFC', text).replace('？', '?').replace('！', '!').replace('。', '.')
+    return re.sub(r'\s+', ' ', text).strip().rstrip('.')
+
 for i, j in sorted(pairs):
     if i not in ru or j not in zh:
         continue
@@ -42,6 +48,7 @@ for i, j in sorted(pairs):
     if not re.search(r'[\u4e00-\u9fff]', translation):
         continue
     records.setdefault(key(source), [translation, i, j])
+    reverse.setdefault(chinese_key(translation), {}).setdefault(source, (i,j))
 
 # Original translations for common phrases from signs, station notices and forms.
 original = {
@@ -74,7 +81,16 @@ original = {
 }
 for source, translation in original.items():
     records[key(source)] = [translation, 0, 0]
+    reverse.setdefault(chinese_key(translation), {})[source]=(0,0)
 asset = root / 'app/src/main/assets/photo_sentences.json'
-asset.write_text(json.dumps(records, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-print(f'Packed {len(records)} exact sentence pairs, {len(original)} originals, {asset.stat().st_size} bytes.')
+if '--reverse-only' not in sys.argv[2:]:
+    asset.write_text(json.dumps(records, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    print(f'Packed {len(records)} exact sentence pairs, {len(original)} originals, {asset.stat().st_size} bytes.')
+unambiguous = {k: next(iter(v.items())) for k, v in reverse.items() if len(v) == 1}
+asset.with_name('chinese_sentences.json').write_text(
+    json.dumps({k: entry[0] for k,entry in unambiguous.items()},ensure_ascii=False,separators=(',', ':')),encoding='utf-8')
+(root / 'notices/chinese-sentence-attribution.tsv').write_text(
+    'normalized_chinese\ttatoeba_russian_id\ttatoeba_chinese_id\n'
+    + ''.join(f'{k}\t{i}\t{j}\n' for k,(_, (i,j)) in unambiguous.items()),encoding='utf-8',newline='\n')
+print(f'Packed {len(unambiguous)} unambiguous Chinese-to-Russian pairs with original Russian spelling.')
 
