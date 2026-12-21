@@ -22,20 +22,28 @@ final class TopicLibrary {
   private static final String[] TITLES = {"大词典","日常区","考试专区","专业区","地方俚语区","语法句型"};
   private static final String[] DESCRIPTIONS = {"按字母或俄文前缀查找","餐桌、车站和家里","A1 至 C2 分级词表","从政治、建筑到化工","各地的生活用语","带着例句练用法"};
   private final WordActivity a;
+  private final ProfessionCatalog professions;
   private SQLiteDatabase db;
   private String zone="", group="", groupName="", filter="";
   private int page, index, generation;
-  private boolean practice, revealed;
+  private boolean practice, revealed, coreOnly;
 
-  TopicLibrary(WordActivity a) { this.a=a; }
+  TopicLibrary(WordActivity a) {
+    this.a = a;
+    professions = new ProfessionCatalog(a);
+  }
 
   private synchronized SQLiteDatabase database() throws IOException {
-    if (db!=null) return db;
-    File file=new File(a.getFilesDir(),"topic-library-012r2.sqlite");
+    if (db == null) db = openIndex(a, "topic-library.bin", "topic-library-012r2.sqlite");
+    return db;
+  }
+
+  static SQLiteDatabase openIndex(WordActivity a, String asset, String name) throws IOException {
+    File file=new File(a.getFilesDir(),name);
     if (!file.isFile()) {
       File temp=File.createTempFile("topic-library-", ".part", a.getFilesDir());
       try {
-        try (InputStream in=new GZIPInputStream(a.getAssets().open("topic-library.bin"),65536);
+        try (InputStream in=new GZIPInputStream(a.getAssets().open(asset),65536);
              OutputStream out=new BufferedOutputStream(new FileOutputStream(temp))) {
           byte[] buf=new byte[65536];
           for(int n;(n=in.read(buf))!=-1;)out.write(buf,0,n);
@@ -43,27 +51,33 @@ final class TopicLibrary {
         if(!temp.renameTo(file) && !file.isFile())throw new IOException("词库没有展开，请检查剩余空间");
       } finally { if(temp.exists())temp.delete(); }
     }
-    db=SQLiteDatabase.openDatabase(file.getPath(),null,SQLiteDatabase.OPEN_READONLY | SQLiteDatabase.NO_LOCALIZED_COLLATORS);
-    return db;
+    return SQLiteDatabase.openDatabase(file.getPath(),null,SQLiteDatabase.OPEN_READONLY | SQLiteDatabase.NO_LOCALIZED_COLLATORS);
   }
 
   synchronized boolean isPrepared(){return db!=null;}
-  synchronized void close(){ if(db!=null){db.close();db=null;} }
+  synchronized void close(){ if(db!=null){db.close();db=null;} professions.close(); }
 
   void save(Bundle b) {
+    b.putBoolean("topic.desk",fromDesk);
     b.putString("topic.zone",zone); b.putString("topic.group",group); b.putString("topic.name",groupName);
     b.putString("topic.filter",filter); b.putInt("topic.page",page); b.putInt("topic.index",index);
     b.putBoolean("topic.practice",practice); b.putBoolean("topic.revealed",revealed);
+    b.putBoolean("topic.coreOnly",coreOnly);
   }
   void restore(Bundle b) {
+    fromDesk=b.getBoolean("topic.desk");
     zone=b.getString("topic.zone",""); group=b.getString("topic.group",""); groupName=b.getString("topic.name","");
     filter=b.getString("topic.filter",""); page=b.getInt("topic.page"); index=b.getInt("topic.index");
     practice=b.getBoolean("topic.practice"); revealed=b.getBoolean("topic.revealed");
+    coreOnly=b.getBoolean("topic.coreOnly");
   }
   private int zoneIndex(){ return Math.max(0,Arrays.asList(ZONES).indexOf(zone)); }
   String title(){ return practice?"分组练习":group.isEmpty()?TITLES[zoneIndex()]:groupName; }
+  private boolean fromDesk;
+  void professionalDesk(){openZone(3);fromDesk=true;}
   private void openZone(int i){
-    zone=ZONES[i]; group=""; groupName=""; filter=""; page=0; practice=false; revealed=false;
+    fromDesk=false;
+    zone=ZONES[i]; group=""; groupName=""; filter=""; page=0; practice=false; revealed=false; coreOnly=false;
     a.show("library");
   }
 
@@ -137,8 +151,9 @@ final class TopicLibrary {
 
   void back(){
     if(practice){practice=false;revealed=false;}
-    else if(!group.isEmpty()){group="";filter="";page=0;}
+    else if(!group.isEmpty()){group="";filter="";page=0;coreOnly=false;}
     else {
+      if(fromDesk){fromDesk=false;a.show("desk");return;}
       a.show("shelf");
       View anchor=a.shell.findViewWithTag("topic-shelf");
       if(anchor!=null)anchor.post(()->anchor.requestRectangleOnScreen(
@@ -169,13 +184,16 @@ final class TopicLibrary {
   }
 
   void render() {
+    if (zone.equals("pro") && group.isEmpty()) {
+      professionShelf();
+      return;
+    }
     if(group.isEmpty()) {
       String current=zone;
       String note=DESCRIPTIONS[zoneIndex()];
       if(current.equals("exam"))note="按 OpenRussian 标注的等级分组。每组只列本级收录词，适合分级补词。备考 ТРКИ 时请同时参考考试大纲。";
       if(current.equals("local"))note="有些说法跨地区使用。点进词条可以看它在当地的意思。";
       if(current.equals("all"))note="俄语版维基词典的原始拼写单独保留。全库按查词拼写归并，中文、俄文与英文释义分别显示。";
-      if(current.equals("pro"))note="同一个词可以跨专业。分组内优先给出本学科的义项。";
       note(a.body,note);
       if(current.equals("exam"))a.row(a.body,"中高考与俄语专八专项","查看书架上的按主题补充练习",R.drawable.s_shelf,a::openExamShelf);
       LinearLayout list=a.secondary();
@@ -190,35 +208,172 @@ final class TopicLibrary {
       return;
     }
     String id=group, prefix=filter;
+    boolean professional=zone.equals("pro"), focused=coreOnly;
     if(practice) {
       int position=index;
-      read(()->query(id,prefix,position,1),result->exercise(result));
+      read(()->professional ? professions.browse(id,prefix,focused,position,1)
+          : query(id,prefix,position,1),this::exercise);
       return;
     }
-    EditText field=new EditText(a);
-    field.setSingleLine(true);field.setHint(zone.equals("grammar")?"输入例句的俄文开头":"输入俄文开头");
-    field.setText(filter);field.setSelectAllOnFocus(true);field.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-    Runnable apply=()->{filter=Lexicon.key(field.getText().toString());page=0;a.show("library");};
-    LinearLayout bar=a.box(false);a.wide(bar,field);
-    bar.addView(a.iconButton(R.drawable.s_search,"在本组查找",apply),a.dp(48),a.dp(48));
-    field.setOnEditorActionListener((v,action,event)->{if(action!=EditorInfo.IME_ACTION_SEARCH)return false;apply.run();return true;});
-    a.add(a.body,bar,54);
+    String hint = professional ? "搜中文或俄文术语" : zone.equals("grammar") ? "输入例句的俄文开头" : "输入俄文开头";
+    searchBar(hint, false);
+    if (professional) {
+      CheckBox core = new CheckBox(a);
+      core.setChecked(coreOnly);
+      core.setText("只看重点中俄词汇");
+      core.setTextSize(14);
+      core.setTextColor(PaperActivity.ink);
+      core.setMinHeight(a.dp(48));
+      core.setOnCheckedChangeListener((box,checked)->{
+        coreOnly=checked;
+        page=0;
+        a.show("library");
+      });
+      a.add(a.body,core,-2);
+    }
     LinearLayout list=a.secondary();
     final int current=page;
-    read(()->query(id,prefix,current*PAGE,PAGE),result->{
-      if(result.total==0){note(list,"没有匹配的词");return;}
+    read(()->professional ? professions.browse(id,prefix,focused,current*PAGE,PAGE)
+        : query(id,prefix,current*PAGE,PAGE),result->{
+      if(result.total==0){note(list,focused?"重点词里没有匹配项，可以取消勾选再找。":"没有匹配的词");return;}
       String count=result.total+(zone.equals("grammar")?" 个句型":" 条");
-      a.add(a.body,a.action(prefix.isEmpty()?"练习这一组":"练习搜索结果",R.drawable.s_book,true,()->{
-        index=filter.isEmpty()?a.getSharedPreferences("topic-practice",0).getInt(group,0):0;
-        practice=true;revealed=false;a.show("library");
-      }),52);
+      a.add(a.body,a.action(prefix.isEmpty()?"练习这一组":"练习搜索结果",R.drawable.s_book,true,this::beginPractice),48);
       a.section(list,count,"第 "+(current+1)+" / "+((result.total+PAGE-1)/PAGE)+" 页");
-      for(Lexicon.Word w:result.rows)a.row(list,w.ru,brief(w.zh),R.drawable.s_arrow,()->a.open(w,"library"));
+      for(Lexicon.Word w:result.rows) {
+        if (professional) termRow(list,w);
+        else a.row(list,w.ru,brief(w.zh),R.drawable.s_arrow,()->a.open(w,"library"));
+      }
       LinearLayout pages=a.box(false);
       if(current>0)a.wide(pages,a.action("上一页",R.drawable.s_back,false,()->{page--;a.show("library");}));
       if((current+1)*PAGE<result.total)a.wide(pages,a.action("下一页",R.drawable.s_arrow,false,()->{page++;a.show("library");}));
       a.add(list,pages,52);
     });
+  }
+
+  private void searchBar(String hint, boolean allFields) {
+    EditText field = new EditText(a);
+    field.setSingleLine(true);
+    field.setHint(hint);
+    field.setTextSize(15);
+    field.setTextColor(PaperActivity.ink);
+    field.setHintTextColor(PaperActivity.muted);
+    field.setBackground(null);
+    field.setText(filter);
+    field.setSelectAllOnFocus(true);
+    field.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+    a.pad(field,12,4,4,4);
+    field.setMinHeight(a.dp(48));
+    Runnable apply = () -> {
+      String text = Lexicon.key(field.getText().toString());
+      if (allFields) openSubject(ProfessionCatalog.ALL,"全部专业",text,false);
+      else {
+        filter = text;
+        page = 0;
+        a.show("library");
+      }
+    };
+    LinearLayout bar = a.box(false);
+    bar.setBackground(a.surface(0xe8fffef9,14,0x55758c80));
+    a.wide(bar,field);
+    bar.addView(a.iconButton(R.drawable.s_search,allFields?"跨专业查找":"在本组查找",apply),a.dp(48),a.dp(48));
+    field.setOnEditorActionListener((v,action,event) -> {
+      if (action != EditorInfo.IME_ACTION_SEARCH) return false;
+      apply.run();
+      return true;
+    });
+    a.add(a.body,bar,-2);
+  }
+
+  private void openSubject(String id, String name, String text, boolean focused) {
+    group = id;
+    groupName = name;
+    filter = text;
+    coreOnly = focused;
+    page = 0;
+    practice = false;
+    revealed = false;
+    a.show("library");
+  }
+
+  private void professionShelf() {
+    searchBar("搜全部专业 · 例如 雷达、антенна",true);
+    LinearLayout right = a.secondary();
+    read(professions::subjects,subjects -> {
+      int total = 0, core = 0;
+      for (ProfessionCatalog.Subject subject : subjects) {
+        total += subject.total;
+        core += subject.core;
+      }
+      String coreLabel = core + " 个重点术语";
+      a.row(a.body,coreLabel,"中俄对照 · 跨专业练习",R.drawable.s_book,
+          () -> openSubject(ProfessionCatalog.ALL,"全部专业","",true));
+      int section = -1;
+      String name = "";
+      PracticeGrid grid = null;
+      for (ProfessionCatalog.Subject subject : subjects) {
+        if (!subject.section.equals(name)) {
+          name = subject.section;
+          section++;
+          LinearLayout target = section < 2 ? a.body : right;
+          a.section(target,name,"");
+          grid = new PracticeGrid(a,true);
+          a.add(target,grid,-2);
+        }
+        LinearLayout cell = a.box(true);
+        a.click(cell,0xe8fcfcf7,13,0x3084988b,() -> openSubject(subject.id,subject.title,"",false));
+        cell.setMinimumHeight(a.dp(58));
+        cell.setGravity(Gravity.CENTER_VERTICAL);
+        a.pad(cell,10,8,10,8);
+        a.add(cell,a.txt(subject.title,15,PaperActivity.ink,true),-2);
+        a.gap(cell,3);
+        a.add(cell,a.txt(subject.total+" 条　重点 "+subject.core,12,
+            PaperActivity.pigments[section % PaperActivity.pigments.length],false),-2);
+        grid.addView(cell);
+      }
+      note(right,subjects.size()+" 个专业 · "+total+" 条分科释义。俄释来自俄语维基词典，通用义供对照。");
+    });
+  }
+
+  private void termRow(LinearLayout host, Lexicon.Word term) {
+    LinearLayout row = a.box(false);
+    a.click(row,PaperActivity.paper,8,0,() -> a.open(term,"library"));
+    a.pad(row,8,7,8,7);
+    row.setMinimumHeight(a.dp(50));
+    LinearLayout text = a.box(true);
+    a.add(text,a.txt(term.ru,16,PaperActivity.ink,true),-2);
+    a.gap(text,3);
+    TextView gloss = a.txt(term.zh,13,PaperActivity.muted,false);
+    gloss.setMaxLines(2);
+    gloss.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    a.add(text,gloss,-2);
+    a.wide(row,text);
+    a.gap(row,8);
+    row.addView(a.iconButton(R.drawable.s_audio,"听 "+term.ru,() -> a.voice.play(term.ru)),a.dp(48),a.dp(48));
+    a.add(host,row,-2);
+    a.rule(host);
+  }
+
+  private String progressKey() {
+    return zone.equals("pro") ? "professions.v1." + (coreOnly ? "core." : "") + group : group;
+  }
+
+  private void beginPractice() {
+    android.content.SharedPreferences saved = a.getSharedPreferences("topic-practice",0);
+    String key = progressKey();
+    String id = group;
+    int old = saved.getInt(id,0);
+    if (zone.equals("pro") && !coreOnly && filter.isEmpty() && !saved.contains(key) && old > 0) {
+      read(() -> professions.previousPosition(id,old),this::startAt);
+    } else {
+      startAt(filter.isEmpty() ? saved.getInt(key,0) : 0);
+    }
+  }
+
+  private void startAt(int position) {
+    index = position;
+    practice = true;
+    revealed = false;
+    a.show("library");
   }
 
   static final class Result{
@@ -250,12 +405,18 @@ final class TopicLibrary {
   void extendExact(String raw,List<Lexicon.Word> found) throws IOException {
     String k=Lexicon.key(raw);
     if(!k.matches("[а-я].{0,99}") || found.stream().anyMatch(w->w.k.equals(k)))return;
+    professions.supplement(k,found,true);
+    if (found.stream().anyMatch(w->w.k.equals(k))) return;
     try(Cursor c=database().rawQuery("select k,ru,gloss,pos from words where k=?",new String[]{k})){
       if(c.moveToFirst())found.add(0,new Lexicon.Word(c.getString(0),c.getString(1),c.getString(2),c.getString(3)));
     }
   }
+  void suggestTerms(String raw,List<Lexicon.Word> found) throws IOException {
+    if(raw.length()>=2 && found.size()<12)professions.supplement(Lexicon.key(raw),found,false);
+  }
   void extendSearch(String raw,List<Lexicon.Word> found) throws IOException {
     String prefix=Lexicon.key(raw);
+    professions.supplement(prefix,found,false);
     if(!prefix.matches("[а-я].{0,99}"))return;
     Set<String> seen=new HashSet<>();
     for(Lexicon.Word w:found)seen.add(w.k);
@@ -291,23 +452,29 @@ final class TopicLibrary {
     if(result.total==0){practice=false; a.show("library");return;}
     if(result.rows.isEmpty()){index=0;a.show("library");return;}
     Lexicon.Word w=result.rows.get(0);
-    a.section(a.body,groupName,(index+1)+" / "+result.total);a.gap(a.body,20);
-    TextView russian=a.serif(w.ru,30,PaperActivity.ink);
-    a.add(a.body,russian,-2);a.gap(a.body,16);
-    a.add(a.body,a.action("听俄语",R.drawable.s_audio,false,()->a.voice.play(w.ru)),50);
+    a.section(a.body,groupName,(index+1)+" / "+result.total);
+    a.gap(a.body,12);
+    LinearLayout prompt=a.box(false);
+    TextView russian=a.serif(w.ru,w.ru.length()>24?22:27,PaperActivity.ink);
+    a.wide(prompt,russian);
+    a.gap(prompt,8);
+    prompt.addView(a.iconButton(R.drawable.s_audio,"听俄语",()->a.voice.play(w.ru)),a.dp(48),a.dp(48));
+    a.add(a.body,prompt,-2);
     LinearLayout controls=a.secondary();
     if(!revealed){
-      a.gap(controls,12);a.add(controls,a.action("看释义",0,true,()->{revealed=true;a.show("library");}),52);return;
+      a.gap(controls,12);a.add(controls,a.action("看释义",0,true,()->{revealed=true;a.show("library");}),48);return;
     }
-    a.gap(controls,16);a.add(controls,a.txt(w.zh,19,PaperActivity.ink,false),-2);a.gap(controls,16);
-    a.add(controls,a.action("加入生词本",R.drawable.s_plus,false,()->{
+    a.gap(controls,12);a.add(controls,a.txt(w.zh,16,PaperActivity.ink,false),-2);a.gap(controls,12);
+    PracticeGrid actions=new PracticeGrid(a,false);
+    actions.addView(a.action("加入生词本",R.drawable.s_plus,false,()->{
       try{int n=a.data.addToBook("mine",Collections.singletonList(w));a.tip(n==0?"已经在生词本里":"已加入生词本");}
       catch(Exception e){a.fail(e);}
-    }),52);
-    a.gap(controls,7);boolean last=index+1==result.total;
-    a.add(controls,a.action(last?"完成这组":"下一个",R.drawable.s_check,true,()->{
-      index=last?0:index+1;if(filter.isEmpty())a.getSharedPreferences("topic-practice",0).edit().putInt(group,index).apply();
+    }));
+    boolean last=index+1==result.total;
+    actions.addView(a.action(last?"完成这组":"下一个",R.drawable.s_check,true,()->{
+      index=last?0:index+1;if(filter.isEmpty())a.getSharedPreferences("topic-practice",0).edit().putInt(progressKey(),index).apply();
       if(last){practice=false;a.tip("这组练完了");}revealed=false;a.show("library");
-    }),52);
+    }));
+    a.add(controls,actions,-2);
   }
 }

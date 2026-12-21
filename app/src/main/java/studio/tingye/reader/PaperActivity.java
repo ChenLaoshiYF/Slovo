@@ -50,7 +50,7 @@ abstract class PaperActivity extends Activity {
   /** Open a second reading column only when both columns remain comfortable to read. */
   LinearLayout secondary() {
     if(getResources().getConfiguration().screenWidthDp<840)return body;
-    workspace.getLayoutParams().width=-1;
+    workspace.getLayoutParams().width=dp(Math.min(getResources().getConfiguration().screenWidthDp,1120));
     workspace.requestLayout();
     scroll.setFillViewport(true);
     sideScroll.setFillViewport(true);
@@ -113,10 +113,6 @@ abstract class PaperActivity extends Activity {
 
   void scenicCard(View card) {
     scenery.bindCard(card);
-  }
-
-  void scenicCardLocation(TextView label) {
-    scenery.bindCardLocation(label);
   }
 
   private void fitControls(View v) {
@@ -282,7 +278,8 @@ abstract class PaperActivity extends Activity {
   }
 
   void add(LinearLayout p, View v, int height) {
-    p.addView(v, new LinearLayout.LayoutParams(-1, height < 0 ? height : dp(height)));
+    boolean toolbarAction = "compact.action".equals(v.getTag()) && (p==body||p==sideBody) && tablet();
+    p.addView(v, new LinearLayout.LayoutParams(toolbarAction?-2:-1, height < 0 ? height : dp(height)));
   }
 
   void wide(LinearLayout p, View v) {
@@ -318,15 +315,21 @@ abstract class PaperActivity extends Activity {
 
   View action(String label, int glyph, boolean primary, Runnable run) {
     LinearLayout v = box(false);
-    v.setMinimumHeight(dp(52));
+    v.setTag("compact.action");
+    v.setMinimumWidth(dp(primary?88:64));v.setMinimumHeight(dp(48));
     v.setGravity(Gravity.CENTER);
-    glass(v, primary, run);
-    pad(v, 9, 10, 9, 10);
+    Drawable fill=TideControls.surface(this,primary?0xf2356056:0xb4fcfcf5,
+        primary?0xf22a514a:0xb3f1f3e9,11,primary?0x33577b6a:0x63748b7d);
+    Drawable face=new InsetDrawable(fill,0,dp(5),0,dp(5));
+    v.setBackground(new RippleDrawable(ColorStateList.valueOf(primary?0x44ffffff:0x33466855),
+        face,new InsetDrawable(surface(white,11,0),0,dp(5),0,dp(5))));
+    touchAction(v,run);pressMotion(v);v.setFocusable(true);
+    pad(v, 12, 8, 12, 8);
     if (glyph != 0) {
-      sym(v, glyph, primary ? white : blue, 20);
-      gap(v, 8);
+      sym(v, glyph, primary ? white : blue, 17);
+      gap(v, 6);
     }
-    TextView caption=txt(label,16,primary ? white : ink,true);
+    TextView caption=txt(label,15,primary ? white : ink,primary);
     caption.setGravity(Gravity.CENTER);
     v.addView(caption,new LinearLayout.LayoutParams(-2,-2));
     v.setContentDescription(label);
@@ -344,13 +347,13 @@ abstract class PaperActivity extends Activity {
   }
 
   void title(String label, String aux) {
-    gap(body, 16);
-    add(body, txt(label, 31, ink, true), -2);
+    gap(body, 12);
+    add(body, txt(label, 25, ink, true), -2);
     if (!aux.isEmpty()) {
       gap(body, 5);
       add(body, txt(aux, 14, muted, false), -2);
     }
-    gap(body, 20);
+    gap(body, 14);
   }
 
   void section(String left, String right) {
@@ -358,27 +361,28 @@ abstract class PaperActivity extends Activity {
   }
 
   void section(LinearLayout host, String left, String right) {
-    gap(host, 17);
+    gap(host, 14);
     LinearLayout r = box(false);
-    wide(r, txt(left, 18, ink, true));
+    wide(r, txt(left, 17, ink, true));
     r.addView(txt(right, 12, muted, false));
     add(host, r, -2);
-    gap(host, 10);
+    gap(host, 7);
   }
 
   void row(LinearLayout p, String name, String desc, int glyph, Runnable open) {
     LinearLayout r = box(false);
     click(r, paper, 3, 0, open);
-    pad(r, 13, 10, 12, 10);
-    r.setMinimumHeight(dp(62));
+    pad(r, 10, 6, 10, 6);
+    r.setMinimumHeight(dp(desc.isEmpty()?48:54));
+    r.setGravity(Gravity.CENTER_VERTICAL);
     if(glyph!=R.drawable.s_arrow) {
-      sym(r, glyph, blue, 21);
-      gap(r, 12);
+      sym(r, glyph, blue, 18);
+      gap(r, 10);
     }
     LinearLayout stack = box(true);
     add(stack, txt(name, 16, ink, true), -2);
     if (!desc.isEmpty()) {
-      gap(stack, 4);
+      gap(stack, 2);
       add(stack, txt(desc, 13, muted, false), -2);
     }
     wide(r, stack);
@@ -411,21 +415,23 @@ abstract class PaperActivity extends Activity {
     bar = box(false);
     pad(bar, 16, 0, 16, 0);
     headerFrame.addView(bar,new FrameLayout.LayoutParams(-1,-1));
-    add(shell,headerFrame,60);
+    add(shell,headerFrame,52);
     if (back) {
       bar.addView(iconButton(R.drawable.s_back, "返回", backFn), dp(48), dp(48));
       gap(bar,7);
     }
-    LinearLayout titles=box(true);
-    TextView heading=txt(name,back ? 18 : 21,ink,true);
+    LinearLayout titles=box(false);
+    titles.setGravity(Gravity.CENTER_VERTICAL);
+    TextView heading=txt(name,back ? 17 : 20,ink,true);
     heading.setSingleLine(true);
     heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
     TextView caption=txt("",12,muted,false);
     caption.setSingleLine(true);
     caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
     caption.setTag("scenery.place");
-    caption.setPadding(0,dp(3),0,0);
-    add(titles,heading,-2); add(titles,caption,-2);
+    caption.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+    heading.setMaxWidth(dp(Math.max(142,getResources().getConfiguration().screenWidthDp/2)));
+    titles.addView(heading);gap(titles,9);wide(titles,caption);
     wide(bar,titles);
     if (capture != null)
       bar.addView(iconButton(R.drawable.s_camera, "拍照取词", capture), dp(48), dp(48));
@@ -438,7 +444,7 @@ abstract class PaperActivity extends Activity {
     workspace.setGravity(Gravity.TOP);
     int width=getResources().getConfiguration().screenWidthDp;
     if(width>=840)readingArea.setBackgroundColor(0xbcdee8e1);
-    FrameLayout.LayoutParams columns=new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER_HORIZONTAL);
+    FrameLayout.LayoutParams columns=new FrameLayout.LayoutParams(width>1120?dp(1120):-1,-1,Gravity.CENTER_HORIZONTAL);
     readingArea.addView(workspace,columns);
     workspace.addView(scroll,new LinearLayout.LayoutParams(0,-1,1));
     body = box(true);
@@ -475,9 +481,10 @@ abstract class PaperActivity extends Activity {
       add(root, tabBorder, 1);
       tabTrack = new FrameLayout(this);
       tabTrack.setBackground(TideControls.surface(this,0xeefaf9ef,0xffecefe5,0,0));
-      add(root, tabTrack, 64);
+      add(root, tabTrack, 58);
       nav = box(false);
-      tabTrack.addView(nav, new FrameLayout.LayoutParams(-1, -1));
+      tabTrack.addView(nav, new FrameLayout.LayoutParams(
+          getResources().getConfiguration().screenWidthDp>720?dp(720):-1,-1,Gravity.CENTER));
       String[] titles = {"学习", "斩词", "词库", "搜词", "我的"};
       int[] icons = {R.drawable.s_book, R.drawable.s_home, R.drawable.s_shelf, R.drawable.s_search, R.drawable.s_orb};
       for (int i = 0; i < TAB_IDS.length; i++) {
@@ -503,6 +510,10 @@ abstract class PaperActivity extends Activity {
         item.addView(tabLabels[i]);
         nav.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
       }
+    }
+    int width=getResources().getConfiguration().screenWidthDp>720?dp(720):-1;
+    if(nav.getLayoutParams().width!=width) {
+      nav.setLayoutParams(new FrameLayout.LayoutParams(width,-1,Gravity.CENTER));
     }
     showTabs(true);
     int target = tabIndex(current);

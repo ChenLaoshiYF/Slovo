@@ -18,7 +18,8 @@ final class StudyLabEngine {
     CLOZE("例句补词","把原句空出来的词补回去",2),
     ORDER("原句还原","照中文提示排回书中的句子",2),
     PREP("介词搭配","看名词的格，判断介词",2),
-    CLOCK("读钟报时","把电子钟的时间用俄语读出来",2);
+    CLOCK("读钟报时","把电子钟的时间用俄语读出来",2),
+    IPA("听音选音标","从一个词里听出一个音",0);
     final String label, description;
     final int group;
     Mode(String label,String description,int group) {
@@ -29,13 +30,13 @@ final class StudyLabEngine {
   enum Input { CHOICE, WRITE, LETTERS, WORDS }
 
   static final class Entry {
-    final String id, ru, zh, stress, pos, example, translation;
+    final String id, ru, zh, stress, pos, example, translation, ipa;
     final String[] senses;
     final String[][] forms;
-    Entry(String id,String ru,String zh,String pos,String stress,String forms,String example,String translation) {
+    Entry(String id,String ru,String zh,String pos,String stress,String forms,String example,String translation,String ipa) {
       this.id=id; this.ru=ru; this.zh=zh; this.pos=pos;
       this.senses=senses(zh);
-      this.stress=stress; this.example=example; this.translation=translation;
+      this.stress=stress; this.example=example; this.translation=translation; this.ipa=ipa;
       ArrayList<String[]> parsed=new ArrayList<>();
       for (String item:forms.split("·")) {
         String[] pair=item.trim().split("[\\s　]+",2);
@@ -129,6 +130,7 @@ final class StudyLabEngine {
       if (CYRILLIC.matcher(e.ru).matches() && e.ru.length()>=3 && e.ru.length()<=12 &&
           new HashSet<>(letters(e.ru)).size()>1) pools.get(Mode.LETTERS).add(e.id);
       if (stressChoices(e).size()>1) pools.get(Mode.STRESS).add(e.id);
+      if (PronunciationExercises.items.containsKey(e.id) && !e.ipa.isEmpty()) pools.get(Mode.IPA).add(e.id);
       if (!changedForms(e).isEmpty()) {
         pools.get(Mode.LEMMA).add(e.id); pools.get(Mode.INFLECT).add(e.id);
       }
@@ -167,10 +169,18 @@ final class StudyLabEngine {
     String ru=plain(e.stress);
     List<String> out=new ArrayList<>();
     // A printed ё already locates the stress and cannot be a meaningful distractor here.
-    if (!e.stress.contains("́") || ru.contains("ё")) return out;
+    int accent=e.stress.indexOf('́');
+    if (accent<1 || accent!=e.stress.lastIndexOf('́') || VOWELS.indexOf(e.stress.charAt(accent-1))<0
+        || !CYRILLIC.matcher(ru).matches() || ru.contains("ё")) return out;
     for (int i=0;i<ru.length();i++) if(VOWELS.indexOf(ru.charAt(i))>=0)
       out.add(ru.substring(0,i+1)+"́"+ru.substring(i+1));
     return out;
+  }
+  static String stressExplanation(Entry e) {
+    int accent=e.stress.indexOf('́');
+    int syllable=0;
+    for(int i=0;i<accent;i++) if(VOWELS.indexOf(e.stress.charAt(i))>=0) syllable++;
+    return e.stress+" 的第 "+syllable+" 个音节重读。跟着录音，把 "+e.stress.substring(accent-1,accent)+" 读清楚。";
   }
   static int distance(String a,String b) {
     int[] prev=new int[b.length()+1], next=new int[b.length()+1];
@@ -201,7 +211,11 @@ final class StudyLabEngine {
   private static List<String> shuffled(List<String> input,Random rnd) {
     List<String> result=new ArrayList<>(input);
     Collections.shuffle(result,rnd);
-    if (result.size()>1 && result.equals(input)) Collections.rotate(result,1);
+    return result;
+  }
+  private static List<String> scrambled(List<String> input,Random rnd) {
+    List<String> result=shuffled(input,rnd);
+    if(result.size()>1 && result.equals(input)) Collections.rotate(result,1);
     return result;
   }
   private List<String> contrasts(Entry target,boolean similar,boolean chinese,Random random) {
@@ -244,9 +258,14 @@ final class StudyLabEngine {
         String answer=e.stress;
         options.remove(answer); Collections.shuffle(options,rnd);
         List<String> stress=new ArrayList<>(options.subList(0,Math.min(3,options.size())));stress.add(answer);
-        return new Question(Input.CHOICE,"重音落在哪个元音上？",e.ru+"　·　"+e.zh,answer,
-            "再读一遍："+answer+"。","",shuffled(stress,rnd));
-      case LETTERS: return new Question(Input.LETTERS,"按顺序点字母",e.zh,e.ru,e.stress+"　·　"+e.zh,"",shuffled(letters(e.ru),rnd));
+        return new Question(Input.CHOICE,"听一遍，哪个元音重读？",plain(e.stress)+"　·　"+e.zh,answer,
+            stressExplanation(e),plain(e.stress),shuffled(stress,rnd));
+      case IPA:
+        PronunciationExercises.Item item=PronunciationExercises.items.get(id);
+        return new Question(Input.CHOICE,item.prompt,plain(e.stress)+"　·　"+e.zh,item.answer,
+            e.stress+"   "+e.ipa+"\n"+item.explanation,plain(e.stress),
+            shuffled(Arrays.asList(item.answer,item.other,item.third),rnd));
+      case LETTERS: return new Question(Input.LETTERS,"按顺序点字母",e.zh,e.ru,e.stress+"　·　"+e.zh,"",scrambled(letters(e.ru),rnd));
       case NEAR: return new Question(Input.CHOICE,"哪个俄语词是这个意思？",e.zh,e.ru,e.stress+"　·　"+e.zh,"",contrasts(e,true,false,rnd));
       case LEMMA:
       case INFLECT:
@@ -260,7 +279,7 @@ final class StudyLabEngine {
         return new Question(Input.WRITE,"用「"+e.ru+"」的适当形式补出原句",masked(e.example,token)+"\n"+e.translation,
             token,e.example,"",Collections.emptyList());
       case ORDER: return new Question(Input.WORDS,"按原句顺序点选词块",e.translation,e.example,
-          e.example,"",shuffled(Arrays.asList(e.example.split("\\s+")),rnd));
+          e.example,"",scrambled(Arrays.asList(e.example.split("\\s+")),rnd));
       default: throw new IllegalArgumentException(mode.name());
     }
   }

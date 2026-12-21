@@ -53,6 +53,47 @@ final class TranslationAgreement {
     }
     return " 译文须保留原句中的星期：" + terms + "。按原句时态和语法写，不增添日期。";
   }
+  // Chinese classifiers disappear in Russian. The noun form depends on both final digits.
+  private static final Pattern TICKETS=Pattern.compile(
+      "(昨晚|昨天晚上|昨天|今天|前天|明天|今晚)?(我们|我|他|她|他们|她们)(昨晚|昨天晚上|昨天|今天|前天|明天|今晚)?"
+      +"(买了|订了|预订了|想买|想订|需要)([一二两三四五六七八九十]|[1-9][0-9]{0,2})张(音乐会门票|音乐会的票|音乐会票|电影票|火车票|机票|门票|票)[。！!.]?");
+  static String tickets(String input){
+    Matcher m=TICKETS.matcher(input.trim());
+    if(!m.matches() || m.group(1)!=null && m.group(3)!=null)return null;
+    String when=m.group(1)!=null?m.group(1):m.group(3);
+    String who=m.group(2),verb=m.group(4),amount=m.group(5),kind=m.group(6);
+    boolean many=who.endsWith("们"),female=who.equals("她"),first=who.startsWith("我");
+    String subject=many?(first?"мы":"они"):(first?"я":female?"она":"он");
+    boolean past=verb.endsWith("了");
+    if(past && "明天".equals(when))return null;
+    String time="";
+    if(when!=null)switch(when){
+      case "昨天":time="вчера";break;
+      case "昨晚":case "昨天晚上":time="вчера вечером";break;
+      case "今天":time="сегодня";break;
+      case "今晚":time="сегодня вечером";break;
+      case "前天":time="позавчера";break;
+      case "明天":time="завтра";break;
+    }
+    String action;
+    if(past){
+      String stem=verb.equals("买了")?"купил":"забронировал";
+      action=stem+(many?"и":female?"а":"");
+    }else if(verb.equals("需要")){
+      subject=many?(first?"нам":"им"):(first?"мне":female?"ей":"ему");
+      action="";
+    }else action=(many?(first?"хотим":"хотят"):(first?"хочу":"хочет"))+(verb.equals("想买")?" купить":" забронировать");
+    int count="零一二三四五六七八九十".indexOf(amount.equals("两")?"二":amount);
+    String[] numbers={"","один","два","три","четыре","пять","шесть","семь","восемь","девять","десять"};
+    if(count<0)count=Integer.parseInt(amount);else amount=numbers[count];
+    int units=count%10,teens=count%100;
+    boolean one=units==1 && teens!=11,several=units>=2 && units<=4 && (teens<12||teens>14);
+    if(action.isEmpty())action=one?"нужен":"нужны";
+    String suffix=kind.startsWith("音乐会")?" на концерт":kind.equals("电影票")?" в кино":
+        kind.equals("火车票")?" на поезд":kind.equals("机票")?" на самолёт":"";
+    String line=(time.isEmpty()?"":time+" ")+subject+" "+action+" "+amount+" "+(one?"билет":several?"билета":"билетов")+suffix+".";
+    return Character.toUpperCase(line.charAt(0))+line.substring(1);
+  }
   static String travel(String text){
     Matcher m=TRAVEL.matcher(text.trim());
     if(!m.matches())return null;

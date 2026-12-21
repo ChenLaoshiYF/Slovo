@@ -27,6 +27,8 @@ public final class WordActivity extends PaperActivity {
   private final AppUpdates updates=new AppUpdates(this);
   final TopicLibrary topics=new TopicLibrary(this);
   final StudyDesk desk=new StudyDesk(this);
+  final LifeGuide life=new LifeGuide(this);
+  final CommonErrors contrasts=new CommonErrors(this);
   String screen = "desk", query = "", detailFrom = "search", attachKey = "";
   String quoteFrom = "home";
   String labFrom = "home", restoredQuiz = "", bookQuery = "";
@@ -67,9 +69,45 @@ public final class WordActivity extends PaperActivity {
   public void onCreate(Bundle state) {
     super.onCreate(state);
     layout("", false, null, null);
+    if (BuildConfig.OPPO_STORE && !getPreferences(0).getBoolean("oppoPrivacyAccepted", false)) {
+      requestPrivacyConsent(state);
+    } else {
+      startStudy(state);
+    }
+  }
 
+  private void requestPrivacyConsent(Bundle state) {
+    android.app.AlertDialog prompt = new FeedbackDialog(this)
+        .setTitle("词汐隐私政策")
+        .setMessage("词汐可离线查词、学习和播放发音。学习记录保存在本机。拍照或选图时仅处理你选中的图片。" + (BuildConfig.OPPO_OFFLINE ? "识图、查词和翻译均在本机完成。" : "主动使用联网翻译或云端模型时，相关文本会发给你选择的服务。") + "请阅读完整政策后选择是否继续。")
+        .setNeutralButton("查看完整政策", (dialog, action) -> showPrivacyPolicy(() -> requestPrivacyConsent(state)))
+        .setNegativeButton("退出", (dialog, action) -> finish())
+        .setPositiveButton("同意并继续", (dialog, action) -> {
+          getPreferences(0).edit().putBoolean("oppoPrivacyAccepted", true).apply();
+          startStudy(state);
+        })
+        .create();
+    prompt.setCancelable(false);
+    prompt.show();
+  }
+
+  private void showPrivacyPolicy(Runnable onClose) {
+    android.webkit.WebView page = new android.webkit.WebView(this);
+    page.getSettings().setBlockNetworkLoads(true);
+    page.getSettings().setAllowFileAccess(false);
+    page.loadUrl("file:///android_asset/oppo-privacy.html");
+    android.app.AlertDialog dialog = new FeedbackDialog(this)
+        .setView(page).setPositiveButton("返回", null).create();
+    dialog.setOnDismissListener(ignored -> {
+      page.destroy();
+      if (!isFinishing() && !isDestroyed()) onClose.run();
+    });
+    dialog.show();
+  }
+
+  private void startStudy(Bundle state) {
     if (state != null) {
-      desk.restore(state);
+      desk.restore(state);life.restore(state);contrasts.restore(state);
       topics.restore(state);
       roleChat.restore(state);
       quoteFrom = state.getString("quoteFrom", "home");
@@ -150,7 +188,7 @@ public final class WordActivity extends PaperActivity {
   @Override
   public void onSaveInstanceState(Bundle b) {
     super.onSaveInstanceState(b);
-    desk.save(b);
+    desk.save(b);life.save(b);contrasts.save(b);
     topics.save(b);
     roleChat.save(b);
     b.putString("screen", screen);
@@ -225,6 +263,8 @@ public final class WordActivity extends PaperActivity {
 
   private void returnToParent() {
     if(screen.equals("library")){topics.back();return;}
+    if(screen.equals("life")){if(!life.back())show("desk");return;}
+    if(screen.equals("errors")){if(!contrasts.back())show("desk");return;}
     if(desk.back())return;
     if(StudyDesk.module(screen)>=0 || screen.equals("role_chat")){show("desk");return;}
     if(screen.equals("desk")){super.onBackPressed();return;}
@@ -290,7 +330,7 @@ public final class WordActivity extends PaperActivity {
     boolean sub =
         (StudyDesk.module(next)>=0 || next.equals("role_chat")) || next.equals("detail")
             || next.equals("settings")
-            || next.equals("library") || next.equals("bookwords")
+            || next.equals("errors") || next.equals("life") || next.equals("library") || next.equals("bookwords")
             || next.equals("portrait")
             || next.equals("quotes")
             || next.equals("lab") || next.equals("memory") || next.equals("appearance") || next.equals("keepsakes")
@@ -311,6 +351,8 @@ public final class WordActivity extends PaperActivity {
                             : next.equals("bookwords") ? lex.book(listBook).title : "词条";
     if(next.equals("library"))name=topics.title();
     if(next.equals("desk")) name="学习";
+    if(next.equals("life"))name="在俄生活";
+    if(next.equals("errors"))name="易错辨析";
     if(StudyDesk.module(next)>=0)name=StudyDesk.TITLES[StudyDesk.module(next)];
     if (next.equals("portrait")) name = "我的粒子像";
     if (next.equals("quotes")) name = "俄语明信片";
@@ -346,6 +388,8 @@ public final class WordActivity extends PaperActivity {
     }
     switch (next) {
       case "desk": desk.home(); break;
+      case "life": life.render();break;
+      case "errors": contrasts.render();break;
       case "course": case "radio": case "puzzle": case "cases": case "readings": desk.render(StudyDesk.module(next)); break;
       case "updates": updates.render(); break;
       case "recent": recentWords(); break;
@@ -395,6 +439,7 @@ public final class WordActivity extends PaperActivity {
     }
     if (!sub) tabs(next, this::navigateTab);
     finishTheme(next);
+    if (next.equals("desk")) desk.resumeSearch();
     if (oldRiver != null) riverMotion.move(oldRiver, riverPhoto);
     else if (hadPage && !from.equals(next)) arrive(scroll,160);
 
@@ -521,7 +566,7 @@ public final class WordActivity extends PaperActivity {
     LinearLayout text = box(true);
     add(text, txt("词汐", 25, ink, true), -2);
     gap(text, 4);
-    add(text, txt("俄语背词  ·  0.9.0", 14, muted, false), -2);
+    add(text, txt("俄语背词  ·  " + BuildConfig.VERSION_NAME, 14, muted, false), -2);
     wide(brand, text);
     add(body, brand, -2);
     section("学习", "");
@@ -540,7 +585,7 @@ public final class WordActivity extends PaperActivity {
       .setNegativeButton("取消",null).setPositiveButton("清空",(d,i)->{io.execute(()->{data.clearChat();ui.post(()->tip("已清空"));});}).show());
     settingSwitch("粒子高画质","提高个人粒子像的密度、清晰度和帧率",ParticlePortrait.HIGH_QUALITY);
     section("扩展", "");
-    row(body,"AI 与翻译","手机模型与自带密钥",R.drawable.s_gear,()->openAiSettings("settings"));
+    row(body,"AI 与翻译",BuildConfig.OPPO_OFFLINE?"手机模型与本地翻译":"手机模型与自带密钥",R.drawable.s_gear,()->openAiSettings("settings"));
     row(
         body,
         "课堂听读",
@@ -548,8 +593,12 @@ public final class WordActivity extends PaperActivity {
         R.drawable.s_book,
         () -> startActivity(new Intent(this, ReaderActivity.class)));
     section("关于", "");
-    row(body,"词汐官网","网页试学与产品介绍",R.drawable.s_image,()->updates.browse(StudyDesk.SITE));
-    row(body,"下载与更新","在词汐官网下载新版",R.drawable.s_arrow,()->show("updates"));
+    if (!BuildConfig.OPPO_OFFLINE) row(body,"词汐官网","网页试学与产品介绍",R.drawable.s_image,()->updates.browse(StudyDesk.SITE));
+    if (!BuildConfig.OPPO_STORE) {
+      row(body,"下载与更新","在词汐官网下载新版",R.drawable.s_arrow,()->show("updates"));
+    } else {
+      row(body,"隐私政策","查看词汐如何处理数据",R.drawable.s_book,()->showPrivacyPolicy(()->{}));
+    }
     add(body,txt("开发者",15,blue,true),-2);
     gap(body,5);
     add(body,txt("小陈同学 · 小余同学",16,ink,false),-2);
@@ -596,6 +645,52 @@ public final class WordActivity extends PaperActivity {
     } catch(IOException error) { tip("没有打开许可列表"); }
   }
 
+  String dictionaryAnswer(String message){
+    String query=message.trim();
+    java.util.regex.Matcher token=java.util.regex.Pattern.compile("[А-Яа-яЁё́]+(?:-[А-Яа-яЁё́]+)*").matcher(query);
+    if(!token.find())return "";
+    String word=token.group();
+    if(token.find())return "";
+    String request=query.replace(word,"").replaceAll("[\\s，。？！、,.!?：:「」《》“”]+","");
+    if(!request.matches("(?:请问|请教我|帮我查|解释一下|查一下|查词|请解释|解释)?(?:这个词|这个单词|的)?(?:是什么意思|什么意思|的意思|含义|词义|意思|读音|怎么读|重音|音标|原形|原型|什么格|第几格|变格|过去时|用法|意思和用法并给一句简单俄语例句)?"))return "";
+    try{
+      JSONObject result=details.resolve(word);
+      if(result==null)return "";
+      JSONObject entry=result.getJSONObject("entry");
+      String lemma=entry.optString("stress",entry.optString("word",word));
+      StringBuilder answer=new StringBuilder(lemma);
+      if(result.has("form"))answer.insert(0,result.optString("form",word)+" → ");
+      String ipa=result.optString("ipa","");
+      if(ipa.isEmpty() && !result.has("form"))ipa=entry.optString("ipa");
+      if(!ipa.isEmpty())answer.append("  ").append(ipa);
+      if(!result.optString("formLabel").isEmpty())answer.append("\n").append(result.optString("formLabel"));
+      JSONArray senses=entry.optJSONArray("senses");
+      if(senses!=null)for(int i=0;i<Math.min(3,senses.length());i++)
+        answer.append("\n").append(senses.optString(i));
+      if(request.contains("变格")||request.contains("过去时")){
+        JSONArray forms=entry.optJSONArray("forms");
+        int count=0;
+        if(forms!=null)for(int i=0;i<forms.length();i++){
+          JSONArray pair=forms.optJSONArray(i);
+          if(pair==null)continue;
+          String label=pair.optString(0);
+          if(request.contains("过去时")?!label.contains("过去"):!label.contains("格"))continue;
+          answer.append("\n").append(label).append("  ").append(pair.optString(1));count++;
+        }
+        if(count==0)return "";
+      }
+      JSONArray examples=entry.optJSONArray("examples");
+      JSONArray line=examples==null?null:examples.optJSONArray(0);
+      if(line!=null)answer.append("\n\n").append(line.optString(0)).append("\n").append(line.optString(1));
+      else if(request.contains("例句")||request.contains("用法"))return "";
+      if(senses==null && line==null && !result.has("form") && ipa.isEmpty())return "";
+      return answer.append("\n\n词汐离线词典").toString();
+    }catch(Exception error){
+      android.util.Log.w("Slovo","Dictionary fallback unavailable",error);
+      return "";
+    }
+  }
+
   String dictionaryContext(String message) {
     if(!message.matches("[А-Яа-яЁё́-]{3,40}") && !message.matches("(?s).*(意思|用法|怎么|教我|解释).*"))return "";
     java.util.regex.Matcher token=java.util.regex.Pattern.compile("[А-Яа-яЁё́-]{3,40}").matcher(message);
@@ -639,6 +734,7 @@ public final class WordActivity extends PaperActivity {
     return keys;
   }
 
+  void rememberLookup(Lexicon.Word word){notebook.remember(word);}
   void askFromDesk(EditText source){roleChat.openFromDesk(source);}
 
   void openSite(String path){updates.browse(StudyDesk.SITE+path);}
@@ -975,12 +1071,10 @@ public final class WordActivity extends PaperActivity {
     scenicCard(card);
     pad(card, 18, 12, 16, 16);
     LinearLayout head = box(false);
-    TextView locality = txt("", 13, 0xffffffff, true);
-    locality.setSingleLine(true);
-    locality.setEllipsize(android.text.TextUtils.TruncateAt.END);
-    scenicCardLocation(locality);
-    locality.setShadowLayer(dp(3), 0, 1, 0xcc142c29);
-    wide(head, locality);
+    String kind=rec==null||rec.seen==0?"新词":"复习";
+    TextView part=txt(w.pos.isEmpty()?kind:kind+"  ·  "+w.pos,14,white,true);
+    part.setShadowLayer(dp(3),0,1,0xff102720);
+    head.setGravity(Gravity.CENTER_VERTICAL);wide(head,part);
     ImageButton sound = new ImageButton(this);
     sound.setImageResource(R.drawable.s_audio);
     sound.setContentDescription("听发音");
@@ -989,29 +1083,20 @@ public final class WordActivity extends PaperActivity {
     glass(sound, true, () -> voice.play(w.ru));
     head.addView(sound, dp(48), dp(48));
     add(card, head, -2);
-    gap(card, tablet() && !compactHeight ? 65 : compactHeight ? 16 : 22);
+    gap(card, compactHeight ? 10 : 18);
     TextView word = serif(stressed, w.ru.length() > 14 ? 30 : w.ru.length() > 10 ? 36 : 46, white);
-    float available=dp(getResources().getConfiguration().screenWidthDp-76);
-    float measured=word.getPaint().measureText(stressed);
-    if(available>0 && measured>available)
-      word.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
-          Math.max(dp(18),word.getTextSize()*available/measured));
+    word.setGravity(Gravity.CENTER);
+    word.setMaxLines(2);
+    word.setAutoSizeTextTypeUniformWithConfiguration(18,
+        w.ru.length()>14?32:w.ru.length()>10?38:46,1,android.util.TypedValue.COMPLEX_UNIT_SP);
     word.setShadowLayer(dp(3), 0, 1, 0xaa102720);
     word.setContentDescription(w.ru);
     add(card,word,-2);
     phonetics(card,w.k,white);
-    if (!w.pos.isEmpty()) {
-      gap(card, 10);
-      add(
-          card,
-          txt(
-              (rec == null || rec.seen == 0 ? "新词" : "复习") + "   ·   " + w.pos,
-              14,
-              0xffffffff,
-              false),
-          -2);
-    }
-    if(tablet())card.setMinimumHeight(dp(getResources().getConfiguration().screenWidthDp>=840?310:340));
+    gap(card,compactHeight?9:16);
+    TextView cue=txt("点词卡看释义",13,white,false);cue.setGravity(Gravity.CENTER);
+    cue.setShadowLayer(dp(3),0,1,0xff102720);cue.setTag("review.revealHint");add(card,cue,-2);
+    if(tablet())card.setMinimumHeight(dp(compactHeight?184:212));
     add(body, card, -2);
     if (advance) arrive(card, 160);
     answerPanel = box(true);
@@ -1026,12 +1111,13 @@ public final class WordActivity extends PaperActivity {
   private void renderAnswer(Lexicon.Word w, StudyStore.Card rec, JSONObject hint) {
     LinearLayout buttons = answerDock;
     wordFace.setClickable(answer == -1);
+    wordFace.findViewWithTag("review.revealHint").setVisibility(answer==-1?View.VISIBLE:View.INVISIBLE);
     if (answer == -1) {
       if(getResources().getConfiguration().screenWidthDp>=840){
         section(answerPanel,"今天的练习","");
-        LinearLayout summary=box(false);summary.setBackground(surface(0xffe6efe8,14,0));pad(summary,6,13,6,13);
+        LinearLayout summary=box(false);pad(summary,0,5,0,10);
         metric(summary,"已练习",data.todayCount());metric(summary,"待复习",data.due());metric(summary,"待学新词",data.newRemaining());
-        add(answerPanel,summary,-2);gap(answerPanel,12);
+        add(answerPanel,summary,-2);rule(answerPanel);gap(answerPanel,5);
         row(answerPanel, "学习助手", "按可用时间安排今天的词", R.drawable.s_orb, () -> openAssistant("home"));
         row(answerPanel, "专项练习", "听音、拼写与词形", R.drawable.s_book, () -> openLab("home"));
       } else {
@@ -1070,6 +1156,7 @@ public final class WordActivity extends PaperActivity {
         gap(answerPanel, 4);
         add(answerPanel, txt("刚才选了「" + choices.get(answer) + "」", 14, muted, false), -2);
       }
+      MemoryCue.place(this,answerPanel,w,true);
       usage(answerPanel, w, hint);
       if (rec != null && !rec.note.isEmpty()) {
         section(answerPanel, "我的联想", "");
@@ -1124,7 +1211,16 @@ public final class WordActivity extends PaperActivity {
     int edge=16;
     pad(controls, edge, 8, edge, 8);
     scenicDock(controls);
-    shell.addView(controls, new LinearLayout.LayoutParams(-1, -2));
+    LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(-1,-2);
+    if(screen.equals("role_chat") && tablet()){
+      size.width=dp(Math.min(getResources().getConfiguration().screenWidthDp,760));
+      size.gravity=Gravity.CENTER_HORIZONTAL;
+    }
+    if(controls==answerDock&&tablet()){
+      size.width=dp(Math.min(getResources().getConfiguration().screenWidthDp-24,520));
+      size.gravity=Gravity.CENTER_HORIZONTAL;
+    }
+    shell.addView(controls,size);
   }
 
   private void phonetics(LinearLayout host,String key,int color) {
@@ -1133,7 +1229,7 @@ public final class WordActivity extends PaperActivity {
     boolean derived=entry!=null && entry.optBoolean("derived");
     if(reading.isEmpty() && "detail".equals(screen))return; // Full dictionary draws its own IPA.
     TextView ipa=txt(reading.isEmpty()?"":"IPA  "+reading+(derived?"  ·  按重音推导":""),16,color,false);
-    if(color==white)ipa.setShadowLayer(dp(3),0,1,0xcc102720);
+    if(color==white){ipa.setGravity(Gravity.CENTER);ipa.setShadowLayer(dp(3),0,1,0xcc102720);}
     pad(ipa,0,4,0,0);add(host,ipa,-2);
     if(!reading.isEmpty())return;
     ipa.setVisibility(View.GONE);
@@ -1632,6 +1728,17 @@ public final class WordActivity extends PaperActivity {
   private void photoTranslationOptions() {
     if (!photoTranslator.canTranslate()) return;
     boolean phone=LocalLanguageModel.enabled(getPreferences(0));
+    if (BuildConfig.OPPO_OFFLINE) {
+      if (phone) photoTranslator.translateOnPhone();
+      else new FeedbackDialog(this).setTitle("开启手机翻译")
+          .setMessage("整句翻译使用内置的中俄模型。")
+          .setNegativeButton("返回",null)
+          .setPositiveButton("开启",(dialog,which)->{
+            getPreferences(0).edit().putBoolean(LocalLanguageModel.ENABLED,true).apply();
+            photoTranslator.translateOnPhone();
+          }).show();
+      return;
+    }
     new FeedbackDialog(this)
         .setTitle("翻译俄语句子")
         .setMessage("每次处理最多三句。手机翻译在本机完成。联网翻译会把俄语句子发给 MyMemory，图片仍留在手机。")
@@ -1940,6 +2047,11 @@ public final class WordActivity extends PaperActivity {
     labFrom = from;
     lab = new StudyLab(this);
     show("lab");
+  }
+
+  void openPronunciation() {
+    openLab("desk");
+    lab.openPronunciation();
   }
 
   int quoteIndex() {
@@ -2273,7 +2385,7 @@ public final class WordActivity extends PaperActivity {
     landscape(definition, place, FieldArt.LIGHT, 12);
     pad(definition, 14, 13, 14, 13);
     add(body, definition, -2);
-    add(body,txt("谐音助记 · "+SoundHint.forWord(w.ru)+"（近似音，以录音为准）",14,muted,false),-2);
+    MemoryCue.place(this,body,w,false);
     gap(body, 18);
     LinearLayout listening = box(false);
     wide(listening, action("听发音", R.drawable.s_audio, true, () -> voice.play(w.ru)));
@@ -2350,7 +2462,7 @@ public final class WordActivity extends PaperActivity {
     details.render(w);
     if (!lex.core.containsKey(w.k) && !w.pos.equals("自录词")) {
       gap(body, 22);
-      add(body, txt("释义来源：中文维基词典贡献者，经 Kaikki 整理。CC BY-SA 4.0。", 12, muted, false), -2);
+      add(body, txt("词汐学习词表 · 含中俄维基词典贡献者数据（经 Kaikki 整理，CC BY-SA 4.0）。详见数据说明。", 12, muted, false), -2);
     }
   }
 

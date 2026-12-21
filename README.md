@@ -1,8 +1,10 @@
 # 词汐 · 安卓俄语学习
 
+**0.14.0** · [在线学习索引](https://chenlaoshiyf.github.io/Slovo/learn.html) · [安卓 8 手表试用版和 Apple、鸿蒙源码](https://github.com/ChenLaoshiYF/Slovo/releases/tag/v0.14.0)
+
 用中文学俄语，从问候、点单、坐火车一路练到讲原因和商量计划。**[中文网站与安卓下载](https://chenlaoshiyf.github.io/Slovo/)**。
 
-**[国内加速下载 ARM64](https://gh-proxy.org/https://github.com/ChenLaoshiYF/Slovo/releases/latest/download/Slovo-ARM64.apk)** · **[下载安卓安装包](https://github.com/ChenLaoshiYF/Slovo/releases/latest)** · [提交使用反馈](https://github.com/ChenLaoshiYF/Slovo/issues/new)
+**[安卓版 ARM64](https://github.com/ChenLaoshiYF/Slovo/releases/latest/download/Slovo-ARM64.apk)** · **[下载安卓安装包](https://github.com/ChenLaoshiYF/Slovo/releases/latest)** · [提交使用反馈](https://github.com/ChenLaoshiYF/Slovo/issues/new)
 
 ![词汐实测界面，依次为单词释义、拍照识别和俄语对话](docs/preview.jpg)
 
@@ -12,7 +14,7 @@
 
 ## 学习首页
 
-点上方书框，输入中文或俄语，可以查词，也可以把原问题发给俄语老师。彩色入口下方显示可继续的课程。中文闯关有四个阶段、十二课、三十六道练习，每课可先听读三句，再做认义、听辨和中译俄选择。通过后解锁下一课，离开时保存答到哪一题。听力电台有六段生活广播，拼句台有三十三句可拆分重组的俄语，格的用法有八道带解释的选词题。城市读本随包收录三篇，打开时先显示本地内容，每日可自动取一次网站新篇目，也可手动刷新。下载成功的篇目会缓存供离线阅读。
+点上方书框，输入中文或俄语，可以查词，也可以把原问题发给俄语老师。彩色入口下方显示可继续的课程。中文闯关有36 关，另有 100 组易错辨析和 120 个生活场景，每课可先听读三句，再做认义、听辨和中译俄选择。通过后解锁下一课，离开时保存答到哪一题。听力电台有六段生活广播，拼句台有三十三句可拆分重组的俄语，格的用法有八道带解释的选词题。城市读本随包收录三篇，打开时先显示本地内容，每日可自动取一次网站新篇目，也可手动刷新。下载成功的篇目会缓存供离线阅读。
 
 ## 分类词库与离线大词典
 
@@ -28,7 +30,7 @@
 
 下载入口使用固定文件名 `Slovo-ARM64.apk` / `Slovo-ARM32.apk`，后续版本沿用。旧版应使用对应版本页中的链接；把带旧版本号的文件名放在 `latest/download` 后会返回 404。若社交应用内无法发起 APK 下载，请复制到系统浏览器打开。
 
-支持 Android 8.0 及以上。多数手机选 **ARM64**，使用 32 位安卓系统的设备选 **ARM32**。安装包约 510 MB，包含离线模型。第一次使用手机 AI 会在设备上准备模型文件。
+支持 Android 8.0 及以上。多数手机选 **ARM64**，使用 32 位安卓系统的设备选 **ARM32**。安装包约 624 MB，包含离线模型。第一次使用手机 AI 会在设备上准备模型文件。
 
 ## 学习与统计
 
@@ -58,7 +60,7 @@
 
 ## 应用更新
 
-在「设置 → 检查更新」查看版本。默认通过免费的公共 GH-Proxy 访问 GitHub，失败会尝试原站，也可手动选原站。应用会匹配 CPU 架构，显示下载进度，并核对 SHA-256、包名、版本及本机安装签名，再交给安卓安装器。公共加速服务没有可用性保证，发布页保留原站入口。版本源是仓库 updates/stable.json。
+打开「设置 → 下载与更新」前往官网下载同架构安装包。保留旧版直接安装即可。版本清单见 [stable.json](updates/stable.json)。
 
 0.12.1 新增 8,544 条离线中译俄句对。Tatoeba 译对沿用 CC BY 2.0 FR。可在[逐句署名索引](notices/chinese-sentence-attribution.tsv)查原文和译文编号，再到[Tatoeba](https://tatoeba.org/)查询作者及许可。零号为词汐原创译对。
 

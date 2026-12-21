@@ -151,20 +151,13 @@ final class DictionaryDetails {
     JSONArray forms=e.optJSONArray("forms");
     if(forms!=null && forms.length()>0) {
       title(extra,"词形变化 · "+stress);
-      text(extra,"点一行听读音，长按俄文可查词。",13);
+
       a.gap(extra,9);
-      for(int i=0;i<forms.length();i++) {
-        JSONArray pair=forms.optJSONArray(i); if(pair==null)continue;
-        LinearLayout row=a.box(false);a.pad(row,8,7,7,7);
-        if(i%2==0)row.setBackground(a.surface(0x559ac3b2,9,0));
-        TextView label=a.txt(pair.optString(0),14,PaperActivity.muted,false);
-        row.addView(label,new LinearLayout.LayoutParams(a.dp(a.tablet()?135:110),-2));
-        TextView form=a.txt(pair.optString(1),17,PaperActivity.ink,false);
-        a.wide(row,form);
-        a.selectableWords(form,"detail");
-        row.addView(a.iconButton(R.drawable.s_audio,"朗读 "+pair.optString(1),()->a.voice.playExtracted(pair.optString(1))),a.dp(48),a.dp(48));
-        a.add(extra,row,-2);
+      if(!drawNounForms(extra,forms)) {
+        LinearLayout table=a.box(true);a.add(extra,table,-2);
+        drawOtherForms(table,forms,false);
       }
+
     }
     JSONArray examples=e.optJSONArray("examples");
     if(examples!=null && examples.length()>0) {
@@ -176,7 +169,77 @@ final class DictionaryDetails {
     }
     online(extra,lemma);
     a.gap(extra,14);
-    text(extra,"释义 · 中文维基词典 / Kaikki，CC BY-SA 4.0\n变化表 · OpenRussian，CC BY-SA 4.0\n例句 · Tatoeba，CC BY 2.0 FR，及词汐编写。\n词条资料覆盖程度不同，未收录内容不会自动编造。",12);
+    text(extra,"释义 · 中文维基词典 / Kaikki，CC BY-SA 4.0\n变化表 · OpenRussian，CC BY-SA 4.0\n例句 · Tatoeba，CC BY 2.0 FR，及词汐编写。",12);
+  }
+
+  private static final String[] CASES={"主格","属格","与格","宾格","工具格","前置格"};
+  private boolean drawNounForms(LinearLayout host,JSONArray forms) {
+    String[][] values=new String[6][2];
+    for(int i=0;i<forms.length();i++){
+      JSONArray pair=forms.optJSONArray(i);
+      if(pair==null)return false;
+      String[] label=pair.optString(0).split(" · ",2);
+      if(label.length!=2)return false;
+      int number="单数".equals(label[0])?0:"复数".equals(label[0])?1:-1;
+      int index=java.util.Arrays.asList(CASES).indexOf(label[1]);
+      if(number<0||index<0||values[index][number]!=null)return false;
+      values[index][number]=pair.optString(1);
+    }
+    String[] numbers={"一","二","三","四","五","六"};
+    text(host,"点词听读音，长按查词",12);
+    a.gap(host,5);
+    LinearLayout table=a.box(true,10);
+    table.setBackground(a.surface(0xdffbfbf6,10,0x4893aca4));
+    for(int i=-1;i<6;i++){
+      if(i>=0 && values[i][0]==null && values[i][1]==null)continue;
+      LinearLayout row=a.box(false);
+      row.setGravity(Gravity.CENTER_VERTICAL);
+      if(i<0)row.setBackgroundColor(0x2037796b);
+      else if(i%2==1)row.setBackgroundColor(0x0e37796b);
+      TextView tag=a.txt(i<0?"格":(i+1)+"  "+CASES[i],12,PaperActivity.blue,true);
+      if(i>=0)tag.setContentDescription(numbers[i]+"格 · "+CASES[i]);
+      a.pad(tag,9,4,2,4);
+      row.addView(tag,new LinearLayout.LayoutParams(0,-2,.75f));
+      for(int n=0;n<2;n++){
+        String value=i<0?(n==0?"单数":"复数"):values[i][n];
+        TextView cell=i<0?a.txt(value,12,PaperActivity.muted,true):
+            a.serif(value==null?"—":value,16,PaperActivity.ink);
+        cell.setGravity(Gravity.CENTER_VERTICAL);
+        a.pad(cell,4,3,4,3);
+        cell.setMinimumHeight(a.dp(i<0?30:44));
+        if(i>=0 && value!=null){
+          a.selectableWords(cell,"detail");
+          cell.setContentDescription("朗读 "+value);
+          a.touchAction(cell,()->a.voice.playExtracted(value));
+          cell.setBackground(new android.graphics.drawable.RippleDrawable(
+              android.content.res.ColorStateList.valueOf(0x33448073),null,a.surface(0xffffffff,6,0)));
+        }
+        row.addView(cell,new LinearLayout.LayoutParams(0,-2,1f));
+      }
+      a.add(table,row,-2);
+    }
+    a.add(host,table,-2);
+    return true;
+  }
+
+  private void drawOtherForms(LinearLayout table,JSONArray forms,boolean expanded){
+    table.removeAllViews();
+    int shown=expanded?forms.length():Math.min(6,forms.length());
+    for(int i=0;i<shown;i++){
+      JSONArray pair=forms.optJSONArray(i);if(pair==null)continue;
+      LinearLayout row=a.box(false);row.setGravity(Gravity.CENTER_VERTICAL);a.pad(row,8,2,4,2);
+      if(i%2==0)row.setBackground(a.surface(0x559ac3b2,9,0));
+      row.addView(a.txt(pair.optString(0),14,PaperActivity.muted,false),new LinearLayout.LayoutParams(0,-2,.72f));
+      String value=pair.optString(1);TextView form=a.txt(value,17,PaperActivity.ink,false);
+      a.selectableWords(form,"detail");a.wide(row,form);
+      row.addView(a.iconButton(R.drawable.s_audio,"朗读 "+value,()->a.voice.playExtracted(value)),a.dp(48),a.dp(48));
+      a.add(table,row,-2);
+    }
+    if(forms.length()>6){
+      a.gap(table,6);
+      a.add(table,a.action(expanded?"收起词形":"查看其余 "+(forms.length()-6)+" 个词形",0,false,
+          ()->drawOtherForms(table,forms,!expanded)),-2);
+    }
   }
 
   private void example(LinearLayout target,String ru,String zh) {
@@ -189,9 +252,9 @@ final class DictionaryDetails {
     title(target,"继续学习");
     a.add(target,a.action("问俄语老师",R.drawable.s_orb,false,()->a.openTutor(lemma)),-2);
     a.gap(target,10);
-    a.add(target,a.action("维基词典 · 查看完整词条",0,false,()->browse("https://ru.wiktionary.org/wiki/"+Uri.encode(lemma))),-2);
+    if (!BuildConfig.OPPO_OFFLINE) a.add(target,a.action("维基词典 · 查看完整词条",0,false,()->browse("https://ru.wiktionary.org/wiki/"+Uri.encode(lemma))),-2);
     a.gap(target,7);
-    a.add(target,a.action("OpenRussian · 更多用法",0,false,()->browse("https://en.openrussian.org/ru/"+Uri.encode(lemma))),-2);
+    if (!BuildConfig.OPPO_OFFLINE) a.add(target,a.action("OpenRussian · 更多用法",0,false,()->browse("https://en.openrussian.org/ru/"+Uri.encode(lemma))),-2);
   }
   private void browse(String url) {
     try { a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url))); }

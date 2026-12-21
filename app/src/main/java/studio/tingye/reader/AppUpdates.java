@@ -34,6 +34,10 @@ final class AppUpdates {
     a.gap(a.body,20);
     a.add(a.body,a.txt("词汐 "+version(),26,PaperActivity.ink,true),-2);
     a.gap(a.body,8);
+    if (BuildConfig.OPPO_STORE) {
+      a.add(a.body,a.txt("在 OPPO 软件商店查看应用更新。",15,PaperActivity.muted,false),-2);
+      return;
+    }
     a.add(a.body,a.txt("到官网查看最新版本。下载适合设备的安装包，覆盖安装即可保留学习记录。",15,PaperActivity.muted,false),-2);
     a.gap(a.body,18);
     a.add(a.body,a.action("前往官网下载",R.drawable.s_arrow,true,
@@ -42,6 +46,7 @@ final class AppUpdates {
         ()->browse(StudyDesk.SITE+"guide.html#release-notes"));
   }
   void browse(String url) {
+    if (BuildConfig.OPPO_OFFLINE) return;
     try { a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url))); }
     catch(ActivityNotFoundException unavailable) { a.tip("当前设备没有浏览器"); }
   }

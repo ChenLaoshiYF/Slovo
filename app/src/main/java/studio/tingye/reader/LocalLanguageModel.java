@@ -50,6 +50,8 @@ final class LocalLanguageModel {
 
   static String translate(Context context,String text) throws IOException {
     if(text == null || text.trim().isEmpty()) throw new IOException("先输入要翻译的文字");
+    String ticket=TranslationAgreement.tickets(text);
+    if(ticket!=null)return ticket;
     String travel=TranslationAgreement.travel(text);
     if(travel!=null)return travel;
     boolean toRussian = toRussian(text);
@@ -88,7 +90,7 @@ final class LocalLanguageModel {
     }
     String current=turn("user",message);
     try {
-      return respond(context,prompt.append(current).toString(),160);
+      return respond(context,prompt.append(current).toString(),224);
     } catch(IOException error) {
       if(first==history.size() || Thread.currentThread().isInterrupted()
           || !"端侧模型暂未生成文字".equals(error.getMessage()))throw error;
@@ -157,7 +159,7 @@ final class LocalLanguageModel {
     if(!loadLibrary()) throw new IOException("模型不支持此系统架构");
     File model=pack==null?prepare(context):pack.ready(context);
     if(Thread.currentThread().isInterrupted()) throw new IOException("已取消");
-    prompt += "<|im_start|>assistant\n"+(pack==null?"<think>\n\n</think>\n\n":"");
+    prompt += "<|im_start|>assistant\n"+(pack==null || pack.qwen3()?"<think>\n\n</think>\n\n":"");
     int threads=Math.max(1,Math.min(3,Runtime.getRuntime().availableProcessors()-1));
     byte[] result=run(model,prompt,threads,tokens,weights==null?null:adapter(context,weights),deterministic);
     if(result==null) throw new IOException("端侧模型暂未生成文字");

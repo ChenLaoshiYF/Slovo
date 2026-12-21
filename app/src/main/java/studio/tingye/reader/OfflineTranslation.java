@@ -3,16 +3,16 @@ package studio.tingye.reader;
 import android.util.LruCache;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.text.Normalizer;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 /** Shared by photo OCR and the manual translator. No network is needed for local matches. */
@@ -22,21 +22,30 @@ final class OfflineTranslation {
   private final LruCache<String,String> matches=new LruCache<>(96);
   private final LruCache<String,String> generated=new LruCache<>(64);
   private JSONObject sentences;
+  private StudyPairs course;
+  private synchronized StudyPairs course() throws IOException,JSONException{
+    if(course==null)course=new StudyPairs(a);
+    return course;
+  }
+  String reviewedCorrection(String text){
+    try{return course().correction(text);}
+    catch(IOException|JSONException error){return "";}
+  }
   private JSONObject chineseSentences;
 
   OfflineTranslation(WordActivity activity) { a=activity; }
 
-  private synchronized JSONObject sentences() throws Exception {
+  private synchronized JSONObject sentences() throws IOException, JSONException {
     if (sentences == null) sentences = readAsset("photo_sentences.json");
     return sentences;
   }
 
-  private synchronized JSONObject chineseSentences() throws Exception {
+  private synchronized JSONObject chineseSentences() throws IOException, JSONException {
     if (chineseSentences == null) chineseSentences = readAsset("chinese_sentences.json");
     return chineseSentences;
   }
 
-  private JSONObject readAsset(String filename) throws Exception {
+  private JSONObject readAsset(String filename) throws IOException, JSONException {
     try(InputStream file=a.getAssets().open(filename)) {
       ByteArrayOutputStream bytes=new ByteArrayOutputStream();
       byte[] buffer=new byte[8192];
@@ -45,26 +54,17 @@ final class OfflineTranslation {
     }
   }
 
-  private static String key(String raw) {
-    String unstressed=Normalizer.normalize(raw.toLowerCase(Locale.ROOT),Normalizer.Form.NFD)
-        .replace("\u0301","");
-    return Normalizer.normalize(unstressed,Normalizer.Form.NFC).replace('ё','е')
-        .replaceAll("\\s+"," ").replaceAll("^[ .!?…«»\\\"]+|[ .!?…«»\\\"]+$","");
-  }
-
-  String find(String input) throws Exception {
-    if (LocalLanguageModel.toRussian(input)) {
-      String chinese = Normalizer.normalize(input,Normalizer.Form.NFC).trim()
-          .replace('？','?').replace('！','!').replace('。','.')
-          .replaceAll("\\s+"," ").replaceAll("\\.+$","");
-      return chineseSentences().optString(chinese,"");
-    }
-    String normalized=key(input);
-    String cached=matches.get(normalized);
+  String find(String input) throws IOException, JSONException {
+    String cached=matches.get(input);
     if(cached!=null)return cached;
     String result="";
-    if(RUSSIAN.matcher(normalized).matches()) {
-      List<Lexicon.Word> words=a.lex.search(normalized,true);
+    boolean chinese=LocalLanguageModel.toRussian(input);
+    String trusted=course().find(input,chinese);
+    if(!trusted.isEmpty()){matches.put(input,trusted);return trusted;}
+    String normalized=SentenceMemory.key(input,chinese);
+    String headword=normalized.replaceFirst("[.!?…]+$","");
+    if(!chinese && RUSSIAN.matcher(headword).matches()) {
+      List<Lexicon.Word> words=a.lex.search(headword,true);
       if(!words.isEmpty()) {
         LinkedHashSet<String> meanings=new LinkedHashSet<>();
         for(Lexicon.Word word:words) {
@@ -74,16 +74,23 @@ final class OfflineTranslation {
         result=String.join(" ／ ",meanings);
       }
     } else {
-      JSONArray row=sentences().optJSONArray(normalized);
-      if(row!=null)result=row.optString(0);
+      StudyPairs reviewed=course();
+      JSONObject index=chinese ? chineseSentences() : sentences();
+      result=SentenceMemory.translate(input,chinese,key->{
+        String fixed=reviewed.find(key,chinese);
+        if(!fixed.isEmpty())return fixed;
+        if(chinese)return index.optString(key,"");
+        JSONArray row=index.optJSONArray(key);
+        return row==null?"":row.optString(0);
+      });
     }
-    if(!normalized.isEmpty())matches.put(normalized,result);
+    if(!normalized.isEmpty())matches.put(input,result);
     return result;
   }
 
   private Map<String,String> words(String text) throws Exception {
     Map<String,String> result=new LinkedHashMap<>();
-    Matcher tokens=RUSSIAN.matcher(text);
+    Matcher tokens=RUSSIAN.matcher(SentenceMemory.key(text,false));
     while(tokens.find() && result.size()<7) {
       String token=Lexicon.key(tokens.group());
       if(token.length()<3 || result.containsKey(token))continue;
@@ -104,7 +111,17 @@ final class OfflineTranslation {
     return note.toString();
   }
 
-  String infer(String sentence) throws Exception {
+  String translate(String sentence) throws IOException {
+    try {
+      String exact=find(sentence);
+      if(!exact.isEmpty())return exact;
+    } catch(IOException | JSONException error) {
+      android.util.Log.w("Slovo","Translation memory is unavailable",error);
+    }
+    return infer(sentence);
+  }
+
+  String infer(String sentence) throws IOException {
     String source=sentence.trim();
     String cached=generated.get(source);
     if(cached!=null)return cached;

@@ -23,11 +23,17 @@ final class InterfaceAudit {
     test.runOnMainSync(result);
     result.get();
   }
+  void keyboardOnly() throws Exception {
+    a=(WordActivity)test.startActivitySync(new Intent(test.getTargetContext(),WordActivity.class)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    for(int i=0;i<250 && a.data==null;i++)Thread.sleep(80);
+    keyboard();
+  }
   void run() throws Exception {
     a=(WordActivity)test.startActivitySync(new Intent(test.getTargetContext(),WordActivity.class)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     for(int i=0;i<100 && a.data==null;i++)Thread.sleep(100);
-    for(String page:new String[]{"desk","course","radio","puzzle","cases","readings","role_chat","home","shelf","search","atlas","portrait","memory","lab","bookwords","detail",
+    for(String page:new String[]{"desk","life","errors","course","radio","puzzle","cases","readings","role_chat","home","shelf","search","atlas","portrait","memory","lab","bookwords","detail",
         "settings","quotes","keepsakes","appearance","reminder_settings","assistant","ai_translate","ai_settings","updates","credits"}){
       main(()->{
         switch(page){
@@ -78,7 +84,7 @@ final class InterfaceAudit {
         }
       }
     }
-    android.util.Log.i("SlovoChecks","LAYOUT tested 26 screens, "+controls+" measured buttons");
+    android.util.Log.i("SlovoChecks","LAYOUT tested 28 screens, "+controls+" measured buttons");
     roles();
     keyboard();
   }
@@ -121,7 +127,7 @@ final class InterfaceAudit {
   }
 
   private void keyboard() throws Exception {
-    main(()->a.show("role_chat"));test.waitForIdleSync();
+    main(()->a.show("role_chat"));test.waitForIdleSync();Thread.sleep(320);
     EditText input=(EditText)described(a.shell,"对话输入");
     int[] before=new int[2],after=new int[2];
     main(()->{
@@ -136,6 +142,17 @@ final class InterfaceAudit {
     if(android.os.Build.VERSION.SDK_INT>=30){boolean[] visible={false};
       for(int i=0;i<60&&!visible[0];i++){Thread.sleep(100);main(()->visible[0]=input.getRootWindowInsets().isVisible(android.view.WindowInsets.Type.ime()));}
     }else Thread.sleep(900);
+    // API 30 reports IME visibility at the start of the window animation. A visible
+    // keyboard is not proof that adjustResize has delivered its new viewport yet.
+    int stable=0;
+    int[] measured=new int[2],last={-1,-1};
+    for(int n=0;n<60&&stable<3;n++){
+      Thread.sleep(50);
+      main(()->described(a.shell,"发送").getLocationOnScreen(measured));
+      if(measured[1]<before[1] && Arrays.equals(measured,last))stable++;else stable=0;
+      System.arraycopy(measured,0,last,0,2);
+    }
+    if(stable<3)throw new AssertionError("keyboard did not settle above its previous baseline");
     int[] typed=new int[2];
     main(()->{
       if(android.os.Build.VERSION.SDK_INT>=30 && !input.getRootWindowInsets().isVisible(android.view.WindowInsets.Type.ime()))
@@ -146,7 +163,9 @@ final class InterfaceAudit {
     Thread.sleep(400);
     main(()->{
       described(a.shell,"发送").getLocationOnScreen(typed);
-      if(before[0]!=after[0] || !Arrays.equals(after,typed))throw new AssertionError("send button drifted");
+      String positions=Arrays.toString(before)+" "+Arrays.toString(after)+" "+Arrays.toString(typed);
+      android.util.Log.i("SlovoChecks","Keyboard positions "+positions);
+      if(before[0]!=after[0] || !Arrays.equals(after,typed))throw new AssertionError("send button drifted "+positions);
       a.hideKeys();
     });
     Thread.sleep(700);
@@ -188,7 +207,7 @@ final class InterfaceAudit {
     boolean local=prefs.getBoolean(LocalLanguageModel.ENABLED,false),cloud=prefs.getBoolean("roleChatCloud",false);
     prefs.edit().putBoolean(LocalLanguageModel.ENABLED,true).putBoolean("roleChatCloud",false).commit();
     try {
-      main(()->a.show("role_chat"));test.waitForIdleSync();
+      main(()->a.show("role_chat"));test.waitForIdleSync();Thread.sleep(320);
       for(String[] turn:new String[][]{{"STATION","我想去莫斯科","москв"},{"CAFE","我想要一杯不加糖的咖啡","кофе"},
           {"STATION","明天","москв"},{"CAFE","打包","собой"},{"STATION","往返票","обратный"},
           {"STUDENT","我喜欢天文学",""},{"TUTOR","我总是弄混俄语的过去时","читала"}}){

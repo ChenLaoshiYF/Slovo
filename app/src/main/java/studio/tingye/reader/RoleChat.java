@@ -28,6 +28,10 @@ final class RoleChat {
         "Добрый день! Куда вы хотите поехать?","您好！您打算去哪里？"),
     STUDENT("俄罗斯同学","a friendly Russian classmate who talks about university and hobbies",
         "Привет! На каком факультете ты учишься?","你好！你在哪个院系学习？"),
+    EXAM("口试考官","oral examiner","Расскажите о своём обычном дне.","说说你平常的一天。答完我会指出一处可以改进的地方。"),
+    HOTEL("酒店前台","hotel receptionist","Добрый вечер! У вас есть бронь?","晚上好，您预订了吗？"),
+    GUIDE("城市向导","city guide","Куда вы хотите пойти?","你想去哪儿？可以试着问路。"),
+    EDITOR("写作教练","writing coach","Пришлите предложение, которое хотите исправить.","发一句俄语，我帮你改写并解释。"),
     TUTOR("俄语老师","a Russian tutor who can briefly explain mistakes in Chinese when asked",
         "Привет! Расскажи немного о себе.","你好！简单介绍一下自己吧。");
 
@@ -56,6 +60,10 @@ final class RoleChat {
 
     String practice() {
       switch(this) {
+        case EXAM:return "Обычно я встаю в семь утра.";
+        case HOTEL:return "Я забронировал номер на две ночи.";
+        case GUIDE:return "Как пройти к Эрмитажу?";
+        case EDITOR:return "Я живу в Москва.";
         case CAFE:return "Мне, пожалуйста, чай.\n请给我一杯茶。\nЧто вы хотите заказать?";
         case STATION:return "Мне нужен билет до Москвы.\n我需要一张去莫斯科的票。\nКогда вы хотите поехать?";
         case STUDENT:return "Я учусь в университете.\n我在大学读书。\nЧто ты изучаешь?";
@@ -66,7 +74,7 @@ final class RoleChat {
 
   private static final class Room {
     final List<String> turns=new ArrayList<>();
-    String pending="",failure="",draft="";
+    String pending="",failure="",draft="",stage="";
   }
 
   private final WordActivity a;
@@ -78,7 +86,8 @@ final class RoleChat {
   private Integer deskInputY;
   private View send;
   private boolean generating;
-  private boolean cloud() { return a.getPreferences(0).getBoolean("roleChatCloud",false); }
+  private TextView pendingLabel;
+  private boolean cloud() { return !BuildConfig.OPPO_OFFLINE && a.getPreferences(0).getBoolean("roleChatCloud",false); }
 
   RoleChat(WordActivity activity) {
     a=activity;
@@ -88,11 +97,18 @@ final class RoleChat {
   void render() {
     Room room=rooms.get(role);
     LinearLayout actions=a.box(false);
-    a.wide(actions,a.action(role.title+" ▾",0,false,this::pickRole));
+    TextView picker=a.txt(role.title+"  ▾",16,PaperActivity.ink,true);
+    picker.setGravity(Gravity.CENTER_VERTICAL);picker.setMinimumHeight(a.dp(48));
+    a.touchAction(picker,this::pickRole);
+    a.wide(actions,picker);
     a.gap(actions,6);
-    actions.addView(a.action(cloud()?"我的 API":"手机 AI",0,false,this::pickEngine));
-    a.gap(actions,6);
-    actions.addView(a.action("重开",0,false,this::reset));
+    if (!BuildConfig.OPPO_OFFLINE) {
+      actions.addView(a.action(cloud()?"我的 API":"手机 AI",0,false,this::pickEngine));
+      a.gap(actions,6);
+    }
+    TextView restart=a.txt("重开",13,PaperActivity.muted,false);
+    restart.setGravity(Gravity.CENTER);restart.setMinWidth(a.dp(48));restart.setMinHeight(a.dp(48));
+    a.touchAction(restart,this::reset);actions.addView(restart);
     a.add(a.body,actions,-2);
     if(cloud())a.add(a.body,a.txt("对话会发给你选择的 API 服务。",13,PaperActivity.muted,false),-2);
     a.gap(a.body,12);
@@ -113,7 +129,7 @@ final class RoleChat {
     input.setHintTextColor(PaperActivity.muted);
     input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
     input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(900)});
-    input.setImeOptions(EditorInfo.IME_ACTION_SEND);
+    input.setImeOptions(EditorInfo.IME_ACTION_SEND|EditorInfo.IME_FLAG_NO_EXTRACT_UI);
     input.setOnEditorActionListener((v,id,event)->{
       if(id!=EditorInfo.IME_ACTION_SEND)return false;
       send();
@@ -134,6 +150,8 @@ final class RoleChat {
       int from=deskInputY;
       deskInputY=null;
       EditText destination=input;
+      destination.setFocusableInTouchMode(true);
+      destination.requestFocus();
       destination.post(()->{
         if(!destination.isAttachedToWindow())return;
         Runnable focus=()->{
@@ -145,13 +163,20 @@ final class RoleChat {
         };
         int[] to=new int[2];
         destination.getLocationInWindow(to);
-        if(!android.animation.ValueAnimator.areAnimatorsEnabled() || destination.getHeight()==0) {
+        if(!android.animation.ValueAnimator.areAnimatorsEnabled() || destination.getHeight()==0 || from<=0) {
           focus.run();
           return;
         }
+        // The editor moves out of the dock while the search sheet gives way to chat.
+        dock.setClipChildren(false);
+        dock.setClipToPadding(false);
         destination.setTranslationY(from-to[1]);
-        destination.animate().translationY(0).setDuration(330)
-            .setInterpolator(PaperActivity.SETTLE).withEndAction(focus).start();
+        destination.animate().translationY(0).setDuration(260)
+            .setInterpolator(PaperActivity.SETTLE).withEndAction(()->{
+              dock.setClipChildren(true);
+              dock.setClipToPadding(true);
+              focus.run();
+            }).start();
       });
     }
     if(a.getResources().getConfiguration().screenWidthDp>=840) {
@@ -189,7 +214,7 @@ final class RoleChat {
 
   void leave() {
     if(input!=null)rooms.get(role).draft=input.getText().toString();
-    messages=null;
+    pendingLabel=null;messages=null;
     input=null;
     send=null;
   }
@@ -230,13 +255,23 @@ final class RoleChat {
 
   private void drawMessages() {
     if(messages==null)return;
-    messages.removeAllViews();
+    messages.removeAllViews();pendingLabel=null;
     Room room=rooms.get(role);
     bubble(role.opening,false,role.meaning);
     for(int i=0;i<room.turns.size();i++)bubble(room.turns.get(i),i%2==0,"");
     if(!room.pending.isEmpty()) {
       bubble(room.pending,true,"");
-      a.add(messages,a.txt("对方正在回话…",14,PaperActivity.muted,false),-2);
+      pendingLabel=a.txt(room.stage,13,PaperActivity.blue,false);
+      a.pad(pendingLabel,6,5,6,5);a.add(messages,pendingLabel,-2);
+      if(android.animation.ValueAnimator.areAnimatorsEnabled()){
+        android.animation.ObjectAnimator pulse=android.animation.ObjectAnimator.ofFloat(pendingLabel,"alpha",1f,.55f,1f);
+        pulse.setDuration(1250);pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        pendingLabel.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+          public void onViewAttachedToWindow(View v){pulse.start();}
+          public void onViewDetachedFromWindow(View v){pulse.cancel();}
+        });
+        if(pendingLabel.isAttachedToWindow())pulse.start();
+      }
     }
     if(!room.failure.isEmpty())a.add(messages,a.txt(room.failure,14,PaperActivity.muted,false),-2);
   }
@@ -283,7 +318,7 @@ final class RoleChat {
     CloudAi.Provider provider=CloudAi.selected(a.getPreferences(0));
     Room room=rooms.get(chosen);
     List<String> history=new ArrayList<>(room.turns);
-    room.pending=message;
+    room.pending=message;room.stage="整理本轮对话…";
     room.failure="";
     room.draft="";
     input.setText("");
@@ -308,13 +343,37 @@ final class RoleChat {
     });
   }
 
+  private void progress(Role chosen,String stage){
+    a.ui.post(()->{
+      Room room=rooms.get(chosen);
+      if(a.isDestroyed() || room.pending.isEmpty())return;
+      room.stage=stage;
+      if(chosen==role && pendingLabel!=null)pendingLabel.setText(stage);
+    });
+  }
+
   private String reply(Role chosen,boolean useCloud,CloudAi.Provider provider,List<String> history,String message) throws Exception {
     String prompt=chosen.instruction();
+    if(!useCloud&&(chosen==Role.TUTOR||chosen==Role.EDITOR||chosen==Role.POLISH||chosen==Role.EXAM)){
+      String lesson=a.translations.reviewedCorrection(message);
+      if(!lesson.isEmpty())return lesson;
+    }
     if(chosen.persona.isEmpty()){
+      progress(chosen,chosen==Role.TRANSLATE?"翻译原句…":"准备俄文稿…");
+      if(!useCloud && chosen==Role.TRANSLATE)return a.translations.translate(message);
       String text=useCloud?CloudAi.chat(a.getPreferences(0),provider,prompt,history,message).text
           :WritingPractice.answer(a.getApplicationContext(),chosen.name(),prompt,history,message);
       if(text.trim().isEmpty())throw new IOException("没有可用回复");
       return text.trim();
+    }
+    if(!useCloud){
+      String guided=RoleContext.dialogue(chosen.name(),history,message);
+      if(!guided.isEmpty())return guided;
+    }
+    if(chosen==Role.TUTOR){
+      progress(chosen,"核对词典和词形…");
+      String citation=a.dictionaryAnswer(message);
+      if(!citation.isEmpty())return citation;
     }
     String context=RoleContext.instruction(chosen.name(),history);
     String reviewed=useCloud?"":RoleContext.lesson(chosen.name(),history,message);
@@ -323,16 +382,20 @@ final class RoleChat {
       context+=a.dictionaryContext(message);
       if(message.matches("(?s).*\\p{IsHan}.*") && !message.matches("(?s).*[А-Яа-яЁё].*")){
         try {
-          String translation=LocalLanguageModel.translate(a.getApplicationContext(),message);
+          progress(chosen,"翻译这句话…");
+          String translation=a.translations.translate(message);
           if(translation.matches("(?s).*[А-Яа-яЁё]{2,}.*"))
-            message+="\nВозможный перевод реплики ученика: "+translation;
+            context+="\nПодсказка для понимания, возможны ошибки. Не цитируйте подсказку. «"
+                +translation.substring(0,Math.min(240,translation.length()))+"» /no_think";
         } catch(IOException error) {
           android.util.Log.w("Slovo","Using original learner input",error);
         }
       }
     }
     List<String> recent=history.subList(Math.max(0,history.size()-6),history.size());
+    progress(chosen,useCloud?"等待所选服务回复…":"手机正在生成回复…");
     String text=generate(useCloud,provider,context,recent,message);
+    progress(chosen,"检查回复语言…");
     String reply=RoleContext.russianFirst(text);
     if(!reply.isEmpty() && !reply.contains(chosen.opening))return reply;
     text=generate(useCloud,provider,context+" Ответь собеседнику только по-русски.",recent,message);
@@ -362,6 +425,11 @@ final class RoleChat {
     updateSend();
     if(chosen==role && messages!=null) {
       drawMessages();
+      if(problem.isEmpty() && messages.getChildCount()>=2 && android.animation.ValueAnimator.areAnimatorsEnabled()){
+        View answer=messages.getChildAt(messages.getChildCount()-2);
+        answer.setAlpha(0f);answer.setTranslationY(a.dp(8));
+        answer.animate().translationY(0).alpha(1).setDuration(240).setInterpolator(PaperActivity.SETTLE).start();
+      }
       scrollDown();
     }
   }
@@ -384,8 +452,8 @@ final class RoleChat {
     String question=source.getText().toString().trim();
     leave();
     role=Role.TUTOR;
-    if(!question.isEmpty())rooms.get(role).draft=question;
-    deskInputY=origin[1];
+    rooms.get(role).draft=question;
+    deskInputY=source.isLaidOut()?origin[1]:0;
     a.show("role_chat");
   }
 

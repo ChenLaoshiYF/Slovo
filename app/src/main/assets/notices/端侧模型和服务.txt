@@ -19,3 +19,8 @@ https://developers.openai.com/api/reference/resources/chat
 
 联网对话只在用户选择自己的 API 并发送时，提交该角色的最近对话。应用不附带公共 API 密钥。
 应用更新使用 GitHub 发布。国内加速服务来自 https://gh-proxy.org/，不发送学习记录或密钥。
+
+0.14.0 预览版可选模型
+Qwen Team，Qwen3-1.7B-GGUF Q8_0 及 Qwen3-4B-GGUF Q4_K_M，Apache-2.0。仅在主动下载或导入后使用。
+https://huggingface.co/Qwen/Qwen3-1.7B-GGUF
+https://huggingface.co/Qwen/Qwen3-4B-GGUF

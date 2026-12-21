@@ -93,6 +93,8 @@ final class DeskChecks {
         if(suite.equals("ask")){ask();return;}
         if(suite.equals("path")){wholePath();return;}
         if(suite.equals("polish")){polish();return;}
+        if(suite.equals("extras")){extras();return;}
+        if(suite.equals("workbook")){workbook();return;}
         SharedPreferences prefs=a.getPreferences(0);
         int done=prefs.getInt("course.completed",0),step=prefs.getInt("course.step",0);
         int cases=prefs.getInt("desk.cursor.cases",0),puzzle=prefs.getInt("desk.cursor.puzzle",0),radio=prefs.getInt("desk.cursor.radio",0);
@@ -112,11 +114,145 @@ final class DeskChecks {
                 a.show("desk");click("拼句台");click("Лена.");click("撤回一词");click("Меня");click("зовут");click("Лена.");click("核对");
                 check(find(a.body,"拼对了。")!=null,"tile composition");click("下一句");
                 a.show("desk");click("格的用法");click("врача");click("врачу");click("继续");
-                check(find(a.body,"Мы живём в ___ .")!=null,"case explanation and advance");
+                check(find(a.body,"Мы живём в ___.")!=null,"case explanation and advance");
                 a.show("desk");click("城市读本");click("看译文和用法");check(find(a.body,"我们站在地铁入口。从这儿可以步行到河岸。")!=null,"built-in reading");
                 a.show("desk");click("俄语对话");check(edit(a.shell)!=null,"role conversation reachable");
             });
         }finally{prefs.edit().putInt("course.completed",done).putInt("course.step",step).putInt("desk.cursor.cases",cases).putInt("desk.cursor.radio",radio).putInt("desk.cursor.puzzle",puzzle).apply();}
+    }
+    private void screenshot(String label)throws Exception{
+        test.waitForIdleSync();Thread.sleep(350);
+        android.graphics.Bitmap image=test.getUiAutomation().takeScreenshot();
+        check(image!=null,"capture "+label);
+        try(java.io.FileOutputStream out=new java.io.FileOutputStream(new File(a.getCacheDir(),"workbook-"+label+".jpg"))){
+            check(image.compress(android.graphics.Bitmap.CompressFormat.JPEG,92,out),"write "+label);
+        }finally{image.recycle();}
+    }
+    private void dialogButton(String title)throws Exception{
+        for(int i=0;i<40;i++){
+            android.view.accessibility.AccessibilityNodeInfo root=test.getUiAutomation().getRootInActiveWindow();
+            if(root!=null)for(android.view.accessibility.AccessibilityNodeInfo hit:root.findAccessibilityNodeInfosByText(title)){
+                if(title.contentEquals(hit.getText())&&hit.isClickable()&&hit.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))return;
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("dialog button "+title);
+    }
+    void extras()throws Exception{
+        SharedPreferences state=a.getSharedPreferences("russian-contrasts",0);
+        java.util.Map<String,?> previous=state.getAll();
+        org.json.JSONArray rows;
+        try(java.util.Scanner scan=new java.util.Scanner(a.getAssets().open("learning-pitfalls.json"),"UTF-8")){
+            rows=new org.json.JSONArray(scan.useDelimiter("\\A").next());
+        }
+        check(rows.length()==100,"full contrast deck");
+        try{
+            state.edit().clear().commit();
+            main(()->{a.show("desk");click("易错辨析");});
+            screenshot("errors");
+            java.util.Set<String> tested=new java.util.HashSet<>();
+            for(int n=0;n<100;n++){
+                org.json.JSONObject row=rows.getJSONObject(n);
+                String group=row.getString("group"),correct=row.getString("ru"),bad=row.getString("wrong");
+                String why=row.getString("why"),title=row.getString("title");
+                check(!bad.equals(correct)&&tested.add(title),"unique prompt "+title);
+                if(n%10==0)main(()->click(group));
+                int id=n;
+                main(()->{
+                    check(find(a.shell,bad)!=null&&find(a.shell,correct)!=null,"both readings");
+                    click(id==0?bad:correct);
+                    check(find(a.shell,why)!=null,"specific feedback");
+                });
+                if(n==0)screenshot("contrast");
+                main(()->click(id%10==9?"完成这组":"下一题"));
+            }
+            main(()->{click("回练错题  ·  1");click(rows.optJSONObject(0).optString("ru"));click("完成这组");
+                check(find(a.shell,"辨对了 100 / 100 处")!=null,"complete recovery");
+                a.onBackPressed();click("专业词汇");});
+            waitFor("电子与通信");screenshot("fields");
+            main(()->{edit(a.body).setText("相控阵");click("跨专业查找");});
+            waitFor("фазированная антенная решётка");screenshot("radar");
+            main(()->click("练习搜索结果"));waitFor("看释义");
+            main(()->click("看释义"));waitFor("加入生词本");
+            main(()->a.onBackPressed());waitFor("只看重点中俄词汇");
+            main(()->a.onBackPressed());waitFor("447 个重点术语");
+            main(()->{a.onBackPressed();check(a.screen.equals("desk"),"profession shortcut returns to home");
+                a.open(a.data.word("город"),"desk");});
+            waitFor("写联想");screenshot("cue");
+            int hints=0;
+            for(java.util.Iterator<String> it=a.lex.reviewEvidence.keys();it.hasNext();){
+                String k=it.next();
+                Lexicon.Word w=a.data.word(k);
+                if(w!=null&&!MemoryCue.cue(w,a.lex.reviewEvidence.optJSONObject(k)).trim().isEmpty())hints++;
+            }
+            check(hints==a.lex.reviewEvidence.length(),"word cues generated "+hints);
+        }finally{
+            SharedPreferences.Editor restore=state.edit().clear();
+            for(java.util.Map.Entry<String,?> item:previous.entrySet())if(item.getValue() instanceof Integer)
+                restore.putInt(item.getKey(),(Integer)item.getValue());
+            restore.commit();
+        }
+    }
+
+    void workbook()throws Exception{
+        SharedPreferences prefs=a.getPreferences(0);
+        int old=prefs.getInt("desk.cursor.cases",0), puzzle=prefs.getInt("desk.cursor.puzzle",0);
+        try {
+            main(()->{prefs.edit().putInt("desk.cursor.cases",0).putInt("desk.cursor.puzzle",0).apply();a.show("desk");});
+            screenshot("desk");
+            main(()->click("展开查询书框"));
+            Thread.sleep(430);screenshot("dropdown");
+            main(()->{
+                check(!a.nav.isShown()&&!a.bar.isShown(),"search hides both navigation bars");
+                check(find(a.shell,"关键词提示")!=null && edit(a.body).hasFocus(),"focus search input");
+                edit(a.body).setText("город");
+            });
+            waitFor("查阅 город");
+            main(()->{
+                int[] pos=new int[2], box=new int[2];
+                find(a.shell,"查阅 город").getLocationInWindow(pos);
+                edit(a.body).getLocationInWindow(box);
+                check(pos[1]<box[1],"suggestions above the keyboard field");
+            });
+            screenshot("suggestions");
+            main(()->{click("查阅 город");check(a.screen.equals("detail"),"open suggestion");a.onBackPressed();});
+            main(()->check(edit(a.body).getText().toString().equals("город"),"restore searched word"));
+            main(()->edit(a.body).setText("相控阵"));
+            waitFor("查阅 фазированная антенная решётка");
+            main(()->{edit(a.body).setText("");click("收起查询书框");});
+            main(()->click("发音入门"));waitFor("发音入门");screenshot("sound");
+            main(()->{a.show("desk");click("格的用法");});test.waitForIdleSync();
+            main(()->{
+                View first=find(a.shell,"一格 · 主格，查看例句"),second=find(a.shell,"二格 · 属格，查看例句");
+                check(first!=null&&second!=null,"case reference entry");
+                PracticeGrid grid=(PracticeGrid)first.getParent();check(grid.getChildCount()==6,"all six cases");
+                boolean two=grid.getWidth()>=2*a.dp(Math.round(144*Math.max(1f,a.getResources().getConfiguration().fontScale)))+a.dp(8);
+                check(two?first.getTop()==second.getTop()&&second.getLeft()>first.getLeft():second.getTop()>first.getTop(),"case grid fits pane");
+                check(first.getHeight()>=a.dp(48),"case touch target");
+            });
+            screenshot("cases");main(()->click("一格 · 主格，查看例句"));screenshot("case-example");
+            dialogButton("练这个格");waitFor("У окна стоит ___.");
+            main(()->{click("лампу");check(!find(a.shell,"лампу，刚才选错了").isEnabled(),"miss is marked");click("лампа");click("继续");});
+            main(()->{a.show("desk");click("拼句台");click("зовут");click("Меня");click("Лена.");click("核对");
+                check(find(a.shell,"移回词库：Меня")!=null,"wrong order kept");
+                click("移回词库：зовут");click("移回词库：Лена.");click("зовут");click("Лена.");});
+            screenshot("puzzle");
+            main(()->{click("核对");check(find(a.shell,"拼对了。")!=null,"repair a single word in the sequence");a.show("home");});
+            screenshot("word");
+            main(()->a.open(a.data.word("город"),"search"));waitFor("一格 · 主格");
+            main(()->{
+                View tag=find(a.shell,"一格 · 主格");
+                check(find(a.shell,"六格 · 前置格")!=null && find(a.shell,"朗读 го́роду")!=null,"noun paradigm with speech");
+                android.widget.ScrollView sc=a.sideScroll.getVisibility()==View.VISIBLE?a.sideScroll:a.scroll;
+                android.graphics.Rect bounds=new android.graphics.Rect(0,0,tag.getWidth(),tag.getHeight());
+                sc.offsetDescendantRectToMyCoords(tag,bounds);sc.scrollTo(0,Math.max(0,bounds.top-a.dp(100)));
+            });
+            screenshot("noun");
+            main(()->a.open(new Lexicon.Word("занимать","занимать","占用","动词"),"search"));
+            waitFor("查看其余 6 个词形");
+            main(()->{click("查看其余 6 个词形");check(find(a.shell,"收起词形")!=null,"verb list expanded");
+                click("收起词形");check(find(a.shell,"查看其余 6 个词形")!=null,"verb list folded");a.finish();});
+        }finally{prefs.edit().putInt("desk.cursor.cases",old).putInt("desk.cursor.puzzle",puzzle).apply();}
     }
     void wholePath()throws Exception{
         SharedPreferences p=a.getPreferences(0);int old=p.getInt("course.completed",0),index=p.getInt("course.step",0);
@@ -154,6 +290,9 @@ final class DeskChecks {
                 a.show("desk");
                 if(find(a.body,"展开查询书框")!=null)click("展开查询书框");
                 edit(a.body).setText("");
+            });
+            test.waitForIdleSync();Thread.sleep(450);
+            main(()->{
                 click("问 AI");
                 check(a.screen.equals("role_chat")&&find(a.shell,"对话输入")!=null,"empty search opens tutor");
             });
@@ -175,7 +314,19 @@ final class DeskChecks {
             java.lang.reflect.Field chat=WordActivity.class.getDeclaredField("roleChat");chat.setAccessible(true);
             for(int i=0;i<1000&&f.getBoolean(chat.get(a));i++)Thread.sleep(120);
             check(!f.getBoolean(chat.get(a)),"tutor finished generation");
-            main(()->check(find(a.body,"重试")==null,"tutor did not show failure"));
+            main(()->check(find(a.body,"重试")==null && find(a.body,"这句没有生成，输入已保留。可以重试或切换模型。")==null,"tutor did not show failure"));
+            check(a.dictionaryAnswer("город是什么意思？").contains("город") || a.dictionaryAnswer("город是什么意思？").contains("го́род"),"dictionary answer");
+            check(a.dictionaryAnswer("город的变格").contains("го́роду"),"declensions match the dictionary");
+            check(a.dictionaryAnswer("город и село 有什么区别").isEmpty(),"multiword question stays with the tutor");
+            check(RoleContext.lesson("TUTOR",java.util.Collections.emptyList(),"идти 的过去时").isEmpty(),"specific tense question avoids generic template");
+            String example=RoleContext.dialogue("TUTOR",java.util.Collections.emptyList(),q);
+            check(example.contains("Здравствуйте")&&example.contains("Привет"),"contrast formal and casual greetings");
+            main(()->check(find(a.body,example)!=null,"correct example displayed in the conversation"));
+            check(RoleContext.dialogue("TUTOR",java.util.Arrays.asList(q,example),"老师呢？").contains("Ивановна"),"follow-up uses previous turn");
+            check(RoleContext.dialogue("STATION",java.util.Collections.emptyList(),q).isEmpty(),"roles do not share replies");
+            check(RoleContext.dialogue("TUTOR",java.util.Collections.emptyList(),"问好以后如何介绍我喜欢的书").isEmpty(),"longer request stays intact");
+            check(RoleContext.russianFirst("Возможный перевод реплики ученика: Привет!").isEmpty(),"reject prompt echo");
+            screenshot("chat");
         }finally{p.edit().putBoolean(LocalLanguageModel.ENABLED,enabled).putBoolean("roleChatCloud",cloud).putString("desk.model",old).commit();}
     }
 

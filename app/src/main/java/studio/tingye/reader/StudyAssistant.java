@@ -37,7 +37,10 @@ final class StudyAssistant {
   private SharedPreferences prefs() { return a.getPreferences(0); }
 
   private Source source() {
-    try { return Source.valueOf(prefs().getString(SOURCE,Source.PROGRESS.name())); }
+    try {
+      Source selected=Source.valueOf(prefs().getString(SOURCE,Source.PROGRESS.name()));
+      return BuildConfig.OPPO_OFFLINE && selected==Source.CLOUD?Source.PROGRESS:selected;
+    }
     catch(IllegalArgumentException invalid) { return Source.PROGRESS; }
   }
 
@@ -47,6 +50,7 @@ final class StudyAssistant {
     a.gap(a.body,6);
     a.section("提醒来源","");
     for(Source option:Source.values()) {
+      if (BuildConfig.OPPO_OFFLINE && option==Source.CLOUD) continue;
       boolean active=option==source();
       LinearLayout card=a.box(true);
       a.click(card,active?0xffe8f3e9:PaperActivity.paper,17,active?0xff8aafa0:0,()->select(option));

@@ -10,3 +10,4 @@ A1–C2 来自 OpenRussian 公开的分级列表。不是 ТРКИ 官方考试�
 https://gramota.ru/journal/monologi/ya-kupila-sotnyu-mukh-regionalizmy-u-kotorykh-net-analogov
 https://yandex.ru/company/researches/2013/ya_regional_words
 源代码、分类规则与学习例句见项目 tools/build_vocabulary.py、tools/russian_vocabulary.py、tools/vocabulary-content.txt 与 tools/fetch_exam_lists.py。
+专业区保留旧分组的学习顺序，新增学科索引和中文重点搭配。俄语维基词典的专业义仍归原词条贡献者所有，按 CC BY-SA 4.0 分享。专业索引生成脚本与中俄补充资料见 app/tools/build_professions.py 和 app/tools/professions.txt。

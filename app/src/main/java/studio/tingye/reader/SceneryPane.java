@@ -36,7 +36,7 @@ final class SceneryPane extends View {
   private final Bitmap[] textures = new Bitmap[2];
   private final View[] surfaces=new View[6];
   private View card;
-  private TextView location,cardLocation;
+  private TextView location;
   private Bitmap[] previous;
   private ValueAnimator blending;
   private int fadeAlpha=255;
@@ -72,7 +72,6 @@ final class SceneryPane extends View {
 
   void bindCard(View view) {
     card=view;
-    cardLocation=null;
     if(view!=null) view.setBackground(new CardPhoto());
   }
 
@@ -81,16 +80,10 @@ final class SceneryPane extends View {
     labelLocation();
   }
 
-  void bindCardLocation(TextView label) {
-    cardLocation=label;
-    labelLocation();
-  }
-
   private void labelLocation() {
     if(captionScene<0)return;
     String label=FieldArt.SCENE_LABELS[captionScene];
     if(location!=null)location.setText(label);
-    if(cardLocation!=null)cardLocation.setText(label);
   }
 
   void scene(int next, boolean needsGlass, boolean animate,boolean glow) {

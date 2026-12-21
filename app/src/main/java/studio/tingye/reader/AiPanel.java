@@ -43,7 +43,8 @@ final class AiPanel {
     a.gap(a.body,15);
     a.row(a.body,"对话模型档位",CourseModels.title(prefs().getString("desk.model",CourseModels.AUTO)),R.drawable.s_gear,()->CourseModels.menu(a));
     for(CourseModels.Pack pack:CourseModels.Pack.values())CourseModels.row(a,pack);
-    a.row(a.body,"从文件导入模型","可使用从电脑传来的词汐模型包",R.drawable.s_book,()->CourseModels.pick(a));
+    a.row(a.body,"从文件导入模型","支持词汐模型包、千问 3 的 1.7B Q8_0 和 4B Q4_K_M",R.drawable.s_book,()->CourseModels.pick(a));
+    if (BuildConfig.OPPO_OFFLINE) return;
     a.section("自带 API","");
     CloudAi.Provider provider=CloudAi.selected(prefs());
     String model=CloudAi.model(prefs(),provider);
@@ -162,19 +163,21 @@ final class AiPanel {
     a.add(a.body,source,-2);
     a.gap(a.body,9);
     a.add(a.body,a.action("用手机翻译",0,true,()->translate(false)),-2);
-    a.gap(a.body,6);
-    a.add(a.body,a.action("用我的 API 翻译",0,false,()->translate(true)),-2);
-    a.add(a.body,a.txt("使用 API 时，原句会发给所选服务商。",13,PaperActivity.muted,false),-2);
+    if (!BuildConfig.OPPO_OFFLINE) {
+      a.gap(a.body,6);
+      a.add(a.body,a.action("用我的 API 翻译",0,false,()->translate(true)),-2);
+      a.add(a.body,a.txt("使用 API 时，原句会发给所选服务商。",13,PaperActivity.muted,false),-2);
+    }
     a.gap(a.body,16);
     result=a.txt("",17,PaperActivity.ink,false);
     result.setTextIsSelectable(true);
     a.add(a.body,result,-2);
     a.gap(a.body,9);
-    a.row(a.body,"AI 设置","手机模型与 API 服务",R.drawable.s_gear,()->open("ai_translate"));
+    a.row(a.body,"AI 设置",BuildConfig.OPPO_OFFLINE?"手机模型":"手机模型与 API 服务",R.drawable.s_gear,()->open("ai_translate"));
   }
 
   private void translate(boolean cloud) {
-    if(translating)return;
+    if(translating || (cloud && BuildConfig.OPPO_OFFLINE))return;
     String input=source.getText().toString().trim();
     if(input.isEmpty()) { source.setError("请先输入中文或俄语"); return; }
     CloudAi.Provider provider=CloudAi.selected(prefs());

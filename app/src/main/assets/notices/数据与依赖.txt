@@ -40,7 +40,7 @@ https://github.com/rspeer/wordfreq
 OpenRussian 词目及重音衍生数据以 CC BY-SA 4.0 提供。
 https://en.openrussian.org/dictionary-data
 
-内置译文共 11,219 条，来自 Tatoeba 作者的直接链接译对及本项目编写的 26 条。Tatoeba 语料按 CC BY 2.0 FR 提供。资产 photo_sentences.json 的第二、第三列为原文和译文编号，非零号可代入 https://tatoeba.org/en/sentences/show/编号 查看原句、译文、作者及许可。俄文匹配键转小写、统一空白及重音后用于精确检索；译文保留导出文本。
+内置 11,244 条俄中译文，其中 26 条由本项目编写，其余来自 Tatoeba 作者的直接链接译对。Tatoeba 语料按 CC BY 2.0 FR 提供。资产 photo_sentences.json 的第二、第三列为原文和译文编号，非零号可代入 https://tatoeba.org/en/sentences/show/编号 查看原句、译文、作者及许可。俄文检索统一大小写、空白和重音标记，保留 ё 和区分句意的标点。译文保留导出文本。
 https://tatoeba.org/en/downloads
 https://creativecommons.org/licenses/by/2.0/fr/
 

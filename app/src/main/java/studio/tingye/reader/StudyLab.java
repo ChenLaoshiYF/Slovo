@@ -17,9 +17,11 @@ final class StudyLab {
   private final WordActivity a;
   private final SharedPreferences prefs;
   private final StudyLabEngine engine;
-  private enum Page { HOME, ROUND, MISTAKES, STATS }
+  private enum Page { HOME, ROUND, MISTAKES, STATS, PRONUNCIATION }
   private Page page=Page.HOME;
   private int group;
+  private boolean pronunciationRound;
+  private PronunciationExercises.Topic soundTopic=PronunciationExercises.Topic.STRESS;
   private Round round;
   private Question question;
   private LinearLayout work, controls;
@@ -94,8 +96,10 @@ final class StudyLab {
     List<Entry> entries=new ArrayList<>();
     for (Lexicon.Word w:a.lex.core.values()) {
       JSONObject hints=a.lex.usage.optJSONObject(w.k);
+      JSONObject evidence=a.lex.reviewEvidence.optJSONObject(w.k);
+      String ipa=evidence==null || evidence.optBoolean("derived") ? "" : evidence.optString("ipa");
       entries.add(new Entry(w.k,w.ru,w.zh,w.pos,value(hints,"stress",w.ru),
-          value(hints,"forms",""),value(hints,"example",""),value(hints,"translation","")));
+          value(hints,"forms",""),value(hints,"example",""),value(hints,"translation",""),ipa));
     }
     engine=new StudyLabEngine(entries);
     round=Round.restore(prefs.getString("round",""),engine);
@@ -109,12 +113,18 @@ final class StudyLab {
       case ROUND: drawRound(false);break;
       case MISTAKES: mistakes();break;
       case STATS: stats();break;
+      case PRONUNCIATION: openPronunciation();break;
       default: home();
     }
   }
   boolean back() {
     if(page==Page.HOME)return false;
     if(a.voice!=null)a.voice.stop();
+    if(page==Page.PRONUNCIATION && "desk".equals(a.labFrom))return false;
+    if(page==Page.ROUND && pronunciationRound) {
+      openPronunciation();
+      return true;
+    }
     page=Page.HOME;home();
     return true;
   }
@@ -138,17 +148,18 @@ final class StudyLab {
   private void button(LinearLayout host,String s,boolean primary,Runnable open){
     a.gap(host,7);a.add(host,a.action(s,0,primary,open),-2);
   }
-  private LinearLayout panel() {
+  private LinearLayout panel(LinearLayout host) {
     LinearLayout card=a.box(true);
     card.setBackground(a.surface(0xf4f9f6ee,18,0x90919e96));
-    a.pad(card,16,15,16,15);a.add(a.body,card,-2);
+    a.pad(card,16,15,16,15);a.add(host,card,-2);
     return card;
   }
   private void home() {
     clear(Page.HOME);
+    pronunciationRound=false;
     a.gap(work,12);
     Mode suggest=recommendation();
-    LinearLayout lead=panel();
+    LinearLayout lead=panel(work);
     int total=prefs.getInt("total",0);
     boolean continuing=round!=null && !round.finished();
     text(lead,continuing?"上次练到这里":total==0?"从哪儿练起":"今天先练",14,a.muted,true);
@@ -171,13 +182,144 @@ final class StudyLab {
       a.wide(groups,v);v.setSelected(i==group);if(i<2)a.gap(groups,5);
     }
     a.add(work,groups,-2);
-    for(Mode m:Mode.values()) if(m.group==group)
-      a.row(work,m.label,m.description,R.drawable.s_book,()->begin(m));
+    if(group==0)a.row(work,"发音入门","听重音、认音标，从六个例子开始",R.drawable.s_book,this::openPronunciation);
+    PracticeGrid modes=new PracticeGrid(a,true);
+    for(Mode m:Mode.values()) if(m.group==group) {
+      LinearLayout tile=a.box(true);
+      a.click(tile,a.paper,12,a.line,()->begin(m));
+      a.pad(tile,12,9,12,9);
+      text(tile,m.label,16,a.ink,true);
+      text(tile,m.description,14,a.muted,false);
+      modes.addView(tile);
+    }
+    a.gap(work,7);a.add(work,modes,-2);
     a.section("练习手记","");
     int count=mistakeKeys().size();
     a.row(work,"错题回练",count==0?"还没有待重练的题":count+" 题等你再试",R.drawable.s_check,this::mistakes);
     a.row(work,"练习记录",total==0?"完成第一题后开始记录":"已经答过 "+total+" 题",R.drawable.s_shelf,this::stats);
     finish();
+  }
+
+  void openPronunciation() {
+    clear(Page.PRONUNCIATION);
+    pronunciationRound=false;
+    a.gap(work,12);
+    LinearLayout heading=a.box(false);
+    a.wide(heading,a.txt("发音入门",20,a.ink,true));
+    heading.addView(a.txt("选音听例词",13,a.muted,false));
+    a.add(work,heading,-2);a.gap(work,9);a.rule(work);a.gap(work,12);
+    LinearLayout index=work,example=work;
+    android.content.res.Configuration config=a.getResources().getConfiguration();
+    boolean spread=config.screenWidthDp>=760*Math.max(1f,config.fontScale);
+    if(spread) {
+      LinearLayout columns=a.box(false);
+      columns.setGravity(android.view.Gravity.TOP);
+      index=a.box(true);example=a.box(true);
+      columns.addView(index,new LinearLayout.LayoutParams(0,-2,.42f));
+      a.gap(columns,20);columns.addView(example,new LinearLayout.LayoutParams(0,-2,.58f));
+      a.add(work,columns,-2);
+    }
+    int perRow=spread?1:Math.max(1,Math.min(3,(int)((config.screenWidthDp-42)/(98*Math.max(1f,config.fontScale)))));
+    LinearLayout row=null;
+    PronunciationExercises.Topic[] topics=PronunciationExercises.Topic.values();
+    for(int i=0;i<topics.length;i++) {
+      PronunciationExercises.Topic topic=topics[i];
+      if(i%perRow==0){
+        row=a.box(false);row.setGravity(android.view.Gravity.TOP);
+        if(i>0)a.gap(index,spread?3:5);
+        a.add(index,row,-2);
+      }else a.gap(row,5);
+      LinearLayout tile=a.box(!spread);
+      boolean active=topic==soundTopic;
+      a.click(tile,active?0xffd9e9dd:0xdaf7f5ec,6,active?0xff86a695:0x44788779,()->{
+        soundTopic=topic;
+        openPronunciation();
+        a.voice.play(topic.example);
+      });
+      tile.setGravity(spread?android.view.Gravity.CENTER_VERTICAL:android.view.Gravity.CENTER);
+      tile.setMinimumHeight(a.dp(spread?48:52));a.pad(tile,8,4,8,4);
+      tile.setSelected(active);tile.setContentDescription(topic.title+"，听例词");
+      TextView notation=a.serif(topic.symbol,spread?21:17,a.blue);
+      TextView label=a.txt(spread?topic.title:topic.shortTitle,spread?15:13,a.ink,active);
+      if(spread){
+        tile.addView(notation,new LinearLayout.LayoutParams(a.dp(78),-2));
+        a.wide(tile,label);
+        Entry entry=engine.words.get(topic.example);
+        if(entry!=null){a.gap(tile,8);tile.addView(a.serif(entry.stress,15,a.muted));}
+      }else{tile.addView(notation);tile.addView(label);}
+      a.wide(row,tile);
+    }
+    if(!spread)a.gap(work,10);
+    Entry word=engine.words.get(soundTopic.example);
+    LinearLayout card=a.box(true);
+    card.setBackground(a.surface(0xfffbf8ef,10,0x88b4b5a4));a.pad(card,18,12,18,10);
+    a.add(example,card,-2);
+    text(card,soundTopic.title,15,a.blue,true);
+    if(word!=null) {
+      a.gap(card,5);TextView headword=a.serif(word.stress,spread?38:32,a.ink);
+      SpannableString highlighted=new SpannableString(word.stress);
+      int start=word.stress.indexOf(soundTopic.focus);
+      if(start>=0)highlighted.setSpan(new android.text.style.ForegroundColorSpan(0xff9b4733),
+          start,start+soundTopic.focus.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+      headword.setText(highlighted);a.add(card,headword,-2);
+      text(card,word.ipa+"    "+word.zh,16,a.muted,false);
+    }
+    playback(card,soundTopic.example);
+    a.rule(card);a.gap(card,8);text(card,soundTopic.tip,15,a.ink,false);
+    a.gap(card,8);
+    LinearLayout phrase=a.box(true);
+    a.click(phrase,0xffedf1e7,6,0,()->a.voice.playExtracted(soundTopic.sentence.replace("́","")));
+    phrase.setMinimumHeight(a.dp(48));a.pad(phrase,10,7,10,7);
+    phrase.setContentDescription("听例句，"+soundTopic.sentence+"，"+soundTopic.translation);
+    LinearLayout line=a.box(false);a.wide(line,a.serif(soundTopic.sentence,19,a.ink));
+    a.sym(line,R.drawable.s_audio,a.blue,17);a.add(phrase,line,-2);
+    text(phrase,soundTopic.translation,13,a.muted,false);a.add(card,phrase,-2);
+    if(soundTopic==PronunciationExercises.Topic.HUSH || soundTopic==PronunciationExercises.Topic.VOWEL){
+      String contrast=soundTopic==PronunciationExercises.Topic.HUSH?"щётка":"мир";
+      LinearLayout sample=readingAction("对照听 "+contrast,()->a.voice.play(contrast));
+      card.addView(sample,new LinearLayout.LayoutParams(-2,-2));
+    }
+    a.gap(index,12);text(index,"自己试一试",15,a.ink,true);a.gap(index,5);
+    PracticeGrid practice=new PracticeGrid(a,false);
+    for(Mode mode:new Mode[]{Mode.STRESS,Mode.IPA})
+      practice.addView(readingAction(mode.label,()->startPronunciation(mode)));
+    a.add(index,practice,-2);
+    finish();
+  }
+  private void startPronunciation(Mode mode) {
+    if(round!=null && !round.finished()) {
+      if(round.current().mode==mode) {
+        pronunciationRound=true;
+        drawRound(true);
+        return;
+      }
+      new android.app.AlertDialog.Builder(a)
+          .setMessage("「"+round.current().mode.label+"」还有题没做完。另开一组"+mode.label+"？")
+          .setNegativeButton("先留着",null)
+          .setPositiveButton("另开一组",(dialog,which)->{pronunciationRound=true;begin(mode);}).show();
+      return;
+    }
+    pronunciationRound=true;
+    begin(mode);
+  }
+  private void playback(LinearLayout host,String audio) {
+    PracticeGrid speeds=new PracticeGrid(a,false);
+    speeds.addView(readingAction("听原速",()->a.voice.play(audio)));
+    speeds.addView(readingAction("听慢速",()->a.voice.playSlow(audio)));
+    a.gap(host,2);a.add(host,speeds,-2);
+  }
+  private LinearLayout readingAction(String label,Runnable run) {
+    LinearLayout hit=a.box(false);
+    a.click(hit,0x00ffffff,8,0,run);
+    hit.setMinimumHeight(a.dp(48));hit.setGravity(android.view.Gravity.CENTER);
+    hit.setContentDescription(label);
+    LinearLayout ink=a.box(false);
+    ink.setBackground(a.surface(0xffe4eae0,6,0x77839b89));a.pad(ink,10,6,10,6);
+    if(label.startsWith("听") && !label.equals(Mode.IPA.label)){
+      a.sym(ink,R.drawable.s_audio,a.blue,15);a.gap(ink,5);
+    }
+    ink.addView(a.txt(label,14,a.blue,true));
+    hit.addView(ink);return hit;
   }
   private Mode recommendation() {
     // Beta(2, 1) correct-rate prior balances a new skill against repeated errors.
@@ -276,14 +418,15 @@ final class StudyLab {
     progress.setContentDescription("已完成 "+progress.getProgress()+" 题");
     progress.setProgressTintList(android.content.res.ColorStateList.valueOf(a.blue));a.add(work,progress,5);
     a.gap(work,12);
-    LinearLayout card=panel();
+    LinearLayout card=panel(work);
     text(card,question.prompt,16,a.muted,true);
     if(!question.material.isEmpty()) {
       a.gap(card,9);TextView material=a.serif(question.material,question.material.length()>44?20:25,a.ink);
       material.setTextIsSelectable(false);a.add(card,material,-2);
     }
     if(!question.audio.isEmpty()) {
-      button(card,"听录音",true,()->a.voice.play(question.audio));
+      if(ref.mode==Mode.STRESS || ref.mode==Mode.IPA)playback(card,question.audio);
+      else button(card,"听录音",true,()->a.voice.play(question.audio));
       if(autoPlay && !round.marked)a.voice.play(question.audio);
     }
     if(round.marked) {feedback();finish();return;}
@@ -301,7 +444,12 @@ final class StudyLab {
     }
     switch(question.input) {
       case CHOICE:
-        for(String option:question.choices)button(work,option,false,()->mark(option));break;
+        if(ref.mode==Mode.STRESS || ref.mode==Mode.IPA) {
+          PracticeGrid options=new PracticeGrid(a,true);
+          for(String option:question.choices)options.addView(a.action(option,0,false,()->mark(option)));
+          a.gap(work,10);a.add(work,options,-2);
+        } else for(String option:question.choices)button(work,option,false,()->mark(option));
+        break;
       case WRITE: writing();break;
       case LETTERS:
       case WORDS: assembling();break;

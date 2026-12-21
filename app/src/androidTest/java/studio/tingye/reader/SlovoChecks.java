@@ -20,9 +20,13 @@ public final class SlovoChecks extends Instrumentation {
     Bundle output=new Bundle();
     try {
       String suite=arguments.getString("suite","data");
-      if(java.util.Arrays.asList("desk","packs","feed","ask","path","topics","polish").contains(suite)){new DeskChecks(this).run(suite);require(true,suite);}
+      if(java.util.Arrays.asList("desk","packs","feed","ask","path","topics","polish","workbook","extras").contains(suite)){new DeskChecks(this).run(suite);require(true,suite);}
+      else if(suite.equals("trail")){new TrailChecks(this).run();require(true,"trail");}
+      else if(suite.equals("life")){new LifeChecks(this).run();require(true,"life");}
       else if(suite.equals("speech"))speech();
+      else if(suite.equals("pronunciation")){new PronunciationChecks(this).run();require(true,"pronunciation examples, listening rounds and retries");}
       else if(suite.equals("installer"))installer();
+      else if(suite.equals("keyboard")){new InterfaceAudit(this).keyboardOnly();require(true,"keyboard");}
       else if(suite.equals("interface")){new InterfaceAudit(this).run();require(true,"layout and role conversations");}
       else if(suite.equals("evidence"))evidence();
       else if(suite.equals("adapt"))adapt();
@@ -200,8 +204,16 @@ public final class SlovoChecks extends Instrumentation {
       android.util.Log.i("SlovoChecks","WEIGHTS BASE "+ru+" => "+baseline);
       android.util.Log.i("SlovoChecks","WEIGHTS LORA "+ru+" => "+adapted);
       require(!baseline.equals(adapted), "same greedy decoder produces different text with translation weights");
+      String rawChinese=LocalLanguageModel.translateModel(context,chinese,LocalLanguageModel.TRANSLATION_ADAPTER);
+      android.util.Log.i("SlovoChecks","WEIGHTS RAW "+chinese+" => "+rawChinese);
       String translated=LocalLanguageModel.translate(context,chinese);
-      android.util.Log.i("SlovoChecks","WEIGHTS LORA "+chinese+" => "+translated);
+      require(translated.equals("Вчера вечером я купил два билета на концерт."),"classifier time and quantity");
+      require(TranslationAgreement.tickets("她订了三张火车票").equals("Она забронировала три билета на поезд."),"feminine ticket booking");
+      require(TranslationAgreement.tickets("我们需要11张机票。").contains("11 билетов на самолёт"),"teens override final digit");
+      require(TranslationAgreement.tickets("我想买21张电影票").contains("21 билет в кино"),"21 requires singular");
+      require(TranslationAgreement.tickets("他们买了22张票").contains("купили 22 билета"),"22 requires genitive singular");
+      require(TranslationAgreement.tickets("他没买两张电影票")==null,"no unsupported negation reversal");
+      android.util.Log.i("SlovoChecks","WEIGHTS CHECKED "+chinese+" => "+translated);
       require(translated.matches("(?s).*[А-Яа-яЁё].*") && LocalLanguageModel.toRussian(chinese),
           "Chinese source chooses a Russian translation");
       require(!LocalLanguageModel.toRussian("Пожалуйста, напишите имя Анна (安娜)."),
@@ -232,6 +244,10 @@ public final class SlovoChecks extends Instrumentation {
     try {
       for(int i=0;i<100 && a.data==null;i++)Thread.sleep(100);
       require(a.data!=null,"study activity becomes ready");
+      require(a.translations.find("入住时要交多少押金？").contains("залог"),"life guide Chinese to Russian");
+      require(a.translations.find("Я пишу письмо маме.").contains("妈妈"),"course sentence offline");
+      require(a.translations.reviewedCorrection("检查这句：Я пишу письмо маму.").contains("маме"),"teacher correction");
+      require(a.translations.reviewedCorrection("Я пишу письмо маме.").isEmpty(),"correct sentence not corrected");
       require(a.translations.find("请填写电话号码。").equals("Укажите номер телефона."),
           "Chinese input reaches the offline memory and preserves original Russian spelling");
       require(a.translations.find("Где находится камера хранения?").equals("行李寄存处在哪里？"),
@@ -239,6 +255,22 @@ public final class SlovoChecks extends Instrumentation {
       require(a.translations.find("行李寄存处在哪里？").equals("Где находится камера хранения?")
           && a.translations.find("行李寄存处在哪里。").isEmpty(),
           "full-width question mark is canonicalized without conflating statement and question");
+      require(a.translations.find("Ты дома?").equals("你在家里吗？")
+          && a.translations.find("Ты дома.").isEmpty(),
+          "Russian declarative and question keep their own meanings");
+      require(a.translations.find("Где находится камера хранения").equals("行李寄存处在哪里？")
+          && a.translations.find("行李寄存处在哪里").equals("Где находится камера хранения?"),
+          "an explicit question word works in both directions when typing without punctuation");
+      require(a.translations.translate("请填写电话号码。行李寄存处在哪里？").equals(
+          "Укажите номер телефона.\nГде находится камера хранения?"),
+          "local chat can translate two verified sentences without generation");
+      require(a.translations.find("Укажите номер телефона. Где находится камера хранения?").equals(
+          "请填写电话号码。\n行李寄存处在哪里？"), "Russian passages retrieve both exact sentences");
+      require(a.translations.find("Укажите номер телефона. Чужая фраза про снежного кита.").isEmpty(),
+          "a missing phrase cannot vanish from the translated passage");
+      String hints=a.translations.hints("Это мой паспорт.");
+      require(!hints.isEmpty() && hints.equals(a.translations.hints("Это мой па́спорт.")),
+          "a printed stress mark cannot split a Russian word into two glossary tokens");
       String broken="На этой неделе Анна не работает в четверг.";
       try {
         String clean=LocalLanguageModel.translate(getTargetContext(),broken);
