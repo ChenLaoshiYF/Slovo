@@ -8,8 +8,8 @@ android {
         minSdk 26
         testInstrumentationRunner 'studio.tingye.reader.SlovoChecks'
         targetSdk 34
-        versionCode 21
-        versionName '0.14.0'
+        versionCode 22
+        versionName '0.14.1'
         buildConfigField 'boolean', 'OPPO_OFFLINE', 'false'
         buildConfigField 'boolean', 'OPPO_STORE', 'false'
     }

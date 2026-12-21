@@ -98,8 +98,8 @@ abstract class PaperActivity extends Activity {
     scenery.bindGlass(headerFrame, SceneryPane.HEADER);
     scenery.bindGlass(shell.findViewWithTag("scenery.dock"), SceneryPane.DOCK);
     scenery.bindGlass(tabTrack,SceneryPane.TABS);
-    scenery.bindGlass(scroll,SceneryPane.SHEET);
-    scenery.bindGlass(sideScroll.getVisibility()==View.VISIBLE?sideScroll:null,SceneryPane.SIDE_SHEET);
+    scenery.bindGlass(screen.equals("course")?null:scroll,SceneryPane.SHEET);
+    scenery.bindGlass(!screen.equals("course") && sideScroll.getVisibility()==View.VISIBLE?sideScroll:null,SceneryPane.SIDE_SHEET);
     android.os.PowerManager power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
     boolean animate=ValueAnimator.areAnimatorsEnabled() && !power.isPowerSaveMode();
     boolean glow=getPreferences(0).getBoolean(SceneryPane.CROSSFADE,false);

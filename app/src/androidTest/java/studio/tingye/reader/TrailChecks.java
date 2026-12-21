@@ -61,7 +61,7 @@ final class TrailChecks {
         String answer = step == 3 ? unit.getJSONObject("gap").getJSONArray("answers").getString(0)
                 : unit.getJSONArray("items").getJSONArray(step).getString(step == 2 ? 0 : 1);
         ui.main(() -> {
-            ui.click(answer);
+            ui.click(answer);ui.click("检查");
             ui.click("继续");
         });
     }
@@ -83,14 +83,18 @@ final class TrailChecks {
 
             });
             capture("map");
+            capture("map-motion");
             ui.main(()->{ui.click("介绍自己");ui.check(ui.find(ui.a.shell,"见面")!=null,"locked lesson stays on the map");});
             ui.main(() -> {
                 ui.click("见面");
-                ui.click("早上好！");
+                ui.click("早上好！");ui.click("检查");
                 ui.check(ui.find(ui.a.shell, "再试一次。") != null, "wrong attempt stays on question");
                 ui.a.onBackPressed();
                 ui.click("见面");
             });
+            capture("question");
+            ui.main(()->ui.click("你好！"));
+            capture("selected");
             solve(units.getJSONObject(0), 0);
             ui.main(() -> {
                 ui.a.onBackPressed();
@@ -99,14 +103,16 @@ final class TrailChecks {
                 ui.click("看听力原文");
                 ui.check(ui.find(ui.a.shell, "Доброе утро!") != null, "audio transcript");
             });
+            capture("listen");
             solve(units.getJSONObject(0), 1);
+            capture("translate");
             solve(units.getJSONObject(0), 2);
             String stars = RussianTrail.PREFIX + "stars.0";
             ui.check(prefs.getInt(stars, 0) == 2, "first mistake survives leaving lesson");
             capture("stars");
             ui.main(() -> {
                 ui.click("错题回练");
-                ui.click("你好！");
+                ui.click("你好！");ui.click("检查");
                 ui.click("继续");
             });
             ui.check(prefs.getStringSet(RussianTrail.ERRORS, new HashSet<>()).isEmpty(), "review cleared");
@@ -130,7 +136,7 @@ final class TrailChecks {
             ui.main(() -> {
                 ui.click("第 1 章，起步一   见面与出行");
                 ui.click("见面");
-                ui.click("早上好！");
+                ui.click("早上好！");ui.click("检查");
             });
             for (int n = 0; n < 3; n++) solve(units.getJSONObject(0), n);
             ui.check(prefs.getInt(stars, 0) == 3 && prefs.getInt("course.completed",0) == 36,

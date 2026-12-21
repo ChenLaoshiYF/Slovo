@@ -97,6 +97,7 @@ final class RussianTrail {
         b.putInt("trail.lesson", lesson);
         b.putInt("trail.step", step);
         b.putInt("trail.mistakes", mistakes);
+        b.putInt("trail.selected",selected);
         b.putInt("trail.wrong", wrong);
         b.putBoolean("trail.answer", answered);
         b.putBoolean("trail.transcript", transcript);
@@ -109,6 +110,7 @@ final class RussianTrail {
         lesson = b.getInt("trail.lesson", b.getInt("deskLesson", -1));
         step = b.getInt("trail.step", b.getInt("deskStep", 0));
         mistakes = b.getInt("trail.mistakes", 0);
+        selected=b.getInt("trail.selected",-1);
         wrong = b.getInt("trail.wrong", -1);
         answered = b.getBoolean("trail.answer");
         transcript = b.getBoolean("trail.transcript");
@@ -119,6 +121,7 @@ final class RussianTrail {
     }
 
     private void resetQuestion() {
+        selected=-1;
         wrong = -1;
         answered = false;
         transcript = false;
@@ -179,8 +182,8 @@ final class RussianTrail {
             if (lesson < 0 || lesson >= lessons.length() || lesson > completed() || step < 0 || step >= count(lesson)) {
                 lesson = -1;
                 review.clear();
-                map();
-            } else question();
+                page();map();
+            } else {page();question();}
         } catch (IOException | JSONException e) { a.fail(e); }
     }
 
@@ -203,135 +206,302 @@ final class RussianTrail {
         return n == 3 ? "★★★" : n == 2 ? "★★☆" : n == 1 ? "★☆☆" : "";
     }
 
-    private void map() throws JSONException {
-        int done = completed();
-        int stars = 0;
-        for (int i = 0; i < done; i++) stars += prefs().getInt(PREFIX + "stars." + i, 0);
-        LinearLayout route = a.body;
-        LinearLayout menu = a.secondary();
-        boolean wide = route != menu;
-        LinearLayout line = a.box(false);
-        a.wide(line, a.txt(done + " / " + lessons.length() + " 关    ★ " + stars, 15, PaperActivity.ink, true));
-        int pending = errors().size();
-        TextView retry = link("错题回练  " + pending, pending == 0 ? PaperActivity.muted : PaperActivity.hot, this::startReview);
-        retry.setContentDescription("错题回练");
-        line.addView(retry);
-        a.add(menu, line, -2);
-        if (wide) {
-            a.gap(menu, 5);
-            text(menu, "课程目录", 20, PaperActivity.ink, true);
-            a.gap(menu, 12);
+    private static final int[] POP={0xff58bc12,0xff169fec,0xffab62ed,0xffff8240,0xff00b7ab,0xffea5893};
+    private static final int DARK=0xff41464c, LIGHT=0xffe6e9ed, WHITE=0xffffffff;
+    private int selected=-1;
+
+    private void page() {
+        a.shell.setBackgroundColor(WHITE);
+        a.bar.setBackgroundColor(WHITE);
+        a.bar.getChildAt(0).setBackgroundColor(WHITE);
+        ((View)a.scroll.getParent()).setBackgroundColor(WHITE);
+        a.body.setBackgroundColor(WHITE);
+        a.sideBody.setBackgroundColor(WHITE);
+        while(a.bar.getChildCount()>1)a.bar.removeViewAt(1);
+        a.pad(a.bar,6,0,12,0);a.gap(a.bar,6);
+        if(lesson<0){
+            int total=0;
+            for(int i=0;i<completed();i++)total+=prefs().getInt(PREFIX+"stars."+i,0);
+            a.wide(a.bar,a.txt("中文学俄语",17,DARK,true));
+            a.bar.addView(a.txt("★ "+total,17,0xffdd8a00,true));
+            a.gap(a.bar,10);
+            TextView retry=link("错题 "+errors().size(),0xff138ac9,this::startReview);
+            retry.setContentDescription("错题回练");
+            a.bar.addView(retry);
+        }else{
+            int max=review.isEmpty()?count(lesson):review.size();
+            int pos=review.isEmpty()?step:reviewIndex;
+            android.widget.FrameLayout meter=new android.widget.FrameLayout(a);
+            meter.setBackground(a.surface(LIGHT,8,0));
+            View fill=new View(a);
+            fill.setBackground(a.surface(0xff65ce18,8,0));
+            meter.addView(fill,-1,-1);
+            fill.setPivotX(0);
+            fill.setScaleX((float)pos/max);
+            float end=(pos+(answered?1f:0f))/max;
+            if(answered)fill.animate().scaleX(end).setDuration(250).start();
+            a.bar.addView(meter,new LinearLayout.LayoutParams(0,a.dp(14),1));
+            a.gap(a.bar,14);
+            a.bar.addView(a.txt((pos+1)+" / "+max,15,DARK,true));
         }
-        LinearLayout chapters = a.box(wide);
-        for (int i = 0; i < stages.length(); i++) {
-            final int index = i;
-            JSONObject stage = stages.getJSONObject(i);
-            boolean selected = chapter == i;
-            String name = stage.getString("level") + "   " + stage.getString("title");
-            TextView tab = link(wide ? name : String.valueOf(i + 1), selected ? PaperActivity.white : INKS[i], () -> {
-                chapter = index;
-                result = -1;
-                repaint();
-            });
-            tab.setContentDescription("第 " + (i+1) + " 章，" + name);
-            if (wide) {
-                tab.setGravity(Gravity.CENTER_VERTICAL);
-                a.pad(tab, 14, 6, 12, 6);
-            }
-            tab.setBackground(a.surface(selected ? INKS[i] : WASH[i], 12, 0));
-            if (i > 0) a.gap(chapters, wide ? 7 : 4);
-            if (wide) a.add(chapters, tab, -2); else a.wide(chapters, tab);
-        }
-        a.add(menu, chapters, -2);
-        if (chapter != currentChapter()) {
-            View resume = a.action("回到学习进度", R.drawable.s_arrow, false, () -> {
-                chapter = currentChapter();
-                result = -1;
-                repaint();
-            });
-            a.add(menu, resume, -2);
-        }
-        if (result >= 0) {
-            a.gap(route, 10);
-            LinearLayout award = a.box(false);
-            a.pad(award, 12, 9, 12, 9);
-            award.setBackground(a.surface(0xfff6eacb, 12, 0));
-            a.wide(award, a.txt(title(result) + "  ·  已通过", 14, PaperActivity.ink, true));
-            award.addView(a.txt(stars(earned), 18, GOLD, true));
-            a.add(route, award, -2);
-        }
-        JSONObject stage = stages.getJSONObject(chapter);
-        a.gap(route, 14);
-        LinearLayout bar = a.box(false);
-        a.wide(bar, a.txt(stage.getString("title"), 20, PaperActivity.ink, true));
-        int chapterDone = Math.max(0, Math.min(PER_STAGE, done - chapter * PER_STAGE));
-        bar.addView(a.txt(stage.getString("level") + "   " + chapterDone + "/6", 13, INKS[chapter], true));
-        a.add(route, bar, -2);
-        a.gap(route, 5);
-        text(route, stage.getString("caption"), 13, PaperActivity.muted, false);
-        a.gap(route, 11);
-        Route curve = new Route();
-        int[] offsets = {3, 29, 46, 39, 16, 3};
-        for (int j = 0; j < PER_STAGE; j++) {
-            int index = chapter * PER_STAGE + j;
-            boolean passed = index < done, active = index == done;
-            int score = prefs().getInt(PREFIX + "stars." + index, 0);
-            LinearLayout row = a.box(false);
-            row.setMinimumHeight(a.dp(56));
-            a.pad(row, offsets[j], 5, 8, 5);
-            a.click(row, active ? WASH[chapter] : 0, 16, 0, () -> start(index));
-            TextView number = a.txt(String.valueOf(index+1), 15,
-                    passed || active ? PaperActivity.white : PaperActivity.muted, true);
-            number.setGravity(Gravity.CENTER);
-            number.setBackground(a.surface(active || passed ? INKS[chapter] : 0xffe5e8e2, 18, 0));
-            row.addView(number, a.dp(36), a.dp(36));
-            a.gap(row, 10);
-            LinearLayout names = a.box(true);
-            text(names, title(index), 16, passed || active ? PaperActivity.ink : PaperActivity.muted, active);
-            if (passed && score > 0) text(names, stars(score), 12, GOLD, true);
-            a.wide(row, names);
-            a.gap(row, 4);
-            String status = passed ? "重练" : active ? (prefs().getInt("course.step",0) > 0 ? "继续" : "开始") : "未解锁";
-            row.addView(a.txt(status, 13, active || passed ? INKS[chapter] : PaperActivity.muted, active));
-            row.setContentDescription("第 " + (index+1) + " 关，" + title(index) + "，" + status);
-            a.add(curve, row, -2);
-        }
-        a.add(route, curve, -2);
     }
 
-    /** Draw the path through the measured centers, including rows enlarged by the system font. */
-    private final class Route extends LinearLayout {
-        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        final Path path = new Path();
-        final int color = INKS[chapter];
-        final int passed = completed() - chapter * PER_STAGE;
-        Route() {
-            super(a);
-            setOrientation(VERTICAL);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(a.dp(3));
-            paint.setStrokeCap(Paint.Cap.ROUND);
+    private void map() throws JSONException {
+        int done=completed(), color=POP[chapter];
+        LinearLayout route=a.body, menu=a.secondary();
+        boolean wide=menu!=route;
+        JSONObject stage=stages.getJSONObject(chapter);
+        LinearLayout banner=a.box(false);
+        banner.setGravity(Gravity.CENTER_VERTICAL);
+        banner.setBackground(a.surface(color,17,0));
+        a.pad(banner,17,12,14,13);
+        LinearLayout labels=a.box(true);
+        text(labels,"第 "+(chapter+1)+" 章    ·    "+stage.getString("level"),13,0xeaffffff,true);
+        a.gap(labels,3);
+        text(labels,stage.getString("title"),21,WHITE,true);
+        a.wide(banner,labels);
+        TextView counter=a.txt(Math.max(0,Math.min(6,done-chapter*6))+" / 6  ☰",16,WHITE,true);
+        banner.addView(counter);
+        a.touchAction(banner,()->{
+            String[] list=new String[stages.length()];
+            for(int i=0;i<list.length;i++)list[i]="第 "+(i+1)+" 章    "+stages.optJSONObject(i).optString("title");
+            LinearLayout chooser=a.box(false);
+            chooser.setGravity(Gravity.CENTER_VERTICAL);
+            a.pad(chooser,18,10,12,0);
+            chooser.addView(new Doll(),a.dp(59),a.dp(72));
+            chooser.addView(a.txt("选择章节",19,DARK,true));
+            new FeedbackDialog(a).setCustomTitle(chooser).setItems(list,(d,i)->{chapter=i;result=-1;repaint();}).show();
+        });
+        banner.setContentDescription("选择章节，"+stage.optString("title"));
+        a.add(route,banner,-2);
+        if(result>=0){
+            TextView win=text(route,title(result)+"  ·  已通过    "+stars(earned),16,0xffbe7800,true);
+            win.setGravity(Gravity.CENTER);a.pad(win,0,12,0,0);
         }
-        @Override protected void dispatchDraw(Canvas c) {
-            float x = 0, y = 0;
-            for (int i = 0; i < getChildCount(); i++) {
-                LinearLayout row = (LinearLayout) getChildAt(i);
-                View node = row.getChildAt(0);
-                float endX = node.getLeft() + node.getWidth()/2f;
-                float endY = row.getTop() + node.getTop() + node.getHeight()/2f;
-                if (i > 0) {
-                    float mid = (endY+y)/2f;
-                    path.reset();
-                    path.moveTo(x,y);
-                    path.cubicTo(x,mid,endX,mid,endX,endY);
-                    paint.setColor(i <= passed ? color : 0xffc4d2ca);
-                    c.drawPath(path,paint);
+        if(chapter!=currentChapter()){
+            a.add(menu,link("回到学习进度",INKS[chapter],()->{chapter=currentChapter();result=-1;repaint();}),-2);
+        }
+        a.gap(route,9);
+        android.widget.FrameLayout field=new android.widget.FrameLayout(a);
+        a.add(route,field,-2);
+        LinearLayout road=new Road(done-chapter*6,color);
+        field.addView(road,-1,-2);
+        int[] x={0,-55,-81,-46,24,63};
+        int dir=chapter%2==0?1:-1;
+        for(int i=0;i<6;i++){
+            int index=6*chapter+i, dx=x[i]*dir;
+            boolean active=index==done, passed=index<done;
+            int score=prefs().getInt(PREFIX+"stars."+index,0);
+            LinearLayout row=a.box(true);
+            row.setGravity(Gravity.CENTER_HORIZONTAL);
+            int shift=Math.min(Math.abs(dx),Math.max(0,(a.getResources().getConfiguration().screenWidthDp-164)/2))*Integer.signum(dx);
+            a.pad(row,Math.max(0,shift*2),0,Math.max(0,-shift*2),0);
+            if(active){
+                TextView flag=a.txt(prefs().getInt("course.step",0)>0?"继续":"开始",15,INKS[chapter],true);
+                flag.setGravity(Gravity.CENTER);flag.setBackground(a.surface(WHITE,12,0xffd6dce1));
+                row.addView(flag,a.dp(72),a.dp(36));
+                a.touchAction(flag,()->start(index));
+                a.gap(row,3);
+            }
+            View node=new Coin(active,passed,i==5,color);
+            row.addView(node,a.dp(86),a.dp(74));
+            String status=active?"开始":passed?"重练":"未解锁";
+            node.setContentDescription("第 "+(index+1)+" 关，"+title(index)+"，"+status);
+            a.touchAction(node,()->start(index));
+            TextView name=a.txt(title(index),13,passed||active?DARK:0xff737c85,true);
+            name.setGravity(Gravity.CENTER);
+            name.setBackground(a.surface(WHITE,9,0));
+            a.pad(name,5,0,5,0);
+            row.addView(name,-2,-2);
+            if(passed){
+                TextView earnedStars=a.txt(stars(score),13,0xffb87300,true);
+                earnedStars.setGravity(Gravity.CENTER);
+                earnedStars.setBackground(a.surface(WHITE,7,0));
+                row.addView(earnedStars,-2,-2);
+            }
+            a.touchAction(row,()->start(index));
+            a.add(road,row,-2);
+            if(active)row.post(()->{
+                if(row.isAttachedToWindow() && row.getBottom()+field.getTop()>a.scroll.getHeight()-a.dp(36))
+                    a.scroll.scrollTo(0,Math.max(0,row.getTop()+field.getTop()-a.scroll.getHeight()/3));
+            });
+        }
+        android.widget.FrameLayout.LayoutParams art=new android.widget.FrameLayout.LayoutParams(a.dp(108),a.dp(132),Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        art.topMargin=a.dp(191);
+        View doll=new Doll();
+        doll.setTranslationX(a.dp(69)*dir);
+        field.addView(doll,art);
+        a.gap(menu,12);
+        text(menu,stage.getString("caption"),14,DARK,false);
+        a.gap(menu,10);
+        LinearLayout chapters=a.box(wide);
+        for(int i=0;i<6;i++){
+            int index=i;
+            JSONObject ch=stages.getJSONObject(i);
+            String name=ch.getString("level")+"   "+ch.getString("title");
+            TextView tab=link(wide?name:String.valueOf(i+1),chapter==i?WHITE:INKS[i],()->{chapter=index;result=-1;repaint();});
+            tab.setContentDescription("第 "+(i+1)+" 章，"+name);
+            tab.setBackground(a.surface(chapter==i?POP[i]:WASH[i],13,0));
+            if(i>0)a.gap(chapters,wide?8:3);
+            if(wide)a.add(chapters,tab,-2);else a.wide(chapters,tab);
+        }
+        a.add(menu,chapters,-2);
+    }
+
+    private final class Road extends LinearLayout {
+        final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Path path=new Path();
+        final int progress,color;
+        final android.graphics.DashPathEffect dots=new android.graphics.DashPathEffect(new float[]{a.dp(5),a.dp(10)},0);
+        Road(int done,int accent){
+            super(a); setOrientation(VERTICAL);
+            progress=done;color=accent;
+            pen.setStyle(Paint.Style.STROKE);
+            pen.setStrokeCap(Paint.Cap.ROUND);
+        }
+        @Override protected void dispatchDraw(Canvas c){
+            float x=0,y=0;
+            for(int i=0;i<getChildCount();i++){
+                LinearLayout row=(LinearLayout)getChildAt(i);
+                View node=row.getChildAt(0);
+                for(int k=1;k<row.getChildCount()&&!(node instanceof Coin);k++)node=row.getChildAt(k);
+                float nx=row.getLeft()+node.getLeft()+node.getWidth()/2f;
+                float ny=row.getTop()+node.getTop()+node.getHeight()/2f;
+                if(i>0){
+                    path.reset();path.moveTo(x,y);
+                    path.cubicTo(x,y+(ny-y)*.62f,nx,ny-(ny-y)*.62f,nx,ny);
+                    pen.setPathEffect(null);pen.setStrokeWidth(a.dp(8));
+                    pen.setColor(i<=progress?color:0xffeef1f5);c.drawPath(path,pen);
+                    pen.setPathEffect(dots);pen.setStrokeWidth(a.dp(3));
+                    pen.setColor(i<=progress?0x95ffffff:0xffbbc7d3);c.drawPath(path,pen);
                 }
-                x = endX;
-                y = endY;
+                x=nx;y=ny;
             }
             super.dispatchDraw(c);
         }
+    }
+
+    private final class Coin extends View {
+        final boolean active,passed,last;
+        final int color;
+        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Path shape=new Path();
+        Coin(boolean on, boolean won, boolean finalNode,int accent){
+            super(a);active=on;passed=won;last=finalNode;
+            color=on?accent:won?0xffffc322:0xffe4e7eb;
+        }
+        @Override protected void onDraw(Canvas c){
+            c.scale(getWidth()/86f,getHeight()/74f);
+            if(active){
+                p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(4);
+                p.setColor(LIGHT);c.drawOval(3,3,83,71,p);
+                p.setColor(color);p.setStrokeCap(Paint.Cap.ROUND);
+                c.drawArc(3,3,83,71,-90,360f*prefs().getInt("course.step",0)/count(completed()),false,p);
+                p.setStyle(Paint.Style.FILL);
+            }
+            p.setColor(active?android.graphics.Color.rgb(android.graphics.Color.red(color)*3/4,android.graphics.Color.green(color)*3/4,android.graphics.Color.blue(color)*3/4):passed?0xffe89a03:0xffc4cbd2);
+            c.drawOval(10,15,76,65,p);
+            c.translate(0,isPressed()?6:0);
+            p.setColor(color);c.drawOval(10,8,76,59,p);
+            p.setColor(0x40ffffff);c.drawOval(23,13,45,19,p);
+            p.setColor(active||passed?WHITE:0xffa9b1bd);
+            if(last){
+                c.drawRoundRect(32,23,54,40,8,8,p);c.drawRect(32,23,54,30,p);
+                c.drawRect(41,39,45,45,p);c.drawRoundRect(34,44,52,48,2,2,p);
+                p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);
+                c.drawOval(27,25,38,36,p);c.drawOval(48,25,59,36,p);p.setStyle(Paint.Style.FILL);
+            }else if(passed){
+                p.setStrokeWidth(6);p.setStrokeCap(Paint.Cap.ROUND);
+                c.drawLine(32,34,40,42,p);c.drawLine(40,42,55,26,p);
+            }else if(active){
+                shape.reset();
+                for(int n=0;n<10;n++){
+                    double angle=n*Math.PI/5-Math.PI/2;int radius=n%2==0?16:8;
+                    float x=43+radius*(float)Math.cos(angle),y=34+radius*(float)Math.sin(angle);
+                    if(n==0)shape.moveTo(x,y);else shape.lineTo(x,y);
+                }
+                shape.close();p.setPathEffect(new android.graphics.CornerPathEffect(2));c.drawPath(shape,p);p.setPathEffect(null);
+            }else{
+                p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(4);c.drawRoundRect(36,23,50,39,7,7,p);
+                p.setStyle(Paint.Style.FILL);c.drawRoundRect(31,31,55,47,4,4,p);
+            }
+        }
+    }
+
+    private final class Doll extends View {
+        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        final long born=android.os.SystemClock.uptimeMillis();
+        final boolean exercise=lesson>=0;
+        final boolean success=exercise&&answered, retry=exercise&&!success&&wrong>=0;
+        final int scarf=new int[]{0xffff605a,0xff965fe2,0xffed528c,0xff287ee6,0xffee8832,0xff00a38e}[chapter];
+        final boolean motion=android.animation.ValueAnimator.areAnimatorsEnabled()
+            && !((android.os.PowerManager)a.getSystemService(android.content.Context.POWER_SERVICE)).isPowerSaveMode();
+        Doll(){super(a);}
+        @Override public void onWindowVisibilityChanged(int state){
+            super.onWindowVisibilityChanged(state);
+            if(state==VISIBLE)invalidate();
+        }
+        void oval(Canvas c,int color,float x,float y,float w,float h){p.setColor(color);c.drawOval(x-w,y-h,x+w,y+h,p);}
+        @Override protected void onDraw(Canvas c){
+            c.scale(getWidth()/108f,getHeight()/132f);
+            oval(c,0xffe8eef3,54,120,48,7);
+            long ms=motion?android.os.SystemClock.uptimeMillis()-born:0;
+            float wave=(float)Math.sin(ms*.005);
+            float bounce=ms<720?(float)Math.abs(Math.sin(ms*Math.PI/360))*(1-ms/720f):0;
+            float nod=retry&&ms<580?(float)Math.sin(ms*.026)*6:0;
+            c.translate(nod,-2*wave-(success?14:3)*bounce);
+            c.rotate(-6+wave*3+(exercise&&selected>=0?5:0),54,113);
+            boolean blink=ms%3300>3140;
+            if(motion&&isShown()&&getWindowVisibility()==VISIBLE)
+                postInvalidateDelayed(ms<800?32:55);
+            oval(c,0xff166ca9,54,90,37,31);
+            oval(c,0xff29acec,54,82,34,32);
+            oval(c,scarf,54,48,32,34);
+            oval(c,0xffffddad,54,49,25,23);
+            oval(c,0xff653930,50,31,15,6);
+            if(exercise&&step==1){
+                p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(5);p.setColor(0xff313c74);
+                c.drawArc(21,10,87,83,180,180,false,p);
+                p.setStyle(Paint.Style.FILL);
+                oval(c,0xff313c74,22,49,7,12);oval(c,0xff313c74,86,49,7,12);
+            }
+            if(exercise&&step==3){
+                p.setColor(0xff333b58);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);
+                c.drawCircle(44,48,8,p);c.drawCircle(64,48,8,p);c.drawLine(52,47,56,47,p);
+                p.setStyle(Paint.Style.FILL);
+            }
+            if(exercise&&step==2){
+                oval(c,0xff375cb0,54,20,27,10);
+                oval(c,0xff24428c,66,26,22,4);
+            }
+            for(int i=-1;i<=1;i+=2){
+                if(success||blink){
+                    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2.6f);p.setColor(0xff512e2b);
+                    c.drawArc(40+i*10+10,45,48+i*10+10,53,195,150,false,p);
+                    p.setStyle(Paint.Style.FILL);
+                }else oval(c,0xff512e2b,54+i*10+(exercise&&selected>=0?2:0),48,3,5);
+                oval(c,0xffff9480,54+i*17,56,5,3);
+                oval(c,scarf,54+i*8,77,9,6);
+                float hand=(float)Math.sin(ms*.014);
+                oval(c,scarf,54+i*(34+(i>0?3*hand:0)),i<0&&!success?84:59+7*hand,8,10);
+            }
+            p.setColor(0xff913834);p.setStrokeWidth(2.5f);p.setStyle(Paint.Style.STROKE);
+            if(retry)c.drawArc(49,56,59,63,195,150,false,p);else c.drawArc(49,51,59,60,15,150,false,p);p.setStyle(Paint.Style.FILL);
+            for(int n=0;n<6;n++)oval(c,WHITE,54+8*(float)Math.cos(n*Math.PI/3),99+8*(float)Math.sin(n*Math.PI/3),5,5);
+            oval(c,0xffffbf1e,54,99,6,6);
+            c.rotate(wave*18,87,27);oval(c,0xffffbc13,87,27,3,8);oval(c,0xffffbc13,87,27,8,3);
+            oval(c,0xffffbc13,16,43,4,4);
+        }
+    }
+
+    private void footer(TextView button,boolean success) {
+        LinearLayout dock=a.box(true);
+        dock.setBackgroundColor(success?0xffd8f9b6:WHITE);
+        a.pad(dock,20,12,20,16);
+        dock.setGravity(Gravity.CENTER_HORIZONTAL);
+        int width=a.getResources().getConfiguration().screenWidthDp;
+        dock.addView(button,width>600?a.dp(460):-1,a.dp(54));
+        a.add(a.shell,dock,-2);
     }
 
     private void question() throws JSONException {
@@ -346,16 +516,7 @@ final class RussianTrail {
             text(prompt, "第 " + (lesson+1) + " 关   ·   " + unit.getString("level"), 13, INKS[lesson / PER_STAGE], true);
         }
         a.gap(prompt, 6);
-        text(prompt, title(lesson) + "  ·  " + (step+1) + "/" + count(lesson), 19, PaperActivity.ink, true);
-        LinearLayout trail = a.box(false);
-        for (int i = 0; i < count(lesson); i++) {
-            if (i > 0) a.gap(trail, 5);
-            View dash = new View(a);
-            dash.setBackground(a.surface(i <= step ? INKS[lesson / PER_STAGE] : 0xffd9ded8, 2, 0));
-            trail.addView(dash, new LinearLayout.LayoutParams(0, a.dp(4), 1));
-        }
-        a.gap(prompt, 12);
-        a.add(prompt, trail, -2);
+        text(prompt, title(lesson) + "  ·  " + (step+1) + "/" + count(lesson), 15, DARK, true);
         a.gap(prompt, 17);
 
         boolean gap = step == 3;
@@ -365,13 +526,19 @@ final class RussianTrail {
                 : pair.getString(0);
         String explanation = gap ? fill.getString("why") : pair.getString(1);
         String[] instructions = {"选出这句的意思", "听一句俄语，选出它的意思", "这句话用俄语怎么说？", "选一个词填进去"};
-        text(prompt, instructions[step], 14, PaperActivity.muted, false);
+        text(prompt, instructions[step], 22, DARK, true);
         a.gap(prompt, 10);
-        if (step == 2) text(prompt, explanation, 20, PaperActivity.ink, true);
-        else if (step != 1 || transcript) {
-            String sample = gap ? fill.getString("prompt") : ru;
-            a.add(prompt, a.serif(sample, sample.length() > 33 ? 21 : 25, PaperActivity.ink), -2);
-        }
+        LinearLayout scene=a.box(false);
+        scene.setGravity(Gravity.CENTER_VERTICAL);
+        scene.addView(new Doll(),a.dp(86),a.dp(112));
+        a.gap(scene,8);
+        String sample=step==2?explanation:gap?fill.getString("prompt"):step==1&&!transcript?"听一听":ru;
+        TextView bubble=a.txt(sample,sample.length()>33?17:21,DARK,true);
+        a.pad(bubble,16,14,16,14);
+        bubble.setBackground(a.surface(WHITE,18,0xffc9d2db));
+        if(step!=2&&!gap)a.touchAction(bubble,()->a.voice.playExtracted(ru));
+        scene.addView(bubble,new LinearLayout.LayoutParams(-2,-2));
+        a.add(prompt,scene,-2);
         PracticeGrid tools = new PracticeGrid(a, false);
         if (step == 0 || step == 1)
             tools.addView(a.action("听这句话", R.drawable.s_audio, step == 1, () -> a.voice.playExtracted(ru)));
@@ -389,10 +556,11 @@ final class RussianTrail {
         }
 
         if (options != prompt) text(options, answered ? "本题回顾" : "选择答案", 16, PaperActivity.ink, true);
-        a.gap(options, 10);
+        a.gap(options, 20);
         int correct = gap ? 0 : step;
         if (answered) {
-            text(options, wrong < 0 ? "答对了" : "这次答对了", 15, PaperActivity.blue, true);
+            TextView ok=text(options,wrong<0?"✓  答对了":"✓  这次答对了",20,0xff347f08,true);
+            ok.setBackground(a.surface(0xffd8f9b6,16,0));a.pad(ok,14,13,14,13);
             a.gap(options, 8);
             if ((step != 0 && !(step == 1 && transcript)) || options != prompt) a.add(options, a.serif(ru, 21, PaperActivity.ink), -2);
             if (step != 2 || options != prompt) {
@@ -401,7 +569,9 @@ final class RussianTrail {
             }
             a.gap(options, 12);
             PracticeGrid next = new PracticeGrid(a, false);
-            next.addView(a.action("继续", R.drawable.s_arrow, true, this::advance));
+            TextView go=link("继续",WHITE,this::advance);
+            go.setBackground(raised(0xff58bc12,0xff409509));
+            footer(go,true);
             next.addView(a.action("再听一遍", R.drawable.s_audio, false, () -> a.voice.playExtracted(ru)));
             a.add(options, next, -2);
             return;
@@ -409,22 +579,57 @@ final class RussianTrail {
         List<Integer> order = new ArrayList<>();
         for (int i = 0; i < 3; i++) order.add(i);
         Collections.shuffle(order, new Random(53L + questionId() * 137L + (reviewing ? 29 : 0)));
+        TextView check=a.txt("检查",17,WHITE,true);
+        check.setGravity(Gravity.CENTER);
+        TextView[] choices=new TextView[3];
         for (int index : order) {
             String choice = gap ? fill.getJSONArray("answers").getString(index)
                     : items.getJSONArray(index).getString(step == 2 ? 0 : 1);
             TextView button = a.txt(choice, 16, index == wrong ? PaperActivity.hot : PaperActivity.ink, false);
-            button.setMinimumHeight(a.dp(50));
+            button.setMinimumHeight(a.dp(58));
             a.pad(button, 14, 11, 14, 11);
-            a.click(button, index == wrong ? 0xfff9e5d9 : 0xdffdfcf7, 13,
-                    index == wrong ? 0x89c27352 : 0x54819d94, () -> answer(index, correct));
+            choices[index]=button;
+            button.setGravity(Gravity.CENTER);
+            a.touchAction(button,()->{
+                selected=index;
+                if(android.animation.ValueAnimator.areAnimatorsEnabled()){
+                    button.setScaleX(.97f);button.setScaleY(.95f);
+                    button.animate().scaleX(1f).scaleY(1f).setDuration(170).setInterpolator(new android.view.animation.OvershootInterpolator()).start();
+                }
+                highlight(choices,check);
+            });
             if (index == wrong) button.setEnabled(false);
             a.add(options, button, -2);
-            a.gap(options, 7);
+            a.gap(options, 10);
         }
+        a.touchAction(check,()->{if(selected>=0){int pick=selected;selected=-1;answer(pick,correct);}});
+        highlight(choices,check);
         if (wrong >= 0) {
-            text(options, "再试一次。", 14, PaperActivity.hot, true);
+            TextView feedback=text(options, "再试一次。", 16, 0xffc72b39, true);
+            feedback.setBackground(a.surface(0xffffe2e4,14,0));a.pad(feedback,14,10,14,10);
             if (gap) text(options, explanation, 14, PaperActivity.muted, false);
         }
+        a.gap(options,14);
+        footer(check,false);
+    }
+
+    private void highlight(TextView[] choices,TextView check){
+        for(int i=0;i<3;i++){
+            boolean on=selected==i;
+            choices[i].setSelected(on);
+            choices[i].setTextColor(on?0xff087ebb:i==wrong?0xffce3838:DARK);
+            choices[i].setBackground(raised(on?0xffddf4ff:i==wrong?0xffffe6e7:WHITE,on?0xff61c8f8:i==wrong?0xffffa9aa:0xffdee2e6));
+        }
+        check.setEnabled(selected>=0);
+        check.setTextColor(selected>=0?WHITE:0xff838b94);
+        check.setBackground(raised(selected>=0?0xff58bc12:LIGHT,selected>=0?0xff409509:0xffd8dce1));
+    }
+
+    private android.graphics.drawable.Drawable raised(int top,int edge){
+        android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(
+            new android.graphics.drawable.Drawable[]{a.surface(edge,15,0),a.surface(top,14,0)});
+        layers.setLayerInset(1,a.dp(2),a.dp(2),a.dp(2),a.dp(5));
+        return layers;
     }
 
     private void preview(JSONArray items) {
