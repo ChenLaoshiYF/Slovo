@@ -1,6 +1,6 @@
 # 词汐 · 安卓俄语学习
 
-**0.14.0** · [在线学习索引](https://chenlaoshiyf.github.io/Slovo/learn.html) · [安卓 8 手表试用版和 Apple、鸿蒙源码](https://github.com/ChenLaoshiYF/Slovo/releases/tag/v0.14.0)
+[**安卓版 0.14.1**](https://github.com/ChenLaoshiYF/Slovo/releases/tag/v0.14.1) · [在线学习索引](https://chenlaoshiyf.github.io/Slovo/learn.html) · [安卓 8 手表试用版和 Apple、鸿蒙源码](https://github.com/ChenLaoshiYF/Slovo/releases/tag/v0.14.0)
 
 用中文学俄语，从问候、点单、坐火车一路练到讲原因和商量计划。**[中文网站与安卓下载](https://chenlaoshiyf.github.io/Slovo/)**。
 

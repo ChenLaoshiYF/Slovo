@@ -12,7 +12,7 @@ summary{list-style:none;position:relative;display:grid;gap:2px;padding:0 25px 0 
 const library = JSON.parse(document.getElementById('library').textContent);
 const tabs=document.querySelector('nav'), select=document.querySelector('select'),input=document.querySelector('input'), main=document.querySelector('main'),count=document.getElementById('count');
 let active=0;
-const clean=s=>s.toLowerCase().replaceAll('ё','е').replace(/[\s\u0301]/g,'');
+const clean=s=>s.normalize("NFC").toLowerCase().replaceAll('ё','е').replace(/[\s\u0301]/g,'');
 function element(tag,value,css){let x=document.createElement(tag);x.textContent=value;if(css)x.className=css;return x;}
 function display(){
  const items=library[active].rows.filter(row=>(!select.value||row[0]===select.value)&&clean(row.join(' ')).includes(clean(input.value)));
