@@ -134,3 +134,19 @@ function travelCover() {
   document.addEventListener("slovo-motion",stop);
 }
 travelCover();
+
+// Only animate the ambient lettering while the travel card is visible.
+function observeEditionDust() {
+  const dust = document.querySelector(".edition-dust");
+  if (!dust) return;
+  let inView = false;
+  const update = () => dust.classList.toggle("is-visible", inView && !document.hidden);
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(entries => {
+      inView = entries[0].isIntersecting;
+      update();
+    }).observe(dust);
+    document.addEventListener("visibilitychange", update);
+  }
+}
+observeEditionDust();
