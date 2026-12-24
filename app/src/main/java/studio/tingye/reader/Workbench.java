@@ -26,19 +26,32 @@ final class Workbench {
   }
   static void band(WordActivity a,LinearLayout p,String left,String right){
     LinearLayout r=a.box(false);r.setBackgroundColor(paper);a.pad(r,8,0,8,0);
-    a.wide(r,cell(a,left,13,ink,true));r.addView(cell(a,right,12,muted,false));
-    a.add(p,r,32);a.rule(p);
+    r.setMinimumHeight(a.dp(32));a.pad(r,8,4,8,4);
+    a.wide(r,a.txt(left,13,ink,true));
+    if(!right.isEmpty()){a.gap(r,8);r.addView(cell(a,right,12,muted,false));}
+    a.add(p,r,-2);a.rule(p);
   }
   static LinearLayout lineItem(WordActivity a,LinearLayout p,int icon,String name,String value,Runnable action){
     LinearLayout r=a.box(false);a.pad(r,8,0,8,0);
     if(icon!=0){a.sym(r,icon,ink,16);a.gap(r,8);}
-    a.wide(r,cell(a,name,13,ink,false));
-    if(!value.isEmpty())r.addView(cell(a,value,12,muted,false));
+    r.setMinimumHeight(a.dp(36));a.pad(r,8,4,8,4);
+    a.wide(r,a.txt(name,13,ink,false));
+    if(!value.isEmpty()){a.gap(r,8);r.addView(cell(a,value,12,muted,false));}
     if(action!=null){
       r.setContentDescription(name);a.touchAction(r,action);
       if(icon==0){a.gap(r,8);a.sym(r,R.drawable.s_arrow,muted,14);}
     }
-    a.add(p,r,36);a.rule(p);return r;
+    a.add(p,r,-2);a.rule(p);return r;
+  }
+  private static String branch(String page){
+    switch(page){
+      case "bookwords":case "library":return "shelf";
+      case "detail":return "search";
+      case "quotes":case "portrait":case "keepsakes":case "recent":case "assistant":return "atlas";
+      case "updates":case "reminder_settings":case "ai_settings":case "credits":return "settings";
+      case "lab":return "home";
+      default:return page;
+    }
   }
   private static LinearLayout tree(WordActivity a){
     LinearLayout p=a.box(true);p.setBackgroundColor(panel);
@@ -52,21 +65,21 @@ final class Workbench {
     for(int i=0;i<branches.length;i++){
       if(i==5)band(a,p,"专项练习","");
       if(i==10)band(a,p,"工具","");
-      String id=branches[i][1];boolean current=id.equals(a.screen);
+      String id=branches[i][1];boolean current=id.equals(branch(a.screen));
       LinearLayout item=a.box(false);a.pad(item,12,0,8,0);
       a.sym(item,glyphs[i],current?blue:muted,16);a.gap(item,8);
       a.wide(item,cell(a,branches[i][0],13,current?blue:ink,current));
       a.touchAction(item,()->{
-        if(current){a.closeDirectory();return;}
+        if(id.equals(a.screen)){a.closeDirectory();return;}
         int mod=StudyDesk.module(id);
         if(mod>=0)a.desk.open(mod);else a.show(id);
       });
-      item.setSelected(current);a.add(p,item,32);
+      item.setSelected(current);item.setBackground(TideControls.navigation(a,true));a.add(p,item,32);
     }
     return p;
   }
   static View drawer(WordActivity a){
-    FrameLayout cover=new FrameLayout(a);cover.setOnClickListener(v->a.closeDirectory());
+    FrameLayout cover=new FrameLayout(a);cover.setBackgroundColor(0x331f2328);cover.setOnClickListener(v->a.closeDirectory());
     ScrollView pane=new ScrollView(a);pane.setBackgroundColor(panel);pane.addView(tree(a));
     cover.addView(pane,a.dp(200),-1);
     View border=new View(a);border.setBackgroundColor(line);
@@ -98,7 +111,7 @@ final class Workbench {
       if(a.sideScroll.getVisibility()!=View.VISIBLE){
         a.sideScroll.setVisibility(View.VISIBLE);
         a.sideScroll.setLayoutParams(new LinearLayout.LayoutParams(a.dp(248),-1));
-        LinearLayout p=a.sideBody;a.pad(p,8,8,8,8);
+        LinearLayout p=a.sideBody;a.pad(p,12,8,12,8);
         band(a,p,"属性",title);
         lineItem(a,p,0,"已完成关卡",a.getPreferences(0).getInt("course.completed",0)+" / 36",null);
         lineItem(a,p,0,"新词目标",a.data.goal+" 词 / 日",null);
@@ -113,13 +126,32 @@ final class Workbench {
       split(a,w,w.indexOfChild(a.sideScroll));
     }
     a.rule(a.shell);
-    LinearLayout status=a.box(false);status.setBackgroundColor(paper);a.pad(status,12,0,12,0);
-    TextView progress=cell(a,"",11,ink,false);progress.setTag("workbench.status");a.wide(status,progress);
+    LinearLayout status=a.box(false);status.setBackgroundColor(panel);
+    TextView progress=cell(a,"",11,ink,false);progress.setTag("workbench.status");
+    a.pad(progress,8,0,8,0);a.wide(status,progress);
+    split(a,status,status.getChildCount());
+    TextView count=cell(a,"新词 "+a.data.todayNew()+"/"+a.data.goal,11,ink,false);
+    count.setTag("workbench.goal");a.pad(count,8,0,8,0);status.addView(count);
+    split(a,status,status.getChildCount());
+    boolean compact=a.getResources().getConfiguration().screenWidthDp<360 ||
+        a.getResources().getConfiguration().fontScale>1.15f;
+    TextView version=cell(a,(compact?"v":"词汐 ")+BuildConfig.VERSION_NAME,11,muted,false);
+    a.pad(version,8,0,8,0);status.addView(version);a.add(a.shell,status,24);
     updateStatus(a,progress);
-    status.addView(cell(a,"词汐  "+BuildConfig.VERSION_NAME,11,muted,false));a.add(a.shell,status,28);
   }
   private static void updateStatus(WordActivity a,TextView t){
-    int n=a.getPreferences(0).getInt("course.completed",0);
-    t.setText(typeset("关卡 "+n+"/36    |    今日新词 "+a.data.todayNew()+"/"+a.data.goal));
+    String task=a.screen.equals("desk")?"已过关 "+a.getPreferences(0).getInt("course.completed",0)+"/36":a.header;
+    if(a.screen.equals("home") && a.data.session.active())
+      task="本轮 "+(a.data.session.index+1)+"/"+a.data.session.queue.size();
+    if(a.screen.equals("home")&&a.reviewingPrevious())task="回看已练词";
+    if(a.screen.equals("role_chat"))task=a.chatStatus();
+    if(StudyDesk.module(a.screen)>=0)task=a.desk.taskLabel(a.screen);
+    t.setText(typeset(task.replaceAll(" {2,}"," ")));
+    TextView goal=a.shell.findViewWithTag("workbench.goal");
+    if(goal!=null)goal.setText(typeset("新词 "+a.data.todayNew()+"/"+a.data.goal));
+  }
+  static void refresh(WordActivity a){
+    TextView t=a.shell.findViewWithTag("workbench.status");
+    if(t!=null)updateStatus(a,t);
   }
 }

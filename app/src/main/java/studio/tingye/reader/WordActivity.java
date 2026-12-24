@@ -495,13 +495,15 @@ public final class WordActivity extends PaperActivity {
     return super.dispatchTouchEvent(event);
   }
 
+  boolean reviewingPrevious(){return historyOffset>=0;}
+
   private void reviewHistory(StudyStore.PreviousReview review) {
     LinearLayout top=box(false);
     top.addView(previousButton(),dp(36),dp(36));
     gap(top,10);
     wide(top,txt("刚才练过的词",16,muted,true));
     add(body,top,-2);
-    gap(body,13);
+    gap(body,8);
     JSONObject hint=lex.usage.optJSONObject(review.word.k);
     add(body,serif(hint==null?review.word.ru:hint.optString("stress",review.word.ru),34,ink),-2);
     phonetics(body,review.word.k,muted);
@@ -513,7 +515,14 @@ public final class WordActivity extends PaperActivity {
       add(body,txt("这次作答 · "+grades[review.grade],15,muted,false),-2);
     gap(body,14);
     add(body,action("听发音",R.drawable.s_audio,false,()->voice.play(review.word.ru)),-2);
-    usage(body,review.word,hint);
+    if(docked()){
+      LinearLayout info=secondary();
+      Workbench.band(this,info,"回看记录","第 "+(historyOffset+1)+" 个");
+      StudyStore.Card card=data.cards.get(review.word.k);
+      if(card!=null)Workbench.lineItem(this,info,0,"预计熟练度",
+          MemoryForecast.percent(MemoryForecast.probability(card,System.currentTimeMillis())),null);
+      usage(info,review.word,hint);
+    }else usage(body,review.word,hint);
     gap(body,14);
     add(body,action("返回当前词",R.drawable.s_arrow,true,this::backToCurrent),-2);
   }
@@ -688,6 +697,7 @@ public final class WordActivity extends PaperActivity {
 
   void openSite(String path){updates.browse(StudyDesk.SITE+path);}
 
+  String chatStatus(){return roleChat.status();}
   void openTutor(String word) { roleChat.fromWord(word); }
 
   void openAiSettings(String from) { ai.open(from); }
@@ -857,13 +867,13 @@ public final class WordActivity extends PaperActivity {
       boolean current=data.plan.equals(b.k);
       LinearLayout item=Workbench.lineItem(this,catalog,current?R.drawable.s_arrow:R.drawable.s_book,
           b.title,(current?"在学   ":"")+learned+" / "+b.words.size()+" 词",()->choose(b));
-      item.setSelected(current);item.setTooltipText(b.sub);
+      item.setSelected(current);item.setBackground(TideControls.navigation(this,true));item.setTooltipText(b.sub);
     }
   }
 
   void choose(Lexicon.Book b) {
     LinearLayout wrap = box(true);
-    pad(wrap, 22, 8, 22, 5);
+    pad(wrap, 16, 8, 16, 8);
     if (!b.k.equals("mine")) {
       add(wrap, txt("参考书 · " + b.reference, 14, ink, false), -2);
       gap(wrap, 5);
@@ -884,7 +894,7 @@ public final class WordActivity extends PaperActivity {
 
   private void openGoal() {
     LinearLayout wrap=box(true);
-    pad(wrap,22,5,22,7);
+    pad(wrap,16,8,16,8);
     DailyGoal.show(this,"调整学习目标",wrap,data.goal,false,goal->applyGoal(data.plan,goal));
   }
 
@@ -986,7 +996,7 @@ public final class WordActivity extends PaperActivity {
     rule(card);gap(card,8);
     TextView word = serif(stressed, w.ru.length() > 14 ? 30 : w.ru.length() > 10 ? 36 : 46, white);
     word.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-    word.setMaxLines(2);
+    word.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
     word.setContentDescription(w.ru);
     add(card,word,-2);
     phonetics(card,w.k,white);
@@ -1128,13 +1138,12 @@ public final class WordActivity extends PaperActivity {
   }
 
   void dock(LinearLayout controls) {
-    int edge=16;
+    int edge=12;
     pad(controls, edge, 8, edge, 8);
     scenicDock(controls);
     LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(-1,-2);
-    if(screen.equals("role_chat") && tablet()){
-      size.width=dp(Math.min(getResources().getConfiguration().screenWidthDp,760));
-      size.gravity=Gravity.CENTER_HORIZONTAL;
+    if(screen.equals("role_chat") && docked()){
+      size.leftMargin=dp(168)+1;
     }
     if(controls==answerDock&&tablet()){
       size.width=dp(Math.min(getResources().getConfiguration().screenWidthDp-24,520));
@@ -1611,7 +1620,7 @@ public final class WordActivity extends PaperActivity {
     }
   }
 
-  private void lookupSelection(String text,String from) {
+  void lookupSelection(String text,String from) {
     if(text.isEmpty())return;
     String term=text.replaceAll("^[^\\p{L}]+|[^\\p{L}]+$","");
     if(term.isEmpty()) {
@@ -1764,12 +1773,11 @@ public final class WordActivity extends PaperActivity {
       TextView word = serif(token, 18, ink);
       word.setMinHeight(dp(36));
       word.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-      word.setMaxLines(2);
-      word.setEllipsize(android.text.TextUtils.TruncateAt.END);
+      word.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
       touchAction(word, () -> lookupSelection(token,"search"));
       wide(r, word);
       ImageView read = icon(R.drawable.s_audio, blue);
-      pad(read,13,13,13,13);
+      pad(read,8,8,8,8);
       read.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
       read.setContentDescription("朗读 " + token);
       touchAction(read, () -> voice.playExtracted(token));
@@ -1975,15 +1983,14 @@ public final class WordActivity extends PaperActivity {
     LinearLayout note = box(true);
     note.setBackground(surface(PaperActivity.panel,2,line));
     touchAction(note, () -> openQuotes("atlas"));
-    pad(note, 14, 13, 14, 10);
+    pad(note, 8, 8, 8, 8);
     LinearLayout top = box(false);
     wide(top, txt("俄语明信片", 14, blue, true));
     sym(top, R.drawable.s_arrow, blue, 16);
     add(note, top, -2);
     gap(note, 6);
     TextView excerpt = serif(getPreferences(0).getString("quoteText",q[0]), 19, ink);
-    excerpt.setMaxLines(2);
-    excerpt.setEllipsize(TextUtils.TruncateAt.END);
+    excerpt.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
     add(note, excerpt, -2);
     add(host, note, -2);
   }
@@ -1996,7 +2003,6 @@ public final class WordActivity extends PaperActivity {
             ? Math.floorMod(index, 6)
             : Postcards.VERSE_PLACE[Math.floorMod(index, Postcards.VERSE.length)];
     place = location;
-    gap(body, 12);
     LinearLayout modes = box(false);
     for (String title : new String[] {"读一句诗", "写给自己"}) {
       boolean selectPersonal = title.equals("写给自己");
@@ -2035,7 +2041,8 @@ public final class WordActivity extends PaperActivity {
               fillPostcard(panel, personal, next, land);
               arrive(panel, 160);
             }));
-    add(body,action("编辑文字",0,false,()->{
+    gap(buttons,8);
+    wide(buttons,action("编辑文字",0,false,()->{
       EditText field=new EditText(this);
       field.setMaxLines(4);
       field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(240)});
@@ -2047,22 +2054,27 @@ public final class WordActivity extends PaperActivity {
           else getPreferences(0).edit().putString("quoteText",text).apply();
           show("quotes");
         }).show();
-    }),-2);
-    dock(buttons);
+    }));
+    gap(body,8);add(body,buttons,-2);
   }
 
   private void fillPostcard(LinearLayout panel, boolean personal, int index, int location) {
     panel.removeAllViews();
     location=getPreferences(0).getInt("quotePlace",location);
-    photoStrip(panel, location, 153);
+    gap(panel,8);
     String[] entry = Postcards.entry(personal, index, data);
     if(getPreferences(0).contains("quoteText")) entry=new String[]{getPreferences(0).getString("quoteText",""),"","我的明信片"};
-    gap(panel, 16);
-    add(panel, serif(entry[0], 25, ink), -2);
-    gap(panel, 9);
-    add(panel, txt(entry[1], 17, ink, false), -2);
-    gap(panel, 8);
-    add(panel, txt(entry[2], 13, muted, false), -2);
+    Workbench.band(this,panel,entry[2],"");
+    TextView excerpt=txt(entry[0],14,ink,false);pad(excerpt,8,8,8,8);
+    selectableWords(excerpt,"quotes");add(panel,excerpt,-2);rule(panel);
+    if(!entry[1].isEmpty()){
+      TextView translation=txt(entry[1],13,muted,false);pad(translation,8,8,8,8);
+      add(panel,translation,-2);rule(panel);
+    }
+    if(docked()){
+      sideBody.removeAllViews();panel=secondary();
+      Workbench.band(this,panel,"摘句操作",personal?"个人":"诗歌");
+    }
     notebook.postcardActions(panel, entry, location);
   }
 

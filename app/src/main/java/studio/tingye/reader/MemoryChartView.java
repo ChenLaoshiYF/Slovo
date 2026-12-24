@@ -76,6 +76,7 @@ final class MemoryChartView extends View {
   private void label(Canvas canvas, String s, float x, float y, Paint.Align align) {
     brush.setColor(0xff1f2328); brush.setStyle(Paint.Style.FILL); brush.setTextAlign(align);
     brush.setTextSize(11*font); brush.setShader(null); brush.setPathEffect(null);
+    brush.setTypeface(android.graphics.Typeface.MONOSPACE);
     canvas.drawText(s,x,y,brush);
   }
 

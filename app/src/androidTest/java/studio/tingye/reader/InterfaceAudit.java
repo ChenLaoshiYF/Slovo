@@ -208,6 +208,7 @@ final class InterfaceAudit {
     prefs.edit().putBoolean(LocalLanguageModel.ENABLED,true).putBoolean("roleChatCloud",false).commit();
     try {
       main(()->a.show("role_chat"));test.waitForIdleSync();Thread.sleep(320);
+      Field generating=RoleChat.class.getDeclaredField("generating");generating.setAccessible(true);
       for(String[] turn:new String[][]{{"STATION","我想去莫斯科","москв"},{"CAFE","我想要一杯不加糖的咖啡","кофе"},
           {"STATION","明天","москв"},{"CAFE","打包","собой"},{"STATION","往返票","обратный"},
           {"STUDENT","我喜欢天文学",""},{"TUTOR","我总是弄混俄语的过去时","читала"}}){
@@ -220,13 +221,28 @@ final class InterfaceAudit {
         long deadline=android.os.SystemClock.uptimeMillis()+120000;
         boolean[] done={false};
         while(!done[0] && android.os.SystemClock.uptimeMillis()<deadline){
-          Thread.sleep(150);main(()->done[0]=described(a.shell,"发送").isEnabled());
+          Thread.sleep(150);
+          main(()->{
+            try{done[0]=!generating.getBoolean(chat);}
+            catch(IllegalAccessException ex){throw new AssertionError(ex);}
+          });
         }
         if(!done[0])throw new AssertionError("reply timed out");
         android.os.Bundle snapshot=new android.os.Bundle();
-        main(()->chat.save(snapshot));
+        main(()->{
+          chat.save(snapshot);
+          if(described(a.shell,"发送").isEnabled())throw new AssertionError("empty composer allowed to resend");
+        });
         ArrayList<String> turns=snapshot.getStringArrayList("chat_"+turn[0]);
         if(turns.size()<2 || !turns.get(turns.size()-2).equals(turn[1]))throw new AssertionError("message was not saved");
+        if(turn[1].equals("我想去莫斯科")){
+          test.waitForIdleSync();Thread.sleep(240);
+          android.graphics.Bitmap b=test.getUiAutomation().takeScreenshot();
+          try(java.io.FileOutputStream f=new java.io.FileOutputStream(new java.io.File(a.getExternalFilesDir(null),
+                a.docked()?"tablet-reply.png":"phone-reply.png"))){
+            if(!b.compress(android.graphics.Bitmap.CompressFormat.PNG,100,f))throw new AssertionError("reply capture");
+          }finally{b.recycle();}
+        }
         String result=turns.get(turns.size()-1);
         android.util.Log.i("SlovoChecks","UIROLE "+turn[0]+" "+turn[1]+" => "+result);
         if(!result.split("\n")[0].matches(".*[А-Яа-яЁё]{2,}.*") || !result.toLowerCase(Locale.ROOT).contains(turn[2]))

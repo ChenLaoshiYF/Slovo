@@ -254,8 +254,7 @@ final class LifeGuide {
             a.add(copy, title, -2);
             a.gap(copy, 3);
             TextView hint = a.serif(scene.ask, 14, muted);
-            hint.setSingleLine();
-            hint.setEllipsize(TextUtils.TruncateAt.END);
+            hint.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
             a.add(copy, hint, -2);
             a.wide(row, copy);
             a.gap(row, 9);

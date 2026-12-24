@@ -16,7 +16,7 @@ abstract class PaperActivity extends Activity {
   private LinearLayout root;
   FrameLayout stage;
   private View directory;
-  private String header;
+  String header;
   static final String[] TAB_IDS = {"desk", "home", "shelf", "search", "atlas"};
   static final android.view.animation.LinearInterpolator SETTLE=new android.view.animation.LinearInterpolator();
   ScrollView scroll;
@@ -109,7 +109,7 @@ abstract class PaperActivity extends Activity {
     t.setText(Workbench.typeset(s));
     t.setTextSize(size>=19?16:size>=16?14:Math.max(11,size==15?14:size));
     t.setTextColor(TideControls.tone(color));
-    t.setTypeface(Typeface.create(bold ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+    t.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
     t.setIncludeFontPadding(false);
     t.setGravity(Gravity.CENTER_VERTICAL);
     return t;
@@ -199,9 +199,9 @@ abstract class PaperActivity extends Activity {
   }
 
   void section(LinearLayout host, String left, String right) {
-    gap(host, 8);
+    if(host.getChildCount()>0)gap(host, 8);
     LinearLayout r = box(false);r.setMinimumHeight(dp(32));r.setBackgroundColor(paper);pad(r,8,0,8,0);
-    wide(r, txt(left, 17, ink, true));
+    wide(r, txt(left, 13, ink, true));
     r.addView(txt(right, 12, muted, false));
     add(host, r, -2);
     rule(host);
@@ -214,14 +214,14 @@ abstract class PaperActivity extends Activity {
     r.setMinimumHeight(dp(desc.isEmpty()?36:40));
     r.setGravity(Gravity.CENTER_VERTICAL);
     if(glyph!=R.drawable.s_arrow) {
-      sym(r, glyph, blue, 18);
-      gap(r, 10);
+      sym(r, glyph, muted, 16);
+      gap(r, 8);
     }
     LinearLayout stack = box(true);
-    add(stack, txt(name, 16, ink, true), -2);
+    add(stack, txt(name, 13, ink, false), -2);
     if (!desc.isEmpty()) {
 
-      add(stack, txt(desc, 11, muted, false), -2);
+      add(stack, txt(desc, 12, muted, false), -2);
     }
     wide(r, stack);
     sym(r, R.drawable.s_arrow, muted, 16);
@@ -275,7 +275,7 @@ abstract class PaperActivity extends Activity {
     readingArea.addView(workspace,columns);
     workspace.addView(scroll,new LinearLayout.LayoutParams(0,-1,1));
     body = box(true);
-    int gutter=width>=840?16:12;
+    int gutter=12;
     pad(body,gutter,8,gutter,16);
     FrameLayout.LayoutParams sheet=new FrameLayout.LayoutParams(-1,-2);
     scroll.addView(body,sheet);
@@ -320,7 +320,7 @@ abstract class PaperActivity extends Activity {
       tab.addView(edge,-1,active?dp(2):1);
       tab.setContentDescription(names[i]);tab.setSelected(active);
       touchAction(tab,()->{if(!id.equals(current))select.accept(id);});
-      tab.setBackground(TideControls.button(this,false,true));
+      tab.setBackground(TideControls.navigation(this,false));
       nav.addView(tab,new LinearLayout.LayoutParams(docked()?dp(88):0,-1,docked()?0:1));
     }
     shell.addView(nav,2,new LinearLayout.LayoutParams(-1,dp(36)));

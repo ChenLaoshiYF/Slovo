@@ -348,3 +348,12 @@ details summary {padding:6px 0}
  .route-copy strong{font-size:15px}
  .field-notes-grid{gap:8px}
 }
+
+.screen-pair a {display:block;min-width:0;cursor:zoom-in}
+.screen-pair img {display:block}
+@media(max-width:600px){
+ #screen-tabs {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+ #screen-tabs button {padding:4px 0;font-size:13px;min-width:0}
+ .screen-pair {grid-template-columns:1fr}
+ .screen-pair a:last-child {width:min(72%,230px);justify-self:center}
+}

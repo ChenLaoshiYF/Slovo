@@ -36,6 +36,21 @@ final class TideControls {
     states.addState(new int[]{},rect(c,flat?0:white,accent?blue:flat?0:line,radius));
     return states;
   }
+  // Selected navigation is marked on one edge. It is not a push button.
+  static Drawable navigation(Context c, boolean rail){
+    StateListDrawable states=new StateListDrawable();
+    states.addState(new int[]{android.R.attr.state_pressed},rect(c,0xffd8dde2,0,0));
+    states.addState(new int[]{android.R.attr.state_focused},rect(c,white,blue,0));
+    Drawable selected=rect(c,white,0,0);
+    if(rail){
+      LayerDrawable layers=new LayerDrawable(new Drawable[]{new ColorDrawable(blue),selected});
+      layers.setLayerInset(1,dp(c,3),0,0,0);
+      selected=layers;
+    }
+    states.addState(new int[]{android.R.attr.state_selected},selected);
+    states.addState(new int[]{},new ColorDrawable(0));
+    return states;
+  }
   static void style(View v){
     Context c=v.getContext();
     v.setStateListAnimator(null);

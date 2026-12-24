@@ -100,6 +100,7 @@ final class MemorySeriesChart extends View {
     paint.setColor(color);
     paint.setTextAlign(alignment);
     paint.setTextSize(11*dp);
+    paint.setTypeface(android.graphics.Typeface.MONOSPACE);
     canvas.drawText(text,x,y,paint);
   }
 

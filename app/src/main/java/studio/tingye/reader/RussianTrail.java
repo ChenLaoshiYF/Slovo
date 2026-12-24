@@ -262,16 +262,24 @@ final class RussianTrail {
         if(!labels){
             row.setTag("trail.level."+index);
             row.setContentDescription("第 "+(index+1)+" 关，"+title(index)+"，"+status);
-            a.touchAction(row,()->start(index));row.setSelected(active);
+            a.touchAction(row,()->start(index));row.setSelected(active);row.setBackground(TideControls.navigation(a,true));
         }
         a.add(host,row,labels?32:40);a.rule(host);
     }
 
+    String taskLabel(){
+        if(!review.isEmpty())return "错题 "+(reviewIndex+1)+"/"+review.size();
+        if(lesson>=0 && a.body.getTag()!=null && a.body.getTag().toString().startsWith("trail.question."))
+            return "第 "+(lesson+1)+" 关   题 "+(step+1)+"/"+count(lesson);
+        return "已过关 "+completed()+"/36";
+    }
+    private TextView selectionNote;
     private void footer(TextView button,boolean success){
         LinearLayout host=a.docked()?a.sideBody:a.body;
         LinearLayout dock=a.box(false);
         a.pad(dock,0,4,0,4);
-        a.wide(dock,a.txt(success?"":wrong>=0?"":"选好后检查答案",12,PaperActivity.muted,false));
+        selectionNote=a.txt(success?"已核对":selected>=0?"已选择，待检查":wrong>=0?"再试一次。":"请选择一个答案",13,PaperActivity.ink,false);
+        a.wide(dock,selectionNote);
         dock.addView(button,a.dp(112),a.dp(36));a.add(host,dock,-2);
         if(!review.isEmpty())return;
         a.gap(a.body,12);
@@ -316,7 +324,7 @@ final class RussianTrail {
             text(prompt, "第 " + (lesson+1) + " 关   ·   " + title(lesson), 14, PaperActivity.blue, true);
         }
         prompt.setTag("trail.question."+questionId());
-        a.gap(prompt, 9);
+        a.gap(prompt, 8);
 
         boolean gap = step == 3;
         JSONObject fill = gap ? unit.getJSONObject("gap") : null;
@@ -326,7 +334,7 @@ final class RussianTrail {
         String explanation = gap ? fill.getString("why") : pair.getString(1);
         String[] instructions = {"选出这句的意思", "听一句俄语，选出它的意思", "这句话用俄语怎么说？", "选一个词填进去"};
         text(prompt, instructions[step], 22, DARK, true);
-        a.gap(prompt, 10);
+        a.gap(prompt, 8);
         LinearLayout scene=a.box(false);
         scene.setGravity(Gravity.CENTER_VERTICAL);
         String sample=step==2?explanation:gap?fill.getString("prompt"):step==1&&!transcript?"听一听":ru;
@@ -405,14 +413,10 @@ final class RussianTrail {
                 answer(pick,correct);
             }
         });
-        highlight(choices,check);
-        if (wrong >= 0) {
-            TextView feedback=text(options, "再试一次。", 16, PaperActivity.ink, true);
-            feedback.setBackground(a.surface(PaperActivity.paper,2,0));a.pad(feedback,8,8,8,8);
-            if (gap) text(options, explanation, 14, PaperActivity.muted, false);
-        }
-        a.gap(options,8);
+        a.gap(options,4);
         footer(check,false);
+        highlight(choices,check);
+        if(wrong>=0 && gap)text(options, explanation, 14, PaperActivity.muted, false);
     }
 
     private void highlight(TextView[] choices,TextView check){
@@ -421,7 +425,10 @@ final class RussianTrail {
             choices[i].setSelected(on);
             choices[i].setTextColor(on?PaperActivity.blue:i==wrong?PaperActivity.muted:DARK);
             choices[i].setBackground(TideControls.button(a,on,false));
+            choices[i].setCompoundDrawablePadding(a.dp(8));
+            choices[i].setCompoundDrawablesWithIntrinsicBounds(0,0,on?R.drawable.s_check:0,0);
         }
+        if(selected>=0)selectionNote.setText("已选择，待检查");
         check.setEnabled(selected>=0);
         check.setTextColor(selected>=0?PaperActivity.blue:PaperActivity.muted);
         check.setBackground(TideControls.button(a,true,false));

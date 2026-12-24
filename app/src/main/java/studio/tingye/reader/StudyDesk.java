@@ -79,7 +79,7 @@ final class StudyDesk {
         a.gap(host,6);a.add(host,a.action(label,0,primary,action),-2);
     }
     private void heading(LinearLayout host,String s){
-        a.gap(host,8);Workbench.band(a,host,s,"");a.gap(host,4);
+        if(host.getChildCount()>0)a.gap(host,8);Workbench.band(a,host,s,"");a.gap(host,4);
     }
     private void focus(View source){
         expanded=true;
@@ -223,7 +223,6 @@ final class StudyDesk {
     }
     void render(int mod){
         try{
-            a.gap(a.body,8);
             switch(mod){
                 case 0:trail.render();break;
                 case 1:radio();break;
@@ -265,7 +264,14 @@ final class StudyDesk {
                 choice.setContentDescription(options[index]+"，刚才选错了");
             }
             if(endings!=null)endings.addView(choice);
-            else {a.gap(choices,6);a.add(choices,choice,-2);}
+            else {
+                a.gap(choices,4);
+                // Full-width row keeps the target independent of label length.
+                choice.setTag("desk.answer."+index);
+                choice.setMinimumHeight(a.dp(40));
+                ((LinearLayout)choice).setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+                a.pad(choice,12,4,12,4);a.add(choices,choice,-2);
+            }
         }
         if(!feedback.isEmpty()){a.gap(choices,10);text(choices,feedback,17,answered?PaperActivity.blue:PaperActivity.ink);}
         if(answered)button(choices,"继续",true,next);
@@ -295,7 +301,8 @@ final class StudyDesk {
             }
         }
         answers(new String[]{row.getString(3),row.getString(4),row.getString(5)},0,practice,line+"\n"+row.getString(6),()->next("radio",list.length()));
-        LinearLayout episodes=a.secondary();
+        LinearLayout episodes=a.body;
+        a.gap(episodes,8);
         heading(episodes,"节目单");
         for(int i=0;i<list.length();i++) {
             final int target=i;
@@ -352,15 +359,16 @@ final class StudyDesk {
     }
     private void caseNote(int number,JSONArray note,JSONArray exercises){
         String line=note.optString(3),target=note.optString(5);
-        LinearLayout content=a.box(true);a.pad(content,22,5,22,9);
+        LinearLayout content=a.box(true);a.pad(content,16,8,16,8);
         text(content,note.optString(1)+"　"+note.optString(2),16,PaperActivity.muted);
-        a.gap(content,13);
+        a.gap(content,8);
         android.text.SpannableString marked=new android.text.SpannableString(line);
         int start=line.toLowerCase(java.util.Locale.ROOT).indexOf(target);
         if(start>=0)marked.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
                 start,start+target.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         TextView example=a.serif(line,22,PaperActivity.ink);example.setText(marked);a.add(content,example,-2);
         text(content,note.optString(4),15,PaperActivity.muted);
+        a.gap(content,8);
         button(content,"听例句",false,()->a.voice.playExtracted(line.replace("\u0301","")));
         new FeedbackDialog(a).setTitle(note.optString(0)).setView(content)
                 .setNegativeButton("返回",null).setPositiveButton("练这个格",(d,w)->{
@@ -438,20 +446,64 @@ final class StudyDesk {
         a.pad(word,14,7,14,7);word.setMinimumWidth(a.dp(36));word.setMinimumHeight(a.dp(36));
         word.setGravity(Gravity.CENTER);word.setContentDescription(description);return word;
     }
+    private String readingLabel="城市读本";
+    String taskLabel(String screen){
+        if("course".equals(screen))return trail.taskLabel();
+        if("readings".equals(screen))return readingLabel;
+        JSONArray list=content==null?null:content.optJSONArray("puzzle".equals(screen)?"units":screen);
+        int count=list==null?0:list.length();
+        if("puzzle".equals(screen))count=(count-1)*3;
+        return TITLES[module(screen)]+(count>0?"   "+(Math.floorMod(practice,count)+1)+"/"+count:"");
+    }
     private void readings()throws Exception{
         LinkedHashMap<String,JSONObject> rows=new LinkedHashMap<>();
         for(JSONArray list:new JSONArray[]{data().getJSONArray("local"),new JSONArray(prefs().getString("desk.feed","[]"))})
             for(int i=0;i<list.length();i++){JSONObject item=list.getJSONObject(i);rows.putIfAbsent(item.getString("id"),item);}
         List<JSONObject> articles=new ArrayList<>(rows.values());reading=Math.floorMod(reading,articles.size());
-        JSONObject item=articles.get(reading);heading(a.body,item.getString("title"));String ru=item.getString("ru");
-        TextView original=a.serif(ru,23,PaperActivity.ink);a.selectableWords(original,"readings");a.add(a.body,original,-2);
+        JSONObject item=articles.get(reading);
+        String ru=item.getString("ru").trim();
+        String[] parts=ru.split("(?<=[.!?…])\\s+");
+        readingLabel="短文 "+(reading+1)+"/"+articles.size()+" · "+parts.length+" 句";
+        Workbench.band(a,a.body,item.getString("title"),parts.length+" 句");
+        for(int i=0;i<parts.length;i++){
+            final String phrase=parts[i];
+            LinearLayout segment=a.box(false);a.pad(segment,8,4,4,4);
+            segment.addView(Workbench.cell(a,String.format(java.util.Locale.ROOT,"%02d",i+1),12,PaperActivity.muted,false),a.dp(28),-2);
+            TextView text=a.txt(phrase,14,PaperActivity.ink,false);text.setLineSpacing(a.dp(4),1);
+            a.selectableWords(text,"readings");a.wide(segment,text);a.gap(segment,8);
+            segment.addView(a.iconButton(R.drawable.s_audio,"朗读第 "+(i+1)+" 句",
+                    ()->a.voice.playExtracted(phrase)),a.dp(36),a.dp(36));
+            a.add(a.body,segment,-2);a.rule(a.body);
+        }
         PracticeGrid actions=new PracticeGrid(a,true);a.gap(a.body,8);
         actions.addView(a.action("听原文",R.drawable.s_audio,false,()->a.voice.playExtracted(ru)));
         actions.addView(a.action(showAnswer?"收起译文":"看译文和用法",0,false,()->{showAnswer=!showAnswer;redraw();}));
         a.add(a.body,actions,-2);
-        if(showAnswer){text(a.body,item.getString("zh"),18,PaperActivity.ink);a.gap(a.body,7);text(a.body,item.getString("note"),16,PaperActivity.muted);}
-        LinearLayout list=a.secondary();heading(list,"选一篇");
-        for(int i=0;i<articles.size();i++){final int n=i;a.row(list,articles.get(i).getString("title"),i==reading?"正在读":"",R.drawable.s_book,()->{reading=n;showAnswer=false;redraw();});}
+        if(showAnswer){
+            a.gap(a.body,12);Workbench.band(a,a.body,"译文与用法","");
+            for(String value:new String[]{item.getString("zh"),item.getString("note")}){
+                TextView row=a.txt(value,14,PaperActivity.ink,false);a.pad(row,8,8,8,8);
+                a.add(a.body,row,-2);a.rule(a.body);
+            }
+        }
+        java.util.Set<String> tokens=new java.util.LinkedHashSet<>();
+        for(String word:ru.split("[^\\p{IsCyrillic}\\u0301-]+")){
+            if(word.replace("\u0301","").length()>=3)tokens.add(word);
+            if(tokens.size()==6)break;
+        }
+        if(!tokens.isEmpty()){
+            a.gap(a.body,12);Workbench.band(a,a.body,"文中词语","点词查义");
+            for(String word:tokens)Workbench.lineItem(a,a.body,R.drawable.s_search,word,"",
+                    ()->a.lookupSelection(word,"readings"));
+        }
+        LinearLayout list=a.secondary();if(list==a.body)a.gap(list,12);
+        Workbench.band(a,list,"篇目",(reading+1)+" / "+articles.size());
+        for(int i=0;i<articles.size();i++){
+            final int n=i;
+            LinearLayout row=Workbench.lineItem(a,list,i==reading?R.drawable.s_arrow:R.drawable.s_book,
+                articles.get(i).getString("title"),i==reading?"正在读":"",()->{reading=n;showAnswer=false;redraw();});
+            row.setSelected(i==reading);row.setBackground(TideControls.navigation(a,true));
+        }
         if (BuildConfig.OPPO_OFFLINE) return;
         button(list,fetching?"正在取新篇目…":"从词汐网站取新篇目",false,this::refresh);
         if(!feedStatus.isEmpty())text(list,feedStatus,14,PaperActivity.muted);

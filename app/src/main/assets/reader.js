@@ -125,13 +125,13 @@ function home() {
   const b = book();
   return (
     header() +
-    '<div class="kicker">' +
+    '<div class="section"><h2>我的书桌</h2><span class="meta">' +
     new Intl.DateTimeFormat("zh-CN", {
       month: "long",
       day: "numeric",
       weekday: "long",
     }).format(new Date()) +
-    '</div><h1 class="title">我的书桌</h1><article class="cover">' +
+    '</span></div><article class="cover">' +
     "<small>" +
     esc(b.course || "我的课程") +
     "</small><h2>" +
@@ -148,7 +148,12 @@ function home() {
       "",
       bookId,
     ) +
-    '</article><div class="section"><h2>今日复习</h2><span class="meta">间隔练习</span></div>' +
+    '</article><div class="section"><h2>本课目录</h2><span class="meta">按段定位</span></div>' +
+    b.cues.map((cue,i) => button("jump",
+      '<span class="cue-number">'+pad(i+1)+'</span><span class="cue-name">'+
+      esc(cue.term || cue.ru)+'</span><span class="cue-time">'+time(cue.start)+'</span>',
+      "cue-link",i)).join("") +
+    '<div class="section"><h2>今日复习</h2><span class="meta">间隔练习</span></div>' +
     button(
       "review",
       '<span class="tile">' +
@@ -358,9 +363,15 @@ function glossary() {
       .join("")
   );
 }
-document.querySelector("#status").textContent =
-  "课堂听读    |    词汐  " + (window.Reader ? Reader.version() : "");
 function draw() {
+  const status=document.querySelector("#status");
+  status.textContent="";
+  for(const label of [({home:"书桌",lesson:"听读",review:"复习"})[screen]||"术语",
+      "待练 "+due().length,"词汐 "+(window.Reader ? Reader.version() : "")]){
+    const field=document.createElement("span");
+    field.textContent=label;
+    status.appendChild(field);
+  }
   app.innerHTML =
     screen === "home"
       ? home()
@@ -374,6 +385,11 @@ function draw() {
     masthead.textContent="";
     masthead.appendChild(titleBar);
   }
+  // Balance content in an auto-height child so wide screens scroll vertically.
+  const columns=document.createElement("div");
+  columns.className=screen==="lesson"?"reader-lesson":"reader-columns";
+  while(app.firstChild)columns.appendChild(app.firstChild);
+  app.appendChild(columns);
   if (screen === "lesson")
     app.querySelectorAll(".cue .toolsbar").forEach((el, i) => {
       const c = book().cues[i];
@@ -468,13 +484,16 @@ function addCard(id, i) {
       due: Date.now(),
     };
 }
-function openBook(id) {
+function openBook(id, target) {
   bookId = id;
   saved.last = id;
   persist();
   to("lesson");
-  const previous = document.getElementById("cue" + saved.positions[id]);
-  if (previous) previous.scrollIntoView();
+  const previous = document.getElementById("cue" + (target == null ? saved.positions[id] : target));
+  if (previous) {
+    previous.classList.add("current-cue");
+    previous.scrollIntoView({block:"start"});
+  }
 }
 let editing = null;
 document.addEventListener("click", (ev) => {
@@ -488,6 +507,7 @@ document.addEventListener("click", (ev) => {
     if (a === "home") bookId = saved.last;
     return to(a);
   }
+  if (a === "jump") return openBook(bookId,i);
   if (a === "open") return openBook(n);
   if (a === "back") return to("home");
   if (a === "close") return sheet.close();

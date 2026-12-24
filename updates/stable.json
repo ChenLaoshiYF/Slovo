@@ -1,24 +1,24 @@
 {
   "package": "studio.tingye.reader",
-  "versionCode": 23,
-  "versionName": "0.14.2",
+  "versionCode": 25,
+  "versionName": "0.14.3",
   "minSdk": 26,
-  "notes": "新版采用灰阶学习工作台。平板分栏显示书目、分类和学习进度，答题时可查看本关进度和章节顺序。请用与旧版相同的架构覆盖安装，保留学习记录。",
+  "notes": "长俄语词和生活例句会自动换行。城市读本支持逐句听读，对话按角色保存草稿，重选答案时检查键保持原位。课堂听读可从目录跳到指定段落。请用相同架构覆盖安装。",
   "assets": {
     "arm64-v8a": {
-      "sha256": "77407e94f754cbe2f8fdfa718792ce9e2bc071e8f2141d3dedf274e75468b66d",
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.2/Slovo-ARM64.apk",
-      "size": 624007852
+      "sha256": "d59c7e3a34deee198dc53bd5be85cc04f241fa30eb0654ae9f483b356e77922f",
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.3/Slovo-ARM64.apk",
+      "size": 624020140
     },
     "armeabi-v7a": {
-      "sha256": "b246f1b7ead91cfce4820b7aa91f3a0b45db074078ee253c2b98fc650fce4c38",
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.2/Slovo-ARM32.apk",
-      "size": 612694720
+      "sha256": "a2b9eeeab08e9097636b7b612e5cca044ea0ab85d356e84280346cdf8520dc80",
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.3/Slovo-ARM32.apk",
+      "size": 612707008
     },
     "x86_64": {
-      "sha256": "adee53bccbdf94f4ce2d4a1143c798258e24e270a40ecf4cf1338cf368d127e5",
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.2/Slovo-x86_64.apk",
-      "size": 627640974
+      "sha256": "7138d791e0a680bb5f90aa6ab32658ee8b989f9af52c9b7374393161cd5937ed",
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.3/Slovo-x86_64.apk",
+      "size": 627653262
     }
   }
 }

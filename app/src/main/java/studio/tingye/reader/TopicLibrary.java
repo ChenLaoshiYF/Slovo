@@ -338,8 +338,7 @@ final class TopicLibrary {
     a.add(text,a.txt(term.ru,16,PaperActivity.ink,true),-2);
     a.gap(text,3);
     TextView gloss = a.txt(term.zh,13,PaperActivity.muted,false);
-    gloss.setMaxLines(2);
-    gloss.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    gloss.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
     a.add(text,gloss,-2);
     a.wide(row,text);
     a.gap(row,8);

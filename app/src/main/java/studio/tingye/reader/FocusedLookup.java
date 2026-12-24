@@ -131,19 +131,27 @@ final class FocusedLookup extends FrameLayout {
     suggestions.removeAllViews();
     if(results.isEmpty()){
       TextView ask=a.txt("问老师  ·  "+query,15,PaperActivity.blue,false);
-      ask.setMinHeight(a.dp(36));ask.setSingleLine();ask.setEllipsize(TextUtils.TruncateAt.END);
-      a.pad(ask,12,0,8,0);a.touchAction(ask,()->a.askFromDesk(field));a.add(suggestions,ask,-2);
+      ask.setMinHeight(a.dp(36));
+      a.pad(ask,8,4,8,4);a.touchAction(ask,()->a.askFromDesk(field));a.add(suggestions,ask,-2);
     }
     // Closest hit stays beside the keyboard, even when only one result fits.
     for(int i=results.size()-1;i>=0;i--){
       Lexicon.Word word=results.get(i);
       LinearLayout line=a.box(false);line.setGravity(Gravity.CENTER_VERTICAL);
-      line.setMinimumHeight(a.dp(36));a.pad(line,9,2,3,2);
+      line.setMinimumHeight(a.dp(36));a.pad(line,8,0,4,0);
       line.setContentDescription("查阅 "+word.ru);
       a.click(line,0,8,0,()->{a.rememberLookup(word);a.open(word,"desk");});
       TextView ru=a.serif(word.ru,18,PaperActivity.ink), zh=a.txt(a.brief(word.zh),13,PaperActivity.muted,false);
-      for(TextView cell:new TextView[]{ru,zh}){cell.setSingleLine(true);cell.setEllipsize(TextUtils.TruncateAt.END);a.wide(line,cell);}
-      a.pad(ru,0,0,7,0);
+      int usable=area.getWidth()-a.dp(56);
+      float head=ru.getPaint().measureText(word.ru);
+      float gloss=zh.getPaint().measureText(zh.getText().toString());
+      if(head+gloss>usable || head>usable*0.68f || gloss>usable*.55f){
+        LinearLayout pair=a.box(true);
+        a.pad(pair,0,4,8,4);a.add(pair,ru,-2);a.add(pair,zh,-2);a.wide(line,pair);
+      }else{
+        line.addView(ru,new LinearLayout.LayoutParams(Math.max((int)Math.ceil(head),Math.min(usable-(int)Math.ceil(gloss),(int)(usable*.55f))),-2));
+        a.gap(line,8);a.wide(line,zh);
+      }
       line.addView(a.iconButton(R.drawable.s_audio,"试听 "+word.ru,()->a.voice.play(word.ru)),a.dp(36),a.dp(36));
       a.add(suggestions,line,-2);if(i>0)a.rule(suggestions);
     }
