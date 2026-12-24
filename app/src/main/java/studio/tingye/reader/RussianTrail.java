@@ -128,7 +128,7 @@ final class RussianTrail {
         try {
             if (index < 0 || index >= units().length()) return;
             if (index > completed()) {
-                a.tip("先通过第 " + (index) + " 关「" + title(index - 1) + "」");
+                routeNotice("先通过第 " + (index) + " 关「" + title(index - 1) + "」");
                 return;
             }
             review.clear();
@@ -158,7 +158,7 @@ final class RussianTrail {
                 if (pending.contains(String.valueOf(id))) review.add(id);
             }
         }
-        if (review.isEmpty()) { a.tip("还没有错题"); return; }
+        if (review.isEmpty()) { routeNotice("还没有错题"); return; }
         result = -1;
         reviewIndex = 0;
         nextReview();
@@ -214,6 +214,15 @@ final class RussianTrail {
         }
     }
 
+    // Keep route feedback in the route. A separate timed window can outlive it.
+    private void routeNotice(String message) {
+        View target = a.shell.findViewWithTag("trail.notice");
+        if (!(target instanceof TextView)) return;
+        TextView label = (TextView) target;
+        label.setTextColor(PaperActivity.blue);
+        label.setText(message);
+    }
+
     private void map() throws JSONException {
         int done=completed();
         LinearLayout route=a.body,menu=a.secondary();
@@ -226,7 +235,9 @@ final class RussianTrail {
         lessonRow(route,-1,done);
         for(int i=0;i<PER_STAGE;i++)lessonRow(route,chapter*PER_STAGE+i,done);
         a.gap(route,12);
-        text(route,stage.getString("caption"),13,PaperActivity.muted,false);
+        TextView notice = text(route, stage.getString("caption"), 13, PaperActivity.muted, false);
+        notice.setTag("trail.notice");
+        notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         if(chapter!=currentChapter()){
             a.gap(route,8);
             a.add(route,link("回到学习进度",PaperActivity.blue,()->{chapter=currentChapter();result=-1;repaint();}),-2);
@@ -480,7 +491,7 @@ final class RussianTrail {
                 lesson = -1;
                 repaint();
                 int remaining = errors().size();
-                a.tip(remaining == 0 ? "错题已练完" : "还剩 " + remaining + " 题，下次再试");
+                routeNotice(remaining == 0 ? "错题已练完" : "还剩 " + remaining + " 题，下次再试");
             }
             return;
         }

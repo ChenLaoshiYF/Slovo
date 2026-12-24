@@ -132,9 +132,16 @@ final class TrailChecks {
 
             capture("map");
 
+            ui.main(() -> {
+                ui.click("错题回练");
+                ui.check(ui.find(ui.a.shell,"还没有错题") != null, "empty review stays in route");
+            });
             press(1);
+            ui.main(() -> ui.check(ui.find(ui.a.shell,"先通过第 1 关「见面」") != null,"locked route feedback"));
+            capture("locked");
             ui.main(()->{ui.check(ui.find(ui.a.shell,"见面")!=null,"locked lesson stays on the map");});
             press(0);
+            ui.main(() -> ui.check(ui.a.shell.findViewWithTag("trail.notice") == null,"no route feedback in exercise"));
             ui.main(() -> {
                 ui.click("早上好！");ui.click("检查");
                 ui.check(ui.find(ui.a.shell, "再试一次。") != null, "wrong attempt stays on question");
@@ -170,6 +177,8 @@ final class TrailChecks {
             });
             ui.check(prefs.getStringSet(RussianTrail.ERRORS, new HashSet<>()).isEmpty(), "review cleared");
             ui.check(prefs.getInt("course.completed",0) == 1, "review cannot unlock a new lesson");
+            ui.main(() -> ui.check(ui.find(ui.a.shell,"错题已练完") != null,"review feedback on map"));
+            capture("reviewed");
             ui.main(() -> ui.click("见面"));
             for (int n = 0; n < 3; n++) solve(units.getJSONObject(0), n);
             ui.check(prefs.getInt(stars, 0) == 3, "perfect replay upgrades best stars");

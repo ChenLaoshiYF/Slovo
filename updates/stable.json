@@ -1,23 +1,23 @@
 {
   "package": "studio.tingye.reader",
-  "versionCode": 25,
-  "versionName": "0.14.3",
+  "versionCode": 26,
+  "versionName": "0.14.4",
   "minSdk": 26,
-  "notes": "长俄语词和生活例句会自动换行。城市读本支持逐句听读，对话按角色保存草稿，重选答案时检查键保持原位。课堂听读可从目录跳到指定段落。请用相同架构覆盖安装。",
+  "notes": "闯关提示改在目录内显示，快速进入下一题时不再挡住检查键。小屏长词和例句自动换行，课堂听读支持按段定位，对话按角色保留草稿。请使用相同架构覆盖安装。",
   "assets": {
     "arm64-v8a": {
-      "sha256": "d59c7e3a34deee198dc53bd5be85cc04f241fa30eb0654ae9f483b356e77922f",
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.3/Slovo-ARM64.apk",
+      "sha256": "c510fb8abe6a1eb1b2d7f5ba4bcb75130921ff6adeb75dddb45f46e8c744c5f8",
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.4/Slovo-ARM64.apk",
       "size": 624020140
     },
     "armeabi-v7a": {
-      "sha256": "a2b9eeeab08e9097636b7b612e5cca044ea0ab85d356e84280346cdf8520dc80",
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.3/Slovo-ARM32.apk",
+      "sha256": "8005728d366b5324ef6e35f72329de46113d0572956cef1888221efc0a8a1e7f",
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.4/Slovo-ARM32.apk",
       "size": 612707008
     },
     "x86_64": {
-      "sha256": "7138d791e0a680bb5f90aa6ab32658ee8b989f9af52c9b7374393161cd5937ed",
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.3/Slovo-x86_64.apk",
+      "sha256": "d403de5d0cca41fb3898a171787092ef153ed6768dfb1692ed00980bb87f39da",
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.4/Slovo-x86_64.apk",
       "size": 627653262
     }
   }
