@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 import android.widget.*;
+import android.view.View;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -31,7 +32,7 @@ final class AppUpdates {
   AppUpdates(WordActivity activity) { a=activity; }
 
   void render() {
-    a.gap(a.body,20);
+    a.gap(a.body,4);
     a.add(a.body,a.txt("词汐 "+version(),26,PaperActivity.ink,true),-2);
     a.gap(a.body,8);
     if (BuildConfig.OPPO_STORE) {
@@ -39,11 +40,15 @@ final class AppUpdates {
       return;
     }
     a.add(a.body,a.txt("到官网查看最新版本。下载适合设备的安装包，覆盖安装即可保留学习记录。",15,PaperActivity.muted,false),-2);
-    a.gap(a.body,18);
-    a.add(a.body,a.action("前往官网下载",R.drawable.s_arrow,true,
-        ()->browse(StudyDesk.SITE+"guide.html#install")),-2);
+    a.gap(a.body,12);
+    TextView note=a.txt("当前离线。联网后可查看新版和下载安装包。",13,PaperActivity.muted,false);
+    note.setTag("network.note");a.pad(note,0,0,0,8);a.add(a.body,note,-2);
+    View download=a.action("前往官网下载",R.drawable.s_arrow,true,
+        ()->browse(StudyDesk.SITE+"guide.html#install"));
+    download.setTag("updates.download");a.add(a.body,download,-2);
     a.row(a.body,"查看更新说明","了解这一版有什么变化",R.drawable.s_book,
         ()->browse(StudyDesk.SITE+"guide.html#release-notes"));
+    a.body.getChildAt(a.body.getChildCount()-2).setTag("updates.notes");
   }
   void browse(String url) {
     if (BuildConfig.OPPO_OFFLINE) return;

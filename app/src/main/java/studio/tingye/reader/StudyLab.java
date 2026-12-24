@@ -293,7 +293,7 @@ final class StudyLab {
         drawRound(true);
         return;
       }
-      new android.app.AlertDialog.Builder(a)
+      new FeedbackDialog(a)
           .setMessage("「"+round.current().mode.label+"」还有题没做完。另开一组"+mode.label+"？")
           .setNegativeButton("先留着",null)
           .setPositiveButton("另开一组",(dialog,which)->{pronunciationRound=true;begin(mode);}).show();

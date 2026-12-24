@@ -372,6 +372,10 @@ function draw() {
     field.textContent=label;
     status.appendChild(field);
   }
+  if(window.Reader && Reader.offline && Reader.offline()){
+    const flag=document.createElement("span");flag.textContent="离线";
+    status.insertBefore(flag,status.lastElementChild);
+  }
   app.innerHTML =
     screen === "home"
       ? home()
@@ -679,12 +683,32 @@ function annotate(id, lesson) {
 async function load(id) {
   const response = await fetch(root(id) + "lesson.json");
   if (!response.ok) throw Error("lesson");
-  books.set(id, annotate(id, await response.json()));
+  const lesson=await response.json();
+  if(!Array.isArray(lesson.cues))throw Error("lesson");
+  if(!lesson.cues.length)return;
+  books.set(id, annotate(id, lesson));
 }
 window.imported = async (id) => {
   await load(id);
   openBook(id);
 };
+function classroomState(kind){
+  const retry=kind==="error";
+  masthead.innerHTML=header();
+  nav.className="tabs";
+  nav.innerHTML='<span class="local-state">本机课程</span>';
+  const title=retry?"课程未打开":kind==="empty"?"暂无课程":"正在读取课程";
+  const msg=retry?"请检查本机课程文件，再试一次。":kind==="empty"?"导入课程后可在这里听读。":"正在整理书架和复习记录。";
+  app.innerHTML='<section class="section"><h2>'+title+'</h2></section><p role="status">'+msg+'</p>';
+  if(kind!=="loading"){
+    const button=document.createElement("button");
+    button.textContent=retry?"重新读取":"导入课程";
+    button.onclick=()=>retry?location.reload():window.Reader && window.Reader.chooseBook();
+    app.appendChild(button);
+  }
+  document.querySelector("#status").textContent=title+"　·　词汐 "+(window.Reader?Reader.version():"");
+}
+classroomState("loading");
 (async () => {
   await load("demo");
   for (const id of JSON.parse(window.Reader && window.Reader.libraryIds() || "[]")) {
@@ -692,12 +716,13 @@ window.imported = async (id) => {
       await load(id);
     } catch (error) {}
   }
-  if (!books.has(bookId)) bookId = "demo";
-  if (!saved.started) {
+  if(!books.size)return classroomState("empty");
+  if (!books.has(bookId)) bookId = books.keys().next().value;
+  if (books.has("demo") && !saved.started) {
     addCard("demo", 0);
     addCard("demo", 1);
     saved.started = true;
     persist();
   }
   draw();
-})().catch(() => (app.textContent = "课程读取失败，请重新打开课堂听读。"));
+})().catch(() => classroomState("error"));

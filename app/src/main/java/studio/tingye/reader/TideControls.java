@@ -63,7 +63,7 @@ final class TideControls {
       t.setTextColor(tone(t.getCurrentTextColor()));
       t.setHintTextColor(muted);
       if(v instanceof EditText)t.setTextSize(14);
-      if(v instanceof EditText && v.getBackground()!=null)v.setBackground(rect(c,white,line,2));
+      if(v instanceof EditText && v.getBackground()!=null)v.setBackground(button(c,false,false));
     }
     if(v instanceof CompoundButton){
       CompoundButton toggle=(CompoundButton)v;

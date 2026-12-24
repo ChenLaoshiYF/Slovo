@@ -6,8 +6,8 @@ document.querySelectorAll("#screen-tabs button").forEach(button => {
     const i=Number(button.dataset.screen);
     document.querySelectorAll("#screen-tabs button").forEach(other=>other.setAttribute("aria-pressed",String(other===button)));
     const wide=document.querySelector("#device-wide"), phone=document.querySelector("#device-phone");
-    wide.src=i===2?"media/shelf-0144.png":"media/tablet-"+i+"-0144.png";wide.alt="平板横屏 · "+screenNames[i];
-    phone.src="media/phone-"+i+"-0144.png";phone.alt="手机竖屏 · "+screenNames[i];
+    wide.src=i===2?"media/shelf-0145.png":"media/tablet-"+i+"-0145.png";wide.alt="平板横屏 · "+screenNames[i];
+    phone.src="media/phone-"+i+"-0145.png";phone.alt="手机竖屏 · "+screenNames[i];
     wide.parentElement.href=wide.src;phone.parentElement.href=phone.src;
     document.querySelector("#screen-note").textContent=screenNames[i]+"页 · "+screenNotes[i];
   });

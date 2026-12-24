@@ -116,8 +116,11 @@ final class Voice {
 
   private void synthesize(String word) {
     String locale=word.matches("(?s).*[А-Яа-яЁё].*")?"ru":language.getLanguage();
-    offline.speak(word,rate,locale,()->android.widget.Toast.makeText(a,
-        "这次朗读未完成，请再点一次",android.widget.Toast.LENGTH_SHORT).show());
+    android.view.View owner=a instanceof WordActivity?((WordActivity)a).shell:null;
+    offline.speak(word,rate,locale,()->a.runOnUiThread(()->{
+      if(owner!=null && owner.isShown() && ((WordActivity)a).shell==owner)
+        ((WordActivity)a).tip("这次朗读未完成，请再点一次");
+    }));
   }
 
   void close() {

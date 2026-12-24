@@ -49,7 +49,7 @@ final class DailyGoal {
       public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
       public void onTextChanged(CharSequence s,int start,int before,int count) {}
       public void afterTextChanged(Editable text) {
-        if(amount.getError()!=null)amount.setError(null);
+
         for (int i=0;i<values.length;i++) chips[i].setSelected(text.toString().equals(Integer.toString(values[i])));
       }
     });
@@ -73,7 +73,7 @@ final class DailyGoal {
         try { value=Integer.parseInt(amount.getText().toString().trim()); }
         catch(NumberFormatException error) { value=-1; }
         if(value<0 || value>StudyStore.MAX_NEW_WORDS) {
-          amount.setError("请输入 0 到 "+StudyStore.MAX_NEW_WORDS);
+          WorkspaceState.invalid(amount,"请输入 0 到 "+StudyStore.MAX_NEW_WORDS);
           amount.requestFocus();
           return;
         }

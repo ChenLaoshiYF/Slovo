@@ -1,0 +1,13 @@
+
+.slovo-status,.slovo-notice,.slovo-reload,main .empty{
+ box-sizing:border-box;max-width:100%;color:#1f2328;background:#f4f5f6;
+ border:0;border-bottom:1px solid #c3c7cc;border-radius:0;box-shadow:none;
+ font:13px/20px system-ui,sans-serif;text-align:left;padding:8px 12px;overflow-wrap:anywhere
+}
+.slovo-notice:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.slovo-notice strong{color:#1f5fa8;font-size:14px;white-space:nowrap}
+.slovo-notice button,.slovo-reload{border:1px solid #c3c7cc;border-radius:2px;min-height:32px;color:#1f5fa8;background:white;padding:4px 12px}
+.slovo-notice button:active,.slovo-reload:active{background:#eceef0}
+[aria-disabled=true],button:disabled{cursor:not-allowed!important;color:#6b7280!important;border-color:#c3c7cc!important;background:#eceef0!important}
+:focus-visible{outline:2px solid #1f5fa8;outline-offset:1px}
+main .empty{grid-column:1/-1}

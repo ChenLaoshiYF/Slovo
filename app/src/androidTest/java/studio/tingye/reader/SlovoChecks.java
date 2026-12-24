@@ -21,6 +21,7 @@ public final class SlovoChecks extends Instrumentation {
     try {
       String suite=arguments.getString("suite","data");
       if(java.util.Arrays.asList("desk","packs","feed","ask","path","topics","polish","workbook","extras").contains(suite)){new DeskChecks(this).run(suite);require(true,suite);}
+      else if(java.util.Arrays.asList("states9","offline9","bars9").contains(suite)){new StateChecks(this).run(suite);require(true,suite);}
       else if(suite.equals("classroom")){new WorkbenchChecks(this).classroom();require(true,"classroom");}
       else if(suite.equals("screens")){new WorkbenchChecks(this).run();require(true,"screens");}
       else if(suite.equals("trail")){new TrailChecks(this).run();require(true,"trail");}

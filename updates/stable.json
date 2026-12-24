@@ -1,24 +1,24 @@
 {
   "package": "studio.tingye.reader",
-  "versionCode": 26,
-  "versionName": "0.14.4",
+  "versionCode": 27,
+  "versionName": "0.14.5",
   "minSdk": 26,
-  "notes": "闯关提示改在目录内显示，快速进入下一题时不再挡住检查键。小屏长词和例句自动换行，课堂听读支持按段定位，对话按角色保留草稿。请使用相同架构覆盖安装。",
+  "notes": "断网时底栏标记离线，查词、听读和闯关仍可用。新增查词重试，平板目录和属性栏可分别折叠。修复提示跨页残留。",
   "assets": {
     "arm64-v8a": {
-      "sha256": "c510fb8abe6a1eb1b2d7f5ba4bcb75130921ff6adeb75dddb45f46e8c744c5f8",
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.4/Slovo-ARM64.apk",
-      "size": 624020140
+      "sha256": "0dec16ce1a3df6a0e8a97d38bb113dba8258e3e14043294d2f0e8c227fe0ebd7",
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.5/Slovo-ARM64.apk",
+      "size": 624036524
     },
     "armeabi-v7a": {
-      "sha256": "8005728d366b5324ef6e35f72329de46113d0572956cef1888221efc0a8a1e7f",
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.4/Slovo-ARM32.apk",
-      "size": 612707008
+      "sha256": "3a01861bc8532e2e00448e26befdc8d24b8f9b550836d73674dd8d063a3ca11b",
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.5/Slovo-ARM32.apk",
+      "size": 612719296
     },
     "x86_64": {
-      "sha256": "d403de5d0cca41fb3898a171787092ef153ed6768dfb1692ed00980bb87f39da",
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.4/Slovo-x86_64.apk",
-      "size": 627653262
+      "sha256": "3b4e78f5312bcec4616c41fdc726804466f8c2116381b7d006395f31d5817fcb",
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.5/Slovo-x86_64.apk",
+      "size": 627665550
     }
   }
 }

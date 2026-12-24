@@ -146,6 +146,12 @@ public class ReaderActivity extends Activity {
   }
 
   class Bridge {
+    @JavascriptInterface public boolean offline(){
+      try{
+        android.net.ConnectivityManager cm=getSystemService(android.net.ConnectivityManager.class);
+        return cm!=null && cm.getActiveNetwork()==null;
+      }catch(SecurityException ignored){return false;}
+    }
     @JavascriptInterface public String version(){return BuildConfig.VERSION_NAME;}
     @JavascriptInterface
     public void tapFeedback() {

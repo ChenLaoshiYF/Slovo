@@ -57,10 +57,14 @@ final class AiPanel {
       a.add(a.body,a.txt("上次使用 "+tokens+" tokens",14,PaperActivity.muted,false),-2);
       a.gap(a.body,5);
     }
-    if(provider==CloudAi.Provider.DEEPSEEK && CloudAi.configured(prefs(),provider))
+    if(provider==CloudAi.Provider.DEEPSEEK && CloudAi.configured(prefs(),provider)){
       a.row(a.body,"查看余额","由 DeepSeek 返回",R.drawable.s_arrow,()->balance(provider));
-    if(!provider.dashboard.isEmpty())
+      a.body.getChildAt(a.body.getChildCount()-2).setTag("cloud.balance");
+    }
+    if(!provider.dashboard.isEmpty()){
       a.row(a.body,"用量控制台","查看服务商账单与额度",R.drawable.s_arrow,()->openDashboard(provider));
+      a.body.getChildAt(a.body.getChildCount()-2).setTag("cloud.dashboard");
+    }
     if(CloudAi.configured(prefs(),provider))
       a.row(a.body,"移除这把密钥","",R.drawable.s_close,()->new FeedbackDialog(a)
           .setTitle("移除 "+provider.title+" 的密钥？")
@@ -107,15 +111,15 @@ final class AiPanel {
     dialog.setOnShowListener(v->dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(view->{
       String key=field.getText().toString().trim();
       if(key.isEmpty() || key.matches(".*\\s.*")) {
-        field.setError("请输入有效的密钥");
+        WorkspaceState.invalid(field,"请输入有效的密钥");
         return;
       }
       String url="",modelName="";
       if(provider==CloudAi.Provider.CUSTOM) {
         try { url=CloudAi.checkedEndpoint(endpoint.getText().toString().trim()); }
-        catch(Exception invalid) { endpoint.setError("请输入 https:// 开头的兼容接口地址"); return; }
+        catch(Exception invalid) { WorkspaceState.invalid(endpoint,"请输入 https:// 开头的兼容接口地址"); return; }
         modelName=model.getText().toString().trim();
-        if(modelName.isEmpty()) { model.setError("请输入模型名"); return; }
+        if(modelName.isEmpty()) { WorkspaceState.invalid(model,"请输入模型名"); return; }
       }
       try {
         CloudAi.saveKey(prefs(),provider,key,url,modelName);
@@ -123,7 +127,7 @@ final class AiPanel {
         dialog.dismiss();
         a.show("ai_settings");
       } catch(Exception problem) {
-        field.setError("这台设备暂时无法保存密钥");
+        WorkspaceState.invalid(field,"这台设备暂时无法保存密钥");
       }
     }));
     dialog.show();
@@ -165,7 +169,8 @@ final class AiPanel {
     a.add(a.body,a.action("用手机翻译",0,true,()->translate(false)),-2);
     if (!BuildConfig.OPPO_OFFLINE) {
       a.gap(a.body,6);
-      a.add(a.body,a.action("用我的 API 翻译",0,false,()->translate(true)),-2);
+      android.view.View online=a.action("用我的 API 翻译",0,false,()->translate(true));
+      online.setTag("cloud.translate");a.add(a.body,online,-2);
       a.add(a.body,a.txt("使用 API 时，原句会发给所选服务商。",13,PaperActivity.muted,false),-2);
     }
     a.gap(a.body,16);
@@ -179,8 +184,9 @@ final class AiPanel {
   private void translate(boolean cloud) {
     if(translating || (cloud && BuildConfig.OPPO_OFFLINE))return;
     String input=source.getText().toString().trim();
-    if(input.isEmpty()) { source.setError("请先输入中文或俄语"); return; }
+    if(input.isEmpty()) { source.requestFocus();result.setText("请先输入中文或俄语。"); return; }
     CloudAi.Provider provider=CloudAi.selected(prefs());
+    if(cloud && a.feedback.offline()){result.setText("当前离线，请选择本地翻译。");return;}
     if(cloud && !CloudAi.configured(prefs(),provider)) {
       a.tip("请先填写 API 密钥");
       return;

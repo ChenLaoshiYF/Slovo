@@ -78,9 +78,7 @@ final class PocketNotebook {
     JSONArray saved = list("postcards");
     a.section("我的摘句", saved.length()+" 句");
     if (saved.length()==0) {
-      a.add(a.body,a.txt("遇到想留下的俄语，点明信片上的「收藏这句」。",16,a.ink,false),-2);
-      a.gap(a.body,12);
-      a.add(a.body,a.action("去读明信片",R.drawable.s_book,true,()->a.show("quotes")),-2);
+      a.feedback.inline(a.body,"empty","在明信片上点「收藏这句」，就能在这里重读。","去读明信片",()->a.show("quotes"));
     }
     for (int i=0;i<saved.length();i++) {
       JSONArray r=saved.optJSONArray(i);

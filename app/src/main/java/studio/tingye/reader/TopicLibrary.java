@@ -161,14 +161,15 @@ final class TopicLibrary {
   private interface Job<T>{ T run() throws Exception; }
   private <T> void read(Job<T> job,java.util.function.Consumer<T> done){
     int ticket=++generation;
-    TextView loading=a.txt("正在打开离线词库…",14,PaperActivity.muted,false);
+    LinearLayout loading=a.box(true);
+    a.feedback.inline(loading,"loading","正在打开离线词库…",null,null);
     a.add(a.body,loading,-2);
     a.io.execute(()->{
       try {
         T result=job.run();
         a.ui.post(()->{if(active(ticket)){a.body.removeView(loading);done.accept(result);}});
       } catch(Exception error){
-        a.ui.post(()->{if(active(ticket)){a.body.removeView(loading);a.fail(error);}});
+        a.ui.post(()->{if(active(ticket)){loading.removeAllViews();a.feedback.inline(loading,"error","词库未打开，请检查剩余空间。","重试",()->{a.body.removeView(loading);read(job,done);});}});
       }
     });
   }

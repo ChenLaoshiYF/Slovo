@@ -488,3 +488,6 @@ body {font-variant-numeric:tabular-nums}
 #app .cue.current-cue {border-left:2px solid var(--blue);}
 #app .cue {min-width:0;overflow-wrap:anywhere;}
 #app .cue .toolsbar{flex-wrap:wrap;}
+
+.local-state{display:block;font:13px/36px sans-serif;padding:0 12px;color:#1f2328}
+#app button:focus-visible{outline:1px solid #1f5fa8;outline-offset:-1px}

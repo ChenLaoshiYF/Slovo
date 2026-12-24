@@ -20,6 +20,7 @@ import org.json.*;
 public final class WordActivity extends PaperActivity {
   final ExecutorService io = Executors.newSingleThreadExecutor();
   final Handler ui = new Handler(Looper.getMainLooper());
+  final WorkspaceState feedback=new WorkspaceState(this);
   Lexicon lex;
   StudyStore data;
   Voice voice;
@@ -68,7 +69,7 @@ public final class WordActivity extends PaperActivity {
   @Override
   public void onCreate(Bundle state) {
     super.onCreate(state);
-    layout("", false, null, null);
+    layout("词汐", false, null, null);
     if (BuildConfig.OPPO_STORE && !getPreferences(0).getBoolean("oppoPrivacyAccepted", false)) {
       requestPrivacyConsent(state);
     } else {
@@ -106,6 +107,7 @@ public final class WordActivity extends PaperActivity {
   }
 
   private void startStudy(Bundle state) {
+    feedback.replace("loading","正在打开本机词库和学习记录。",null);
     if (state != null) {
       desk.restore(state);life.restore(state);contrasts.restore(state);
       topics.restore(state);
@@ -210,29 +212,19 @@ public final class WordActivity extends PaperActivity {
   }
 
   void fail(Throwable e) {
-    android.util.Log.e("Slovo", "Operation failed", e);
-    if (!isDestroyed())
-      new FeedbackDialog(this)
-          .setTitle("这次操作未完成")
-          .setMessage(e.getLocalizedMessage())
-          .setPositiveButton("返回", null)
-          .show();
+    if(isDestroyed()||isFinishing())return;
+    android.util.Log.e("Slovo","Operation failed",e);
+    if(data==null){
+      feedback.replace("error","本机词库未打开。请确认设备有可用空间后重试。",this::recreate);
+    }else if(body.getChildCount()==0){
+      feedback.showState("error");
+    }else{
+      feedback.notice("操作未完成，请重试。");
+    }
   }
 
-  void tip(String s) {
-    if (isFinishing() || isDestroyed() || shell == null || !shell.isAttachedToWindow()) return;
-    TextView label = txt(s, 14, white, false);
-    label.setBackground(surface(ink, 12, 0));
-    pad(label, 15, 9, 15, 9);
-    PopupWindow p = new PopupWindow(label, -2, -2, false);
-    p.setTouchable(false);
-    p.showAtLocation(shell, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, dp(85));
-    ui.postDelayed(
-        () -> {
-          if (p.isShowing()) p.dismiss();
-        },
-        1800);
-  }
+  void tip(String s) {feedback.notice(s);}
+  @Override void onContentAction(){feedback.clearNotice();}
 
   private boolean switchingTab;
   private long pageDrawnAt;
@@ -244,6 +236,7 @@ public final class WordActivity extends PaperActivity {
   @Override
   public void onBackPressed() {
     if(closeDirectory())return;
+    if(data==null){finish();return;}
     if(screen.equals("home") && historyOffset>=0) {
       backToCurrent();
       return;
@@ -291,6 +284,7 @@ public final class WordActivity extends PaperActivity {
 
   void show(String next) {
     if (data == null) return;
+    feedback.reset();
     if(next.equals("appearance"))next="settings";
     String from = screen;
     if(from.equals("desk"))desk.remember();
@@ -420,7 +414,13 @@ public final class WordActivity extends PaperActivity {
     }
     tabs(next, this::navigateTab);
     finishTheme(next);
+    feedback.refresh();
     if (next.equals("desk")) desk.resumeSearch();
+    LinearLayout owner=body;
+    owner.post(()->{
+      if(body==owner && owner.getChildCount()==0 && shell.findViewWithTag("state.page")==null
+          && !isDestroyed() && owner.isShown())feedback.showState("empty");
+    });
   }
 
   String listBook = "mine";
@@ -1197,7 +1197,7 @@ public final class WordActivity extends PaperActivity {
       translation.setMinimumHeight(dp(36));translation.setGravity(Gravity.CENTER_VERTICAL);
       touchAction(translation,()->{
         if(!getPreferences(0).getBoolean(LocalLanguageModel.ENABLED,false)){
-          new AlertDialog.Builder(this).setMessage("开启手机 AI 后，可以离线翻译这条例句。")
+          new FeedbackDialog(this).setMessage("开启手机 AI 后，可以离线翻译这条例句。")
               .setNegativeButton("取消",null).setPositiveButton("开启并翻译",(dialog,id)->{
                 getPreferences(0).edit().putBoolean(LocalLanguageModel.ENABLED,true).apply();
                 translateExample(ru,translation);
@@ -1430,7 +1430,7 @@ public final class WordActivity extends PaperActivity {
       body.getChildAt(i).setVisibility(q.isEmpty() ? View.VISIBLE : View.GONE);
     photoTools.setVisibility(q.isEmpty() ? View.VISIBLE : View.GONE);
     if (q.isEmpty()) {
-      if (scanning) { subhead(matches,"正在识别…"); return; }
+      if (scanning) { feedback.inline(matches,"loading","正在识别图片中的文字…",null,null); return; }
       if (!photoText.text.isEmpty()) {
         renderPhotoResult();
       } else {
@@ -1449,7 +1449,7 @@ public final class WordActivity extends PaperActivity {
       }
       return;
     }
-    add(matches, txt("正在查词…", 14, muted, false), 48);
+    feedback.inline(matches,"loading","正在查找本机词典…",null,null);
     ui.postDelayed(
         () -> {
           if (seq != searchGeneration || !screen.equals("search")) return;
@@ -1484,7 +1484,8 @@ public final class WordActivity extends PaperActivity {
                               && keys.add(saved.k)) found.add(saved.word());
                         }
                         matches.removeAllViews();
-                        subhead(matches, found.isEmpty() ? "没有查到释义" : "搜索结果");
+                        if(found.isEmpty())feedback.inline(matches,"empty","没有查到释义。试试原形或更短的关键词。",null,null);
+                        else subhead(matches,"搜索结果");
                         if (found.isEmpty()) {
                           List<Lexicon.Word> nearby = lex.closeSpellings(q);
                           if (!nearby.isEmpty()) {
@@ -1497,14 +1498,15 @@ public final class WordActivity extends PaperActivity {
                           row(matches, q, "听发音 · 补释义", R.drawable.s_plus,
                               () -> saveWords(Collections.emptyList(), Collections.singletonList(q)));
                         }
-                        if (found.isEmpty() && !q.matches("[А-Яа-яЁё -]{1,48}"))
-                          add(matches, txt("试试更短的关键词。", 14, muted, false), 48);
                         resultPage(found, 0);
                       });
                 } catch (Exception e) {
                   ui.post(
                       () -> {
-                        if (seq == searchGeneration) fail(e);
+                        if(seq==searchGeneration && screen.equals("search") && !isDestroyed()){
+                          matches.removeAllViews();
+                          feedback.inline(matches,"error","未能读取词典。搜索内容已保留。","重新查词",this::lookup);
+                        }
                       });
                 }
               });
@@ -1893,7 +1895,7 @@ public final class WordActivity extends PaperActivity {
                         }
                       }
                       if (all.isEmpty()) {
-                        if (!fields.isEmpty()) fields.values().iterator().next().setError("先填一个释义");
+                        if (!fields.isEmpty()) WorkspaceState.invalid(fields.values().iterator().next(),"先填一个释义");
                         return;
                       }
                       Lexicon.Book b = books.get(dest.getSelectedItemPosition());
@@ -2222,9 +2224,7 @@ public final class WordActivity extends PaperActivity {
     list.sort(Comparator.<StudyStore.Card>comparingLong(c->c.last).reversed().thenComparing(c->c.k));
     section("练习记录",list.size()+" 个词");
     if (list.isEmpty()) {
-      add(body, txt("练过的词会收在这里。", 15, muted, false), -2);
-      gap(body, 12);
-      add(body,action("去斩词",R.drawable.s_arrow,true,this::start),-2);
+      feedback.inline(body,"empty","练过的词会收在这里。","去斩词",this::start);
       return;
     }
     add(body,txt("熟练度是现在看到俄文时，算法估算你能想起词义的概率。",14,muted,false),-2);
@@ -2560,11 +2560,12 @@ public final class WordActivity extends PaperActivity {
   };
   void watchModelDownload(){ui.removeCallbacks(modelDownloads);ui.post(modelDownloads);}
   @Override protected void onStart(){
-    super.onStart();watchModelDownload();
+    super.onStart();feedback.start();watchModelDownload();
   }
   @Override
   protected void onStop() {
     ui.removeCallbacks(modelDownloads);
+    feedback.stop();
     onContentAction();
     super.onStop();
     if (voice != null) voice.stop();

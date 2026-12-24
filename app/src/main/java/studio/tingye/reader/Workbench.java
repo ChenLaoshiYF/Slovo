@@ -84,7 +84,13 @@ final class Workbench {
     cover.addView(pane,a.dp(200),-1);
     View border=new View(a);border.setBackgroundColor(line);
     FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(1,-1);lp.leftMargin=a.dp(200);
-    cover.addView(border,lp);a.stage.addView(cover,-1,-1);return cover;
+    cover.addView(border,lp);a.stage.addView(cover,-1,-1);
+    a.shell.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+    a.shell.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+    a.shell.clearFocus();
+    cover.setTag("directory.overlay");
+    pane.setFocusableInTouchMode(true);pane.requestFocus();
+    return cover;
   }
   private static void command(WordActivity a,int icon,String label,Runnable run){
     LinearLayout button=a.box(false);a.pad(button,8,0,8,0);a.sym(button,icon,ink,16);a.gap(button,4);
@@ -124,20 +130,47 @@ final class Workbench {
         lineItem(a,p,R.drawable.s_audio,"发音入门","",a::openPronunciation);
       }
       split(a,w,w.indexOfChild(a.sideScroll));
+      toggle(a,tree,w.getChildAt(1),"目录","tree");
+      toggle(a,a.sideScroll,w.getChildAt(w.indexOfChild(a.sideScroll)-1),"属性","properties");
     }
     a.rule(a.shell);
     LinearLayout status=a.box(false);status.setBackgroundColor(panel);
     TextView progress=cell(a,"",11,ink,false);progress.setTag("workbench.status");
     a.pad(progress,8,0,8,0);a.wide(status,progress);
     split(a,status,status.getChildCount());
+    TextView network=cell(a,"离线",11,ink,false);
+    network.setTag("workbench.offline");
+    network.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    a.pad(network,4,0,4,0);status.addView(network);
+    network.setVisibility(a.feedback.offline()?View.VISIBLE:View.GONE);
     TextView count=cell(a,"新词 "+a.data.todayNew()+"/"+a.data.goal,11,ink,false);
     count.setTag("workbench.goal");a.pad(count,8,0,8,0);status.addView(count);
     split(a,status,status.getChildCount());
     boolean compact=a.getResources().getConfiguration().screenWidthDp<360 ||
         a.getResources().getConfiguration().fontScale>1.15f;
     TextView version=cell(a,(compact?"v":"词汐 ")+BuildConfig.VERSION_NAME,11,muted,false);
+    version.setTag("workbench.version");
     a.pad(version,8,0,8,0);status.addView(version);a.add(a.shell,status,24);
     updateStatus(a,progress);
+  }
+  private static void toggle(WordActivity a,View pane,View separator,String name,String tag){
+    TextView button=a.txt("收起"+name,12,ink,false);
+    button.setGravity(Gravity.CENTER);button.setTag("toggle."+tag);
+    a.pad(button,8,0,8,0);
+    a.touchAction(button,()->{
+      boolean hide=pane.getVisibility()==View.VISIBLE;
+      if(hide && pane.hasFocus()){
+        pane.clearFocus();
+        if(!button.isInTouchMode())button.requestFocus();
+      }
+      pane.setVisibility(hide?View.GONE:View.VISIBLE);
+      separator.setVisibility(pane.getVisibility());
+      button.setText((hide?"展开":"收起")+name);
+      button.setSelected(hide);
+      button.setContentDescription(button.getText());
+    });
+    button.setContentDescription(button.getText());
+    a.gap(a.bar,8);a.bar.addView(button,-2,a.dp(32));
   }
   private static void updateStatus(WordActivity a,TextView t){
     String task=a.screen.equals("desk")?"已过关 "+a.getPreferences(0).getInt("course.completed",0)+"/36":a.header;

@@ -41,6 +41,7 @@ abstract class PaperActivity extends Activity {
     v.setFocusable(true);
     v.setOnClickListener(
         x -> {
+          if(!x.isEnabled())return;
           x.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
           onContentAction();
           action.run();
@@ -254,9 +255,10 @@ abstract class PaperActivity extends Activity {
       bar.addView(iconButton(R.drawable.s_back,"返回",backFn),dp(32),dp(32));gap(bar,8);
     } else if(!docked() && this instanceof WordActivity){
       bar.addView(iconButton(R.drawable.s_tree,"目录",()->{
-        if(!closeDirectory())directory=Workbench.drawer((WordActivity)this);
+        if(!closeDirectory() && ((WordActivity)this).data!=null)directory=Workbench.drawer((WordActivity)this);
       }),dp(32),dp(32));gap(bar,8);
     }
+    if(!back && !docked() && bar.getChildCount()>0)bar.getChildAt(0).setTag("directory.open");
     TextView heading=txt(name.equals("学习")?"学习工作台":name,19,ink,true);
     heading.setSingleLine();heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
     wide(bar,heading);
@@ -296,7 +298,12 @@ abstract class PaperActivity extends Activity {
   boolean docked(){return getResources().getConfiguration().screenWidthDp>=840;}
   boolean closeDirectory(){
     if(directory==null)return false;
-    stage.removeView(directory);directory=null;return true;
+    stage.removeView(directory);directory=null;
+    shell.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+    shell.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+    View trigger=bar.findViewWithTag("directory.open");
+    if(trigger!=null && !trigger.isInTouchMode())trigger.requestFocus();
+    return true;
   }
   void showTabs(boolean visible){if(nav!=null)nav.setVisibility(visible?View.VISIBLE:View.GONE);}
   void tabs(String current,java.util.function.Consumer<String> select){

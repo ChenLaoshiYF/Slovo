@@ -28,7 +28,7 @@ function turnStory(direction, update) {
     if (turn!==current)return;
     document.documentElement.classList.remove("turning-story","backward-turn");
     turn=null;
-  }).catch(()=>{});
+   }).catch(()=>{});
 }
 document.addEventListener("slovo-motion",()=>{if(turn)turn.skipTransition();});
 
@@ -66,12 +66,28 @@ function populate(feed) {
   openStory(new URLSearchParams(location.search).get("story"));
 }
 populate([]);
-fetch("readings.json").then(r=>r.ok?r.json():null).then(feed=>{
+async function updateReadings(){
+ if(!navigator.onLine)return;
+ const timer=setTimeout(()=>window.slovoState?.("loading","正在更新篇目，可先读下方短文。"),350);
+ const controller=new AbortController();
+ const cancel=setTimeout(()=>controller.abort(),8500);
+ try{
+  const r=await fetch("readings.json",{signal:controller.signal});
+  if(!r.ok)throw Error("feed");
+  const feed=await r.json();
+  if(feed?.version!==1||!Array.isArray(feed.items))throw Error("feed");
+  if(!feed.items.length){window.slovoState?.("empty","暂时没有新篇目。下方是本机读本。",updateReadings);return;}
+  window.slovoState?.(null);
   if(feed?.version===1 && Array.isArray(feed.items) && feed.items.some(v=>!articles.some(a=>a.id===v.id && a.title===v.title && a.ru===v.ru && a.zh===v.zh && a.note===v.note))) {
     const wasOpen=document.querySelector("#meaning").open;
     populate(feed.items);document.querySelector("#meaning").open=wasOpen;
   }
-}).catch(()=>{});
+ }catch{
+  window.slovoState?.("error","篇目更新失败，已保留下方读本。",updateReadings);
+ }finally{clearTimeout(timer);clearTimeout(cancel);}
+}
+addEventListener("online",updateReadings);
+updateReadings();
 document.querySelector("#next-story").onclick=()=>openStory(articles[(articles.findIndex(v=>v.id===active)+1)%articles.length].id,true);
 document.querySelector("#share-story").onclick=()=>{
   const url=new URL(location.href);url.searchParams.set("story",active);

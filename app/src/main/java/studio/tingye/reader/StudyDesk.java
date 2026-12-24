@@ -505,7 +505,11 @@ final class StudyDesk {
             row.setSelected(i==reading);row.setBackground(TideControls.navigation(a,true));
         }
         if (BuildConfig.OPPO_OFFLINE) return;
+        TextView hint=a.txt("当前离线，可继续阅读本机篇目。",13,PaperActivity.muted,false);
+        hint.setTag("network.note");a.add(list,hint,-2);
         button(list,fetching?"正在取新篇目…":"从词汐网站取新篇目",false,this::refresh);
+        View fetch=list.getChildAt(list.getChildCount()-1);
+        fetch.setTag("readings.fetch");fetch.setActivated(fetching);
         if(!feedStatus.isEmpty())text(list,feedStatus,14,PaperActivity.muted);
         if(!fetching && System.currentTimeMillis()-prefs().getLong("desk.feedAttempt",0)>86400000L)
             a.ui.post(()->{if(a.screen.equals("readings"))refresh();});
@@ -524,7 +528,7 @@ final class StudyDesk {
         throw last;
     }
     private void refresh(){
-        if(BuildConfig.OPPO_OFFLINE || fetching)return;
+        if(BuildConfig.OPPO_OFFLINE || fetching || a.feedback.offline())return;
         fetching=true;prefs().edit().putLong("desk.feedAttempt",System.currentTimeMillis()).apply();redraw();
         web.execute(()->{
             String status;

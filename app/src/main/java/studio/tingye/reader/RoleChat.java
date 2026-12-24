@@ -350,6 +350,9 @@ final class RoleChat {
           }).show();
       return;
     }
+    if(cloud() && a.feedback.offline()){
+      a.tip("当前离线。切换到手机 AI 后可继续对话。");return;
+    }
     Role chosen=role;
     boolean useCloud=cloud();
     CloudAi.Provider provider=CloudAi.selected(a.getPreferences(0));

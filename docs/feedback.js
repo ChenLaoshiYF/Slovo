@@ -15,6 +15,10 @@ function feedback() {
 form.addEventListener("input",event=>event.target.setCustomValidity?.(""));
 form.addEventListener("submit",event=>{
   event.preventDefault();
+  if(!navigator.onLine){
+    document.querySelector("#feedback-status").textContent="请先复制反馈，联网后再提交。";
+    return;
+  }
   const data=feedback();
   if(!data)return;
   const url=new URL("https://github.com/ChenLaoshiYF/Slovo/issues/new");

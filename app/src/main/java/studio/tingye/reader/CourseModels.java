@@ -101,6 +101,7 @@ final class CourseModels {
             if(installed){prefs(a).edit().putString("desk.model",p.id).apply();a.show("ai_settings");}
             else offer(a,p);
         });
+        if(!installed)a.body.getChildAt(a.body.getChildCount()-2).setTag("download."+p.id);
     }
     private static DownloadManager dm(Context c){return (DownloadManager)c.getSystemService(Context.DOWNLOAD_SERVICE);}
     private static String key(Pack p){return "desk.download."+p.id;}
@@ -133,6 +134,7 @@ final class CourseModels {
         prefs(a).edit().remove(key(p)).apply();return "下载未完成 · 点此重试";
     }
     private static void offer(WordActivity a,Pack p){
+        if(a.feedback.offline()){a.tip("下载模型需要联网，也可以从文件导入。");return;}
         String state=status(a,p);
         if(prefs(a).getLong(key(p),-1)>=0){a.tip(state);return;}
         new FeedbackDialog(a).setTitle("下载"+p.label+"？")

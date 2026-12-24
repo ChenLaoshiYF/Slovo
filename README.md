@@ -1,14 +1,14 @@
 # 词汐 · 安卓俄语学习
 
-[**安卓版 0.14.4**](https://github.com/ChenLaoshiYF/Slovo/releases/tag/v0.14.4) · [在线学习索引](https://chenlaoshiyf.github.io/Slovo/learn.html) · [安卓 8 手表试用版和 Apple、鸿蒙源码](https://github.com/ChenLaoshiYF/Slovo/releases/tag/v0.14.0)
+[**安卓版 0.14.5**](https://github.com/ChenLaoshiYF/Slovo/releases/tag/v0.14.5) · [在线学习索引](https://chenlaoshiyf.github.io/Slovo/learn.html) · [安卓 8 手表试用版和 Apple、鸿蒙源码](https://github.com/ChenLaoshiYF/Slovo/releases/tag/v0.14.0)
 
 用中文学俄语，从问候、点单、坐火车一路练到讲原因和商量计划。**[中文网站与安卓下载](https://chenlaoshiyf.github.io/Slovo/)**。
 
 **[安卓版 ARM64](https://github.com/ChenLaoshiYF/Slovo/releases/latest/download/Slovo-ARM64.apk)** · **[下载安卓安装包](https://github.com/ChenLaoshiYF/Slovo/releases/latest)** · [提交使用反馈](https://github.com/ChenLaoshiYF/Slovo/issues/new)
 
-**0.14.4**　城市读本可以逐句听读，课堂支持按段定位。不同角色分别保留对话草稿，窄屏上长俄语单词和场景例句自动换行。锁关和回练提示在关卡目录内显示，进入答题页时立即消失。
+**0.14.5**　离线可查词、听读和闯关。未联网时下载和云端翻译会置灰，失败提示可在当前页面处理。平板可分别折叠目录和属性。网站已缓存的栏目可离线阅读。
 
-![词汐横屏城市读本，含逐句朗读、译文与篇目](docs/media/tablet-5-0144.png)
+![词汐横屏城市读本，含逐句朗读、译文与篇目](docs/media/tablet-5-0145.png)
 
 - **背词**　21 个学习词库，内置 7,219 个词的录音，另带整句离线语音引擎。根据你的作答调整复习间隔。
 - **拍照查词**　识别中、英、俄文字。长按俄语看释义或听读音，选中的词可以加入词库。
@@ -70,7 +70,7 @@
 
 安卓界面使用 44 dp 工具栏、五项标签、学习区和固定状态栏。手机左上角打开目录，横屏宽度达到 840 dp 时常驻目录和详情栏。答题页显示关内进度，右栏显示题型说明。
 
-![平板词库](docs/media/shelf-0144.png)
+![平板词库](docs/media/shelf-0145.png)
 
 ## 学习助手和 AI
 
