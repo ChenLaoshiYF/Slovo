@@ -1,24 +1,24 @@
 {
   "package": "studio.tingye.reader",
-  "versionCode": 22,
-  "versionName": "0.14.1",
+  "versionCode": 23,
+  "versionName": "0.14.2",
   "minSdk": 26,
-  "notes": "闯关界面改用阶段地图，更新题目作答、错题重练和通关反馈。此版仅更新安卓手机和平板应用。请选择与你旧安装相同的架构覆盖安装；不要卸载或清除原应用数据。手表独立试用版与 Apple、鸿蒙开发源码见 v0.14.0。",
+  "notes": "新版采用灰阶学习工作台。平板分栏显示书目、分类和学习进度，答题时可查看本关进度和章节顺序。请用与旧版相同的架构覆盖安装，保留学习记录。",
   "assets": {
     "arm64-v8a": {
-      "sha256": "0e1b8550deb4cf72e51f942a3460135031ea88a9e3bc43645a55efb5218a032f",
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.1/Slovo-ARM64.apk",
-      "size": 624077492
+      "sha256": "77407e94f754cbe2f8fdfa718792ce9e2bc071e8f2141d3dedf274e75468b66d",
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.2/Slovo-ARM64.apk",
+      "size": 624007852
     },
     "armeabi-v7a": {
-      "sha256": "21a90cde27014c2ff7496db47861357016764a9e9a14d4353f7ee28addc5fb67",
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.1/Slovo-ARM32.apk",
-      "size": 612760264
+      "sha256": "b246f1b7ead91cfce4820b7aa91f3a0b45db074078ee253c2b98fc650fce4c38",
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.2/Slovo-ARM32.apk",
+      "size": 612694720
     },
     "x86_64": {
-      "sha256": "931e0ba120efa43b12dcfa1b1dcf68c2d9e8b4cd611c79bda27aee14555fa7ae",
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.1/Slovo-x86_64.apk",
-      "size": 627706518
+      "sha256": "adee53bccbdf94f4ce2d4a1143c798258e24e270a40ecf4cf1338cf368d127e5",
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.14.2/Slovo-x86_64.apk",
+      "size": 627640974
     }
   }
 }

@@ -27,7 +27,7 @@ final class DailyGoal {
     TextView[] chips = new TextView[values.length];
     EditText amount = new EditText(a);
     amount.setSingleLine();
-    amount.setTextSize(20);
+    amount.setTextSize(14);
     amount.setInputType(InputType.TYPE_CLASS_NUMBER);
     amount.setImeOptions(EditorInfo.IME_ACTION_DONE);
     amount.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8)});
@@ -39,7 +39,7 @@ final class DailyGoal {
       int value=values[i];
       TextView option=a.txt(Integer.toString(value),16,PaperActivity.ink,true);
       option.setGravity(Gravity.CENTER);
-      option.setMinimumHeight(a.dp(48));
+      option.setMinimumHeight(a.dp(36));
       a.click(option,PaperActivity.paper,12,0,()->amount.setText(Integer.toString(value)));
       if(i>0)a.gap(presets,4);
       a.wide(presets,option);

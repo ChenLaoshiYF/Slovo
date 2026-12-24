@@ -17,7 +17,6 @@ import org.json.*;
 public class ReaderActivity extends Activity {
   final String origin = "https://reader.invalid";
   WebView web;
-  SceneryPane scenery;
   MediaPlayer player;
   final android.os.Handler clock = new android.os.Handler(android.os.Looper.getMainLooper());
   File library;
@@ -28,24 +27,15 @@ public class ReaderActivity extends Activity {
     super.onCreate(state);
     library = new File(getFilesDir(), "lessons");
     library.mkdirs();
-    getWindow().setStatusBarColor(0xfff5f3ec);
-    getWindow().setNavigationBarColor(0xfff5f3ec);
+    getWindow().setStatusBarColor(PaperActivity.paper);
+    getWindow().setNavigationBarColor(PaperActivity.paper);
     getWindow()
         .getDecorView()
         .setSystemUiVisibility(
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
     web = new WebView(this);
-    FrameLayout layers = new FrameLayout(this);
-    scenery = new SceneryPane(this);
-    layers.addView(scenery,new FrameLayout.LayoutParams(-1,-1));
-    View headerArt=new View(this);
-    int headerHeight=Math.round(60*getResources().getDisplayMetrics().density);
-    layers.addView(headerArt,new FrameLayout.LayoutParams(-1,headerHeight));
-    scenery.bindGlass(headerArt,SceneryPane.HEADER);
-    web.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-    layers.addView(web,new FrameLayout.LayoutParams(-1,-1));
-    setContentView(layers);
-    chooseScenery("home");
+    web.setBackgroundColor(PaperActivity.paper);
+    setContentView(web);
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setDomStorageEnabled(true);
     web.getSettings().setAllowFileAccess(false);
@@ -105,16 +95,6 @@ public class ReaderActivity extends Activity {
       new FeedbackDialog(this).setMessage(message).setPositiveButton("关闭", null).show();
   }
 
-  private void chooseScenery(String page) {
-    int id = "lesson".equals(page) ? 4 : "review".equals(page) ? 2 : "terms".equals(page) ? 5 : 3;
-    android.content.SharedPreferences p = getSharedPreferences("WordActivity",MODE_PRIVATE);
-    int fixed=p.getInt(FieldArt.SCENE_PREF,-1);
-    android.os.PowerManager power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
-    boolean animate=android.animation.ValueAnimator.areAnimatorsEnabled() && !power.isPowerSaveMode();
-    scenery.scene(fixed>=0 && fixed<FieldArt.SCENES.length ? fixed : id,false,
-        animate,p.getBoolean(SceneryPane.CROSSFADE,false));
-  }
-
   void notifyJs(String code) {
     runOnUiThread(
         () -> {
@@ -166,14 +146,7 @@ public class ReaderActivity extends Activity {
   }
 
   class Bridge {
-    @JavascriptInterface public void scene(String page) {
-      runOnUiThread(() -> { if (!isDestroyed()) chooseScenery(page); });
-    }
-    @JavascriptInterface
-    public boolean motionEnabled() {
-      return android.animation.ValueAnimator.areAnimatorsEnabled();
-    }
-
+    @JavascriptInterface public String version(){return BuildConfig.VERSION_NAME;}
     @JavascriptInterface
     public void tapFeedback() {
       runOnUiThread(

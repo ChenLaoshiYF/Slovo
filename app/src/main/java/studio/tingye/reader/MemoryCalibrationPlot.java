@@ -30,7 +30,7 @@ final class MemoryCalibrationPlot extends View {
     c.drawLine(x1,y1,x2,y2,pen);
   }
   private void label(Canvas c,String text,float x,float y,Paint.Align align) {
-    pen.setStyle(Paint.Style.FILL);pen.setColor(0xff495e54);pen.setTextSize(11*type);pen.setTextAlign(align);
+    pen.setStyle(Paint.Style.FILL);pen.setColor(0xff1f2328);pen.setTextSize(11*type);pen.setTextAlign(align);
     c.drawText(text,x,y,pen);
   }
 
@@ -39,19 +39,19 @@ final class MemoryCalibrationPlot extends View {
     float left=pen.measureText("100%")+7*unit,right=getWidth()-12*unit,top=22*type,bottom=getHeight()-38*type;
     for(int i=0;i<=2;i++) {
       float f=i/2f,x=left+f*(right-left),y=bottom-f*(bottom-top);
-      line(c,left,y,right,y,0xffd9e3d9,.8f);
+      line(c,left,y,right,y,0xffc3c7cc,.8f);
       label(c,(i*50)+"%",left-5*unit,y+3*type,Paint.Align.RIGHT);
       label(c,(i*50)+"%",x,bottom+13*type,i==0?Paint.Align.LEFT:i==2?Paint.Align.RIGHT:Paint.Align.CENTER);
     }
-    pen.setPathEffect(dash);line(c,left,bottom,right,top,0xff74897f,1.25f);pen.setPathEffect(null);
+    pen.setPathEffect(dash);line(c,left,bottom,right,top,0xff6b7280,1.25f);pen.setPathEffect(null);
     label(c,"实际自评",left,12*type,Paint.Align.LEFT);
     label(c,"评分前预计",(left+right)/2,getHeight()-3*type,Paint.Align.CENTER);
     for(int i=0;i<count.length;i++) if(count[i]>0) {
       float x=left+(float)(predictions[i]/count[i])*(right-left);
       float y=bottom-(float)(observations[i]/count[i])*(bottom-top);
       float radius=(3.7f+3.5f*(float)Math.sqrt(count[i]/(double)max))*unit;
-      pen.setColor(0xffa35432);pen.setStyle(Paint.Style.FILL);c.drawCircle(x,y,radius,pen);
-      pen.setColor(0xfffafbf5);pen.setStrokeWidth(unit);pen.setStyle(Paint.Style.STROKE);c.drawCircle(x,y,radius,pen);
+      pen.setColor(0xff1f5fa8);pen.setStyle(Paint.Style.FILL);c.drawCircle(x,y,radius,pen);
+      pen.setColor(PaperActivity.white);pen.setStrokeWidth(unit);pen.setStyle(Paint.Style.STROKE);c.drawCircle(x,y,radius,pen);
     }
   }
 }

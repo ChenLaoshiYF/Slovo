@@ -98,7 +98,7 @@ final class MemoryPage {
 
   private LinearLayout panel() {
     LinearLayout card = a.box(true);
-    card.setBackground(a.surface(0xf4fafbf5,18,0x88596d61));
+    card.setBackground(a.surface(PaperActivity.panel,2,PaperActivity.line));
     a.pad(card,14,15,14,14); a.add(a.body,card,-2); return card;
   }
 
@@ -121,13 +121,13 @@ final class MemoryPage {
     for (int i=0;i<labels.length;i++) {
       if (i>0) a.gap(row,5);
       final int which=i;
-      TextView option=a.txt(labels[i],14,i==selected?PaperActivity.white:PaperActivity.ink,i==selected);
+      TextView option=a.txt(labels[i],14,i==selected?PaperActivity.blue:PaperActivity.ink,i==selected);
       option.setGravity(Gravity.CENTER);
       option.setSingleLine(true);
-      option.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+      option.setAutoSizeTextTypeUniformWithConfiguration(11,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
       a.glass(option,i==selected,()->pick.accept(which));
       a.pad(option,3,5,3,5); option.setSelected(i==selected);
-      row.addView(option,new LinearLayout.LayoutParams(0,a.dp(48),1));
+      row.addView(option,new LinearLayout.LayoutParams(0,a.dp(36),1));
     }
     a.add(a.body,row,-2);
   }
@@ -136,16 +136,16 @@ final class MemoryPage {
     text(container,title,16,PaperActivity.ink,true);
     a.gap(container,3); note(container,caption); a.gap(container,6);
     LinearLayout track=a.box(false);
-    track.setBackground(a.surface(0xffe2e7df,3,0));
+    track.setBackground(a.surface(PaperActivity.paper,3,0));
     track.setWeightSum(1f);
     View bar=new View(a);
-    bar.setBackground(a.surface(color,3,0));
+    bar.setBackgroundColor(a.blue);
     track.addView(bar,new LinearLayout.LayoutParams(0,-1,(float)Math.max(0,Math.min(1,amount))));
     a.add(container,track,4); a.gap(container,13);
   }
 
-  private static final int[] STUDY_COLORS = {0xff358369,0xffbd873d,0xffb65e45,0xff909992};
-  private static final int[] TREND_COLORS = {0xff778a91,0xff387d6d,0xff9a703c,0xff80607f};
+  private static final int[] STUDY_COLORS = {0xff1f5fa8,0xff6b7280,0xff1f2328,0xffc3c7cc};
+  private static final int[] TREND_COLORS = {0xff6b7280,0xff1f5fa8,0xff1f2328,0xff9ca3ab};
   private static final String[] WINDOWS = {"按日", "按周", "按月"};
   private static final int[] DURATIONS = {1,7,30,90};
 
@@ -328,7 +328,7 @@ final class MemoryPage {
     LinearLayout card=panel();
     TextView number=a.serif("",36,PaperActivity.blue);
     TextView selected=a.txt("",14,PaperActivity.muted,false);
-    TextView legend=a.txt("",13,0xff84462b,true);
+    TextView legend=a.txt("",13,PaperActivity.blue,true);
     a.add(card,number,-2); a.add(card,selected,-2);
     Runnable update=()->{
       number.setText(words.isEmpty()?"—":pct(value.unassisted[cursorDay]));
@@ -342,8 +342,8 @@ final class MemoryPage {
     int height=plotHeight(345,225,365);
     a.gap(card,4); a.add(card,chart,height);
     if (!words.isEmpty()) {
-      text(card,"━  你的预测",13,0xff206556,true);
-      text(card,"┄  新词基准",13,0xff526c82,true);
+      text(card,"━  你的预测",13,0xff1f5fa8,true);
+      text(card,"┄  新词基准",13,PaperActivity.muted,true);
     }
     if (compare && !words.isEmpty()) {
       a.add(card,legend,-2);
@@ -542,7 +542,7 @@ final class MemoryPage {
     a.gap(card,12);
     String[] bands={"预计低于 60%","预计 60% 至 80%","预计至少 80%"};
     for(int b=0;b<3;b++) if(n[b]>0)
-      meter(card,bands[b]+" · "+n[b]+" 次","预计 "+pct(p[b]/n[b])+"  ·  自评 "+pct(o[b]/n[b]),o[b]/n[b],0xffa75f3b);
+      meter(card,bands[b]+" · "+n[b]+" 次","预计 "+pct(p[b]/n[b])+"  ·  自评 "+pct(o[b]/n[b]),o[b]/n[b],PaperActivity.blue);
     note(card,"记住、模糊、忘记分别折算为 1、0.5、0。预测取自评分之前。");
     MemoryModel.Replay replay = new MemoryModel.Replay();
     try (Cursor reviews = a.data.getReadableDatabase().rawQuery(

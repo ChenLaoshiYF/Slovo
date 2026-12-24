@@ -76,8 +76,8 @@ final class CommonErrors {
       LinearLayout target=g<5?a.body:side;
       if(g==0||g==5)a.gap(target,10);
       LinearLayout button=a.box(false);button.setGravity(Gravity.CENTER_VERTICAL);
-      a.click(button,0x00ffffff,9,0,()->start(title,ids));button.setContentDescription(title);
-      a.pad(button,5,8,5,8);button.setMinimumHeight(a.dp(56));
+      a.click(button,0,9,0,()->start(title,ids));button.setContentDescription(title);
+      a.pad(button,5,8,5,8);button.setMinimumHeight(a.dp(40));
       TextView n=a.serif(String.format(Locale.ROOT,"%02d",g+1),17,PaperActivity.pigments[g%5]);
       button.addView(n,a.dp(36),-2);
       LinearLayout column=a.box(true);a.wide(button,column);
@@ -100,7 +100,7 @@ final class CommonErrors {
     while(first>0 && good.charAt(first-1)!=' ')first--;
     while(end<good.length() && good.charAt(end)!=' ')end++;
     SpannableString text=new SpannableString(good);
-    if(first<end)text.setSpan(new ForegroundColorSpan(0xff006149),first,end,33);
+    if(first<end)text.setSpan(new ForegroundColorSpan(PaperActivity.blue),first,end,33);
     return text;
   }
   private void question()throws JSONException{
@@ -114,10 +114,10 @@ final class CommonErrors {
       boolean right=(i==0)!=swapped;
       TextView line=a.serif(right?ru:wrong,19,PaperActivity.ink);
       line.setContentDescription(right?ru:wrong);
-      a.pad(line,15,12,15,12);line.setMinHeight(a.dp(56));a.gap(a.body,10);
-      if(choice<0)a.click(line,0xfafcfcf8,13,0x559caea6,()->select(right));
+      a.pad(line,15,12,15,12);line.setMinHeight(a.dp(40));a.gap(a.body,10);
+      if(choice<0)a.click(line,PaperActivity.white,13,PaperActivity.line,()->select(right));
       else{
-        line.setBackground(a.surface(right?0xffd6eddf:choice==0?0xfffbe4db:0xbaffffff,13,0));
+        line.setBackground(a.surface(right?PaperActivity.white:PaperActivity.paper,2,right?PaperActivity.blue:PaperActivity.line));
         if(right)line.setText(emphasize(ru,wrong));
         else line.setTextColor(PaperActivity.muted);
       }

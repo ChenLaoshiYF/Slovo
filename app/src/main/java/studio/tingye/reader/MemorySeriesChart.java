@@ -66,19 +66,17 @@ final class MemorySeriesChart extends View {
   @Override protected void onDraw(Canvas canvas) {
     float width = plot.width()/dates.length;
     paint.setStyle(Paint.Style.FILL);
-    paint.setColor(0x145c9e89);
-    SoftCorners.trace(highlight,x(selection)-width*.49f,plot.top,x(selection)+width*.49f,
-        plot.bottom+22*dp,5*dp);
-    canvas.drawPath(highlight,paint);
+    paint.setColor(0x141f5fa8);
+    canvas.drawRect(x(selection)-width*.49f,plot.top,x(selection)+width*.49f,plot.bottom+22*dp,paint);
     for (int i=0; i<=4; i++) {
       int count = ceiling*i/4;
-      paint.setColor(0xffd9e3d9);
+      paint.setColor(0xffc3c7cc);
       canvas.drawLine(plot.left,y(count),plot.right,y(count),paint);
-      text(canvas,Integer.toString(count),plot.left-4*dp,y(count)+4*dp,Paint.Align.RIGHT,0xff55665d);
+      text(canvas,Integer.toString(count),plot.left-4*dp,y(count)+4*dp,Paint.Align.RIGHT,0xff6b7280);
     }
     for (int i=0; i<dates.length; i++) {
       text(canvas,dates[i],x(i),plot.bottom+15*dp,Paint.Align.CENTER,
-          i==selection ? 0xff204e43 : 0xff596a5e);
+          i==selection ? 0xff1f5fa8 : 0xff6b7280);
     }
     for (int series=0; series<colors.length; series++) {
       paint.setColor(colors[series]);

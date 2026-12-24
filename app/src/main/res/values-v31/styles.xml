@@ -1,1 +1,12 @@
-<resources><style name="WordTheme" parent="@android:style/Theme.Material.Light.NoActionBar"><item name="android:windowBackground">#F5F3EC</item><item name="android:windowSplashScreenBackground">#F5F3EC</item><item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item><item name="android:colorAccent">#255651</item></style></resources>
+<resources>
+    <style name="WordTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#ECEEF0</item>
+        <item name="android:colorAccent">#1F5FA8</item>
+        <item name="android:colorControlActivated">#1F5FA8</item>
+        <item name="android:colorControlHighlight">#18000000</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:popupElevation">0dp</item>
+        <item name="android:windowSplashScreenBackground">#ECEEF0</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
+    </style>
+</resources>

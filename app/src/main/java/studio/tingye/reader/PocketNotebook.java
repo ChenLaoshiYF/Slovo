@@ -8,8 +8,6 @@ import org.json.*;
 /** Local reading history, bilingual keepsakes and scenery choices. */
 final class PocketNotebook {
   private final WordActivity a;
-  private static final int PHOTOS_PER_PAGE=12;
-  private int scenicPage;
   PocketNotebook(WordActivity activity) { a = activity; }
 
   private SharedPreferences prefs() { return a.getPreferences(0); }
@@ -100,65 +98,4 @@ final class PocketNotebook {
     }
   }
 
-  private void applyAppearance() {
-    int y=a.scroll.getScrollY();
-    a.show("appearance");
-    ScrollView view=a.scroll;
-    view.post(()->view.scrollTo(0,y));
-  }
-
-  void appearance() {
-    int selected=prefs().getInt(FieldArt.SCENE_PREF,-1);
-    if(selected>=FieldArt.SCENES.length) selected=-1;
-    a.section("背景", selected<0?"随页面变化":FieldArt.SCENE_LABELS[selected]);
-    a.add(a.body,a.action("随页面换景", selected<0?R.drawable.s_check:R.drawable.s_image,selected<0,()->{
-      prefs().edit().putInt(FieldArt.SCENE_PREF,-1).apply(); applyAppearance();
-    }),-2);
-    a.section("固定一处风景",FieldArt.SCENES.length+" 处俄罗斯实景");
-    int pageCount=(FieldArt.SCENES.length+PHOTOS_PER_PAGE-1)/PHOTOS_PER_PAGE;
-    LinearLayout paging=a.box(false);
-    View previous=a.action("上一组",0,false,()->turnScenery(-1));
-    View next=a.action("下一组",0,false,()->turnScenery(1));
-    previous.setEnabled(scenicPage>0);
-    next.setEnabled(scenicPage+1<pageCount);
-    TextView index=a.txt((scenicPage+1)+" / "+pageCount,14,a.muted,true);
-    index.setGravity(Gravity.CENTER);
-    a.wide(paging,previous);
-    paging.addView(index,a.dp(72),a.dp(48));
-    a.wide(paging,next);
-    a.add(a.body,paging,-2);
-    a.gap(a.body,9);
-    int first=scenicPage*PHOTOS_PER_PAGE;
-    int end=Math.min(first+PHOTOS_PER_PAGE,FieldArt.SCENES.length);
-    for (int i=first;i<end;i+=2) {
-      LinearLayout row=a.box(false);
-      for(int j=i;j<Math.min(i+2,end);j++) {
-        final int loc=j;
-        LinearLayout tile=a.box(true);
-        tile.setBackground(FieldArt.scenePreview(a.getResources(),loc));
-        a.pad(tile,10,12,10,10);
-        tile.setGravity(Gravity.BOTTOM); tile.setMinimumHeight(a.dp(95));
-        String name=FieldArt.SCENE_LABELS[j];
-        TextView t=a.txt(name+(j==selected?"　✓":""),14,a.white,true);
-        t.setShadowLayer(a.dp(3),0,1,0xff172b28); a.add(tile,t,-2);
-        tile.setContentDescription("选择风景 "+name); tile.setSelected(j==selected);
-        a.touchAction(tile,()->{ prefs().edit().putInt(FieldArt.SCENE_PREF,loc).apply(); applyAppearance(); });
-        tile.setFocusable(true);
-        if(j>i)a.gap(row,8);
-        a.wide(row,tile);
-      }
-      a.add(a.body,row,-2); a.gap(a.body,8);
-    }
-  }
-
-  void openAppearance() {
-    int selected=prefs().getInt(FieldArt.SCENE_PREF,-1);
-    scenicPage=selected>=0 && selected<FieldArt.SCENES.length?selected/PHOTOS_PER_PAGE:0;
-    a.show("appearance");
-  }
-
-  private void turnScenery(int offset) {
-    scenicPage+=offset;
-    a.show("appearance");
-  }
 }

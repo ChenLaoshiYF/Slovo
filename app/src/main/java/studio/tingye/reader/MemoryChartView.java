@@ -18,7 +18,7 @@ final class MemoryChartView extends View {
   private final float density, font;
   private final int last, slop;
   private final DashPathEffect dash;
-  private LinearGradient fill;
+
   private float downX, downY;
   private boolean dragging;
   private int selected;
@@ -64,7 +64,7 @@ final class MemoryChartView extends View {
     area.lineTo(plot.right, plot.bottom);
     area.lineTo(plot.left, plot.bottom);
     area.close();
-    fill = new LinearGradient(0, plot.top, 0, plot.bottom, 0x553e9b88, 0x043e9b88, Shader.TileMode.CLAMP);
+
   }
 
   private void stroke(int color, float width) {
@@ -74,7 +74,7 @@ final class MemoryChartView extends View {
   }
 
   private void label(Canvas canvas, String s, float x, float y, Paint.Align align) {
-    brush.setColor(0xff495e54); brush.setStyle(Paint.Style.FILL); brush.setTextAlign(align);
+    brush.setColor(0xff1f2328); brush.setStyle(Paint.Style.FILL); brush.setTextAlign(align);
     brush.setTextSize(11*font); brush.setShader(null); brush.setPathEffect(null);
     canvas.drawText(s,x,y,brush);
   }
@@ -83,12 +83,12 @@ final class MemoryChartView extends View {
     int divisions = getHeight()/density >= 300 ? 10 : 5;
     for (int n = 0; n <= divisions; n++) {
       float y = y(n / (double)divisions);
-      stroke(0xffd9e3d9, .8f); c.drawLine(plot.left,y,plot.right,y,brush);
+      stroke(0xffc3c7cc, .8f); c.drawLine(plot.left,y,plot.right,y,brush);
       label(c, n*100/divisions+"%",plot.left-5*density,y+3.5f*font,Paint.Align.RIGHT);
     }
     int tick = last==30 ? 5 : last==14 ? 2 : 1;
     for (int d=0; d<=last; d+=tick) {
-      stroke(0xffe2eae0,.65f);
+      stroke(0xffeceef0,.65f);
       c.drawLine(x(d),plot.top,x(d),plot.bottom,brush);
       label(c, d==0 ? "今" : d+"天", x(d), plot.bottom+18*font,
           d==0 ? Paint.Align.LEFT : d==last ? Paint.Align.RIGHT : Paint.Align.CENTER);
@@ -97,20 +97,20 @@ final class MemoryChartView extends View {
       label(c,"练过一个词就能看到曲线", plot.centerX(),plot.centerY(),Paint.Align.CENTER);
       return;
     }
-    brush.setStyle(Paint.Style.FILL); brush.setColor(-1); brush.setShader(fill);
+    brush.setStyle(Paint.Style.FILL); brush.setColor(0x101f5fa8);
     c.drawPath(area,brush);
-    stroke(0xff687d91, 1.7f); brush.setPathEffect(dash); c.drawPath(baseline,brush);
-    stroke(0xff206556, 2.6f); c.drawPath(solid,brush);
+    stroke(0xff6b7280, 1.7f); brush.setPathEffect(dash); c.drawPath(baseline,brush);
+    stroke(0xff1f5fa8, 2.6f); c.drawPath(solid,brush);
     brush.setStyle(Paint.Style.FILL);
     for (int d=0; d<=last; d++)
       c.drawCircle(x(d),y(values.unassisted[d]),(last<=14 ? 2.4f : 1.6f)*density,brush);
     if (compare) {
-      stroke(0xffa95834, 2.2f); brush.setPathEffect(dash); c.drawPath(alternative,brush);
+      stroke(0xff1f2328, 2.2f); brush.setPathEffect(dash); c.drawPath(alternative,brush);
     }
     float x = x(selected), y = y(values.unassisted[selected]);
-    stroke(0xaf426e60, 1); c.drawLine(x,plot.top,x,plot.bottom,brush);
-    brush.setStyle(Paint.Style.FILL); brush.setColor(0xfff9fbf6); c.drawCircle(x,y,5*density,brush);
-    brush.setColor(0xff206556); c.drawCircle(x,y,3.2f*density,brush);
+    stroke(0xaf1f5fa8, 1); c.drawLine(x,plot.top,x,plot.bottom,brush);
+    brush.setStyle(Paint.Style.FILL); brush.setColor(PaperActivity.white); c.drawCircle(x,y,5*density,brush);
+    brush.setColor(0xff1f5fa8); c.drawCircle(x,y,3.2f*density,brush);
   }
 
   private boolean select(int value) {

@@ -160,15 +160,6 @@ public final class WordActivity extends PaperActivity {
                   }
                   if (screen.equals("quiz") && !data.resumable()) screen = "home";
                   show(screen);
-                  io.execute(() -> {
-                    android.content.res.Resources res = getResources();
-                    for (int i = 0; i < Math.min(4, l.books.size()); i++)
-                      FieldArt.bitmap(res, coverResource(l.books.get(i)));
-                    for (int location : new int[] {3, 4}) {
-                      FieldArt.bitmap(res, FieldArt.LAND[location]);
-                      FieldArt.bitmap(res, FieldArt.MIST[location]);
-                    }
-                  });
                   shell.postOnAnimation(
                       () ->
                           shell.postOnAnimation(
@@ -243,8 +234,6 @@ public final class WordActivity extends PaperActivity {
         1800);
   }
 
-  private View riverPhoto;
-  private PhotoTransition riverMotion;
   private boolean switchingTab;
   private long pageDrawnAt;
 
@@ -254,6 +243,7 @@ public final class WordActivity extends PaperActivity {
   }
   @Override
   public void onBackPressed() {
+    if(closeDirectory())return;
     if(screen.equals("home") && historyOffset>=0) {
       backToCurrent();
       return;
@@ -276,7 +266,6 @@ public final class WordActivity extends PaperActivity {
         destination.post(() -> destination.scrollTo(0, y));
     }
     else if (screen.equals("updates")) show("settings");
-    else if (screen.equals("appearance")) show("settings");
     else if (screen.equals("reminder_settings")) show("settings");
     else if (screen.equals("keepsakes")) show("quotes");
     else if (screen.equals("lab")) { if (!lab.back()) show(labFrom); }
@@ -302,6 +291,7 @@ public final class WordActivity extends PaperActivity {
 
   void show(String next) {
     if (data == null) return;
+    if(next.equals("appearance"))next="settings";
     String from = screen;
     if(from.equals("desk"))desk.remember();
     if (from.equals("role_chat") && !from.equals(next)) roleChat.leave();
@@ -317,15 +307,9 @@ public final class WordActivity extends PaperActivity {
     if (voice != null) voice.stop();
     searchGeneration++;
     if (next.equals("quiz") || next.equals("done")) next = "home";
-    boolean acrossRiver = (from.equals("atlas") && next.equals("portrait"))
-        || (from.equals("portrait") && next.equals("atlas"));
-    if (acrossRiver && riverMotion == null) riverMotion = new PhotoTransition(stage);
-    RectF oldRiver = acrossRiver ? riverMotion.capture(riverPhoto) : null;
-    if (riverMotion != null) riverMotion.cancel();
     pageDrawnAt = SystemClock.elapsedRealtime();
-    riverPhoto = null;
     screen = next;
-    place = Math.floorMod(Calendar.getInstance().get(Calendar.DAY_OF_YEAR), FieldArt.LAND.length);
+    place = Math.floorMod(Calendar.getInstance().get(Calendar.DAY_OF_YEAR), 6);
     if (screen.equals("portrait") || screen.equals("atlas")) place = 4;
     boolean sub =
         (StudyDesk.module(next)>=0 || next.equals("role_chat")) || next.equals("detail")
@@ -333,7 +317,7 @@ public final class WordActivity extends PaperActivity {
             || next.equals("errors") || next.equals("life") || next.equals("library") || next.equals("bookwords")
             || next.equals("portrait")
             || next.equals("quotes")
-            || next.equals("lab") || next.equals("memory") || next.equals("appearance") || next.equals("keepsakes")
+            || next.equals("lab") || next.equals("memory") || next.equals("keepsakes")
             || next.equals("credits") || next.equals("assistant") || next.equals("reminder_settings")
             || next.equals("updates") || next.equals("recent")
             || next.startsWith("ai_");
@@ -366,25 +350,23 @@ public final class WordActivity extends PaperActivity {
     if (next.equals("updates")) name="应用更新";
     if (next.equals("recent")) name="最近练过";
     if (next.equals("memory")) name = "记忆曲线";
-    if (next.equals("appearance")) name = "风景与动效";
     if (next.equals("keepsakes")) name = "收藏的明信片";
     photoFooter = null;
     answerPanel = answerDock = null; wordFace = null;
     layout(name, sub, this::onBackPressed, next.equals("search") ? this::photoMenu : null);
-    if (next.equals("atlas"))
-      bar.addView(iconButton(R.drawable.s_gear, "设置", () -> show("settings")), dp(48), dp(48));
+
     if (next.equals("home")) {
       TextView daily = txt(data.goal==0?"只复习":data.goal+" 词/日",14,blue,true);
       daily.setGravity(Gravity.CENTER);
       daily.setContentDescription("调整每日新词");
       click(daily,paper,9,0,this::openGoal);
       pad(daily,9,0,9,0);
-      bar.addView(daily,-2,dp(48));
+      bar.addView(daily,-2,dp(32));gap(bar,8);
       TextView change = txt("换词库", 14, blue, true);
       change.setGravity(Gravity.CENTER);
       click(change, paper, 9, 0, () -> show("shelf"));
       pad(change, 10, 0, 10, 0);
-      bar.addView(change, -2, dp(48));
+      bar.addView(change, -2, dp(32));
     }
     switch (next) {
       case "desk": desk.home(); break;
@@ -399,7 +381,6 @@ public final class WordActivity extends PaperActivity {
       case "memory":
         if (memory == null) memory = new MemoryPage(this);
         memory.render(); break;
-      case "appearance": notebook.appearance(); break;
       case "assistant": assistant.render(); break;
       case "reminder_settings": assistant.settings(); break;
       case "ai_settings": ai.settings(); break;
@@ -437,12 +418,9 @@ public final class WordActivity extends PaperActivity {
       default:
         home();
     }
-    if (!sub) tabs(next, this::navigateTab);
+    tabs(next, this::navigateTab);
     finishTheme(next);
     if (next.equals("desk")) desk.resumeSearch();
-    if (oldRiver != null) riverMotion.move(oldRiver, riverPhoto);
-    else if (hadPage && !from.equals(next)) arrive(scroll,160);
-
   }
 
   String listBook = "mine";
@@ -519,7 +497,7 @@ public final class WordActivity extends PaperActivity {
 
   private void reviewHistory(StudyStore.PreviousReview review) {
     LinearLayout top=box(false);
-    top.addView(previousButton(),dp(48),dp(48));
+    top.addView(previousButton(),dp(36),dp(36));
     gap(top,10);
     wide(top,txt("刚才练过的词",16,muted,true));
     add(body,top,-2);
@@ -541,34 +519,7 @@ public final class WordActivity extends PaperActivity {
   }
 
   void settings() {
-    gap(body, 20);
-    LinearLayout brand = box(false);
-    landscape(brand, 0, FieldArt.LIGHT, 14);
-    pad(brand, 15, 14, 12, 14);
-    ImageView logo = new ImageView(this) {
-      private final Path contour=new Path();
-      @Override protected void onSizeChanged(int w,int h,int oldW,int oldH) {
-        super.onSizeChanged(w,h,oldW,oldH);
-        SoftCorners.trace(contour,0,0,w,h,dp(18));
-      }
-      @Override protected void onDraw(Canvas canvas) {
-        int save=canvas.save();
-        canvas.clipPath(contour);
-        super.onDraw(canvas);
-        canvas.restoreToCount(save);
-      }
-    };
-    logo.setImageResource(R.drawable.slovo_mark);
-    logo.setContentDescription("词汐应用图标");
-    logo.setBackground(surface(0xfff8f6ef, 18, 0));
-    brand.addView(logo, dp(76), dp(76));
-    gap(brand, 16);
-    LinearLayout text = box(true);
-    add(text, txt("词汐", 25, ink, true), -2);
-    gap(text, 4);
-    add(text, txt("俄语背词  ·  " + BuildConfig.VERSION_NAME, 14, muted, false), -2);
-    wide(brand, text);
-    add(body, brand, -2);
+    Workbench.band(this,body,"词汐   /   俄语学习",BuildConfig.VERSION_NAME);
     section("学习", "");
     row(
         body,
@@ -577,13 +528,11 @@ public final class WordActivity extends PaperActivity {
         R.drawable.s_options,
         this::openGoal);
     row(body,"学习提醒",assistant.sourceLabel(),R.drawable.s_orb,()->show("reminder_settings"));
-    row(body, "风景与动效", "随页面和词卡换景，或固定一处实景", R.drawable.s_image, notebook::openAppearance);
-    section("画质", "");
-    settingSwitch("风景柔光","在淡入淡出上加一层短暂的柔光",SceneryPane.CROSSFADE);
+    section("学习记录与显示","");
     settingSwitch("暂停对话学习记录","只在本机保留每轮练习的词和任务，用来调整荐词和粒子像","pauseChatLearning");
     row(body,"清空对话学习记录","保留原有背词进度",R.drawable.s_book,()->new FeedbackDialog(this).setTitle("清空对话学习记录？")
       .setNegativeButton("取消",null).setPositiveButton("清空",(d,i)->{io.execute(()->{data.clearChat();ui.post(()->tip("已清空"));});}).show());
-    settingSwitch("粒子高画质","提高个人粒子像的密度、清晰度和帧率",ParticlePortrait.HIGH_QUALITY);
+    settingSwitch("粒子高画质","提高学习分布图的采样密度与清晰度",ParticlePortrait.HIGH_QUALITY);
     section("扩展", "");
     row(body,"AI 与翻译",BuildConfig.OPPO_OFFLINE?"手机模型与本地翻译":"手机模型与自带密钥",R.drawable.s_gear,()->openAiSettings("settings"));
     row(
@@ -752,14 +701,14 @@ public final class WordActivity extends PaperActivity {
     wide(row,text);
     Switch toggle=new Switch(this);
     toggle.setContentDescription(name);
-    toggle.setMinHeight(dp(48));
+    toggle.setMinHeight(dp(36));
     toggle.setChecked(getPreferences(0).getBoolean(key,false));
     toggle.setOnCheckedChangeListener((button, checked)->{
       getPreferences(0).edit().putBoolean(key,checked).apply();
       if(key.equals(LocalLanguageModel.ENABLED) && !checked) LocalLanguageModel.stop();
       button.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
     });
-    row.addView(toggle,dp(53),dp(48));
+    row.addView(toggle,dp(53),dp(36));
     touchAction(row,toggle::toggle);
     add(body,row,-2);
     rule(body);
@@ -769,11 +718,7 @@ public final class WordActivity extends PaperActivity {
     Lexicon.Book book = lex.book(listBook);
     gap(body, 12);
     LinearLayout bookHeader = box(false);
-    ImageView edition = new ImageView(this);
-    edition.setScaleType(ImageView.ScaleType.FIT_CENTER);
-    edition.setImageBitmap(FieldArt.bitmap(getResources(), coverResource(book)));
-    bookHeader.addView(edition, dp(65), dp(89));
-    gap(bookHeader, 14);
+    sym(bookHeader,R.drawable.s_book,ink,16);gap(bookHeader,8);
     wide(bookHeader, txt(book.sub + "　·　" + book.words.size() + " 词", 15, ink, true));
     add(body, bookHeader, -2);
     gap(body, 9);
@@ -783,9 +728,9 @@ public final class WordActivity extends PaperActivity {
       return;
     }
     EditText filter = new EditText(this);
-    filter.setHint("在这本词库中找词"); filter.setSingleLine(); filter.setTextSize(16);
+    filter.setHint("在这本词库中找词"); filter.setSingleLine(); filter.setTextSize(14);
     filter.setText(bookQuery); filter.setSelection(bookQuery.length());
-    add(body,filter,52); gap(body,7);
+    add(body,filter,36); gap(body,7);
     LinearLayout controls = box(false), list = box(true);
     String[] filters = {"全部","待复习","未学"};
     for (int i=0; i<filters.length; i++) {
@@ -852,17 +797,16 @@ public final class WordActivity extends PaperActivity {
   }
 
   void shelf() {
-    gap(body, 14);
-    add(body, txt("今天", 15, muted, true), -2);
-    gap(body, 7);
+    LinearLayout categories=secondary();
+    Workbench.band(this,categories,"今日任务","");
     LinearLayout counts = box(false);
-    landscape(counts, place, FieldArt.LIGHT, 14);
+    counts.setBackground(surface(panel,2,line));
     pad(counts, 5, 12, 5, 12);
     metric(counts, "待复习", data.due());
     metric(counts, "待学新词", data.newRemaining());
     metric(counts, "已练过", data.todayCount());
-    add(body, counts, -2);
-    LinearLayout booksPane=secondary();
+    add(categories,counts,-2);
+    LinearLayout booksPane=body;
     section(booksPane,"我的词库", (lex.books.size()-1) + " 册 · 分级词表");
     String[] groups = {"", "travel", "university", "modern", "school", "four", "six", "mine", "exam_practice"};
     String[] labels = {"全部系列", "走遍俄罗斯", "东方大学俄语", "新一代大学俄语", "中学与高考",
@@ -871,9 +815,9 @@ public final class WordActivity extends PaperActivity {
     picker.setContentDescription("按系列找书");
     picker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, labels));
     picker.setSelection(shelfSeries);
-    add(booksPane, picker, 50);
+    add(booksPane, picker, 36);
     LinearLayout catalog = box(true);
-    if(tablet())row(body,"继续斩词",lex.book(data.plan).title,R.drawable.s_book,()->show("home"));
+    if(docked())row(categories,"继续斩词",lex.book(data.plan).title,R.drawable.s_book,()->show("home"));
     add(booksPane,catalog,-2);
     shelfBooks(catalog, groups[shelfSeries], groups, labels);
     picker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
@@ -885,7 +829,7 @@ public final class WordActivity extends PaperActivity {
       }
       @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
     });
-    topics.shelf(booksPane);
+    topics.shelf(categories);
   }
 
   private int shelfSeries;
@@ -895,69 +839,25 @@ public final class WordActivity extends PaperActivity {
     show("shelf");
   }
 
-  private int coverResource(Lexicon.Book book) {
-    int resource = getResources().getIdentifier(book.cover, "drawable", getPackageName());
-    return resource == 0 ? R.drawable.book_mine : resource;
-  }
-
   private void shelfBooks(LinearLayout catalog, String series, String[] groups, String[] labels) {
     catalog.removeAllViews();
     String previous = "";
-    int width=getResources().getConfiguration().screenWidthDp;
-    int paneWidth=width>=840?(width-72)/2:width-40;
-    int columns=Math.max(1,Math.min(4,paneWidth/250));
-    LinearLayout shelfRow=null;int inRow=0;
     for (Lexicon.Book b : lex.books) {
       if (!series.isEmpty() && !b.series.equals(series)) continue;
       if (!b.series.equals(previous)) {
         int index = java.util.Arrays.asList(groups).indexOf(b.series);
         if (index > 0) section(catalog, labels[index], "");
-        previous = b.series;inRow=0;
+        previous=b.series;
       }
-      LinearLayout r = box(false);
-      click(r, columns==1?paper:0xfff5f5ee, columns==1?3:14, columns==1?0:0x5595a89c, () -> choose(b));
-      pad(r, 11, 9, 11, 9);
-      ImageView cover = new ImageView(this);
-      cover.setImageBitmap(FieldArt.bitmap(getResources(), coverResource(b)));
-      cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
-      cover.setContentDescription(b.reference);
-      r.addView(cover, dp(60), dp(82));
-      gap(r, 13);
-      LinearLayout t = box(true);
-      add(t, txt(b.title, 18, ink, true), -2);
-      gap(t, 4);
-      add(t, txt(b.sub, 13, muted, false), -2);
-      gap(t, 3);
       int learned = 0;
       for (String k : b.words) {
         StudyStore.Card c = data.cards.get(k);
         if (c != null && c.seen > 0) learned++;
       }
-      add(
-          t,
-          txt(
-              learned + " / " + b.words.size() + " 词" + (data.plan.equals(b.k) ? "   ·   在学" : ""),
-              12,
-              blue,
-              true),
-          -2);
-      if (data.plan.equals(b.k) && !b.words.isEmpty()) {
-        gap(t, 5);
-        ProgressBar track = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        track.setMax(b.words.size());
-        track.setProgress(learned);
-        track.setProgressTintList(android.content.res.ColorStateList.valueOf(blue));
-        add(t, track, 4);
-      }
-      wide(r, t);
-      sym(r, R.drawable.s_arrow, muted, 15);
-      if(columns==1){add(catalog,r,-2);rule(catalog);}
-      else{
-        if(inRow==0){shelfRow=box(false);shelfRow.setWeightSum(columns);add(catalog,shelfRow,-2);gap(catalog,8);}
-        LinearLayout.LayoutParams tile=new LinearLayout.LayoutParams(0,-1,1);
-        tile.setMargins(dp(3),0,dp(3),0);shelfRow.addView(r,tile);
-        inRow=(inRow+1)%columns;
-      }
+      boolean current=data.plan.equals(b.k);
+      LinearLayout item=Workbench.lineItem(this,catalog,current?R.drawable.s_arrow:R.drawable.s_book,
+          b.title,(current?"在学   ":"")+learned+" / "+b.words.size()+" 词",()->choose(b));
+      item.setSelected(current);item.setTooltipText(b.sub);
     }
   }
 
@@ -965,7 +865,7 @@ public final class WordActivity extends PaperActivity {
     LinearLayout wrap = box(true);
     pad(wrap, 22, 8, 22, 5);
     if (!b.k.equals("mine")) {
-      add(wrap, txt("封面参考书 · " + b.reference, 14, ink, false), -2);
+      add(wrap, txt("参考书 · " + b.reference, 14, ink, false), -2);
       gap(wrap, 5);
     }
     add(wrap, txt(b.sub + "  ·  " + b.words.size() + " 词", 14, muted, false), -2);
@@ -1050,7 +950,7 @@ public final class WordActivity extends PaperActivity {
     int index = data.session.index, total = data.session.queue.size();
     boolean compactHeight = getResources().getConfiguration().screenHeightDp < 640;
     LinearLayout meta = box(false);
-    meta.addView(previousButton(),dp(48),dp(48));
+    meta.addView(previousButton(),dp(36),dp(36));
     gap(meta,8);
     wide(meta, txt(lex.book(data.plan).title, 14, muted, true));
     meta.addView(txt((index + 1) + " / " + total, 14, blue, true));
@@ -1060,7 +960,7 @@ public final class WordActivity extends PaperActivity {
     ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
     progress.setMax(total);
     progress.setProgress(advance ? index : index + 1);
-    if (advance) progress.setProgress(index + 1, android.animation.ValueAnimator.areAnimatorsEnabled());
+    if (advance) progress.setProgress(index+1);
     progress.setProgressTintList(android.content.res.ColorStateList.valueOf(blue));
     add(body, progress, 5);
     gap(body, compactHeight ? 10 : 16);
@@ -1069,34 +969,31 @@ public final class WordActivity extends PaperActivity {
     String stressed = hint == null ? w.ru : hint.optString("stress", w.ru);
     LinearLayout card = box(true);
     scenicCard(card);
-    pad(card, 18, 12, 16, 16);
+    pad(card,12,4,12,8);
     LinearLayout head = box(false);
     String kind=rec==null||rec.seen==0?"新词":"复习";
     TextView part=txt(w.pos.isEmpty()?kind:kind+"  ·  "+w.pos,14,white,true);
-    part.setShadowLayer(dp(3),0,1,0xff102720);
+
     head.setGravity(Gravity.CENTER_VERTICAL);wide(head,part);
     ImageButton sound = new ImageButton(this);
     sound.setImageResource(R.drawable.s_audio);
     sound.setContentDescription("听发音");
-    pad(sound, 12, 12, 12, 12);
-    sound.setColorFilter(white);
+    pad(sound,8,8,8,8);
+    sound.setColorFilter(ink);
     glass(sound, true, () -> voice.play(w.ru));
-    head.addView(sound, dp(48), dp(48));
+    head.addView(sound, dp(36), dp(36));
     add(card, head, -2);
-    gap(card, compactHeight ? 10 : 18);
+    rule(card);gap(card,8);
     TextView word = serif(stressed, w.ru.length() > 14 ? 30 : w.ru.length() > 10 ? 36 : 46, white);
-    word.setGravity(Gravity.CENTER);
+    word.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
     word.setMaxLines(2);
-    word.setAutoSizeTextTypeUniformWithConfiguration(18,
-        w.ru.length()>14?32:w.ru.length()>10?38:46,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-    word.setShadowLayer(dp(3), 0, 1, 0xaa102720);
     word.setContentDescription(w.ru);
     add(card,word,-2);
     phonetics(card,w.k,white);
     gap(card,compactHeight?9:16);
-    TextView cue=txt("点词卡看释义",13,white,false);cue.setGravity(Gravity.CENTER);
-    cue.setShadowLayer(dp(3),0,1,0xff102720);cue.setTag("review.revealHint");add(card,cue,-2);
-    if(tablet())card.setMinimumHeight(dp(compactHeight?184:212));
+    TextView cue=txt("点词卡看释义",13,white,false);cue.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+    cue.setTag("review.revealHint");add(card,cue,-2);
+
     add(body, card, -2);
     if (advance) arrive(card, 160);
     answerPanel = box(true);
@@ -1106,18 +1003,41 @@ public final class WordActivity extends PaperActivity {
     wordFace = card;
     touchAction(card, () -> { if (answer == -1) reveal(4); });
     renderAnswer(w, rec, hint);
+    reviewLedger(w);
+  }
+
+  private void reviewLedger(Lexicon.Word current) {
+    gap(body,12);
+    Workbench.band(this,body,"今日进度","新词 "+data.todayNew()+" / "+data.goal);
+    Workbench.lineItem(this,body,0,"待复习",data.due()+" 词",null);
+    Workbench.lineItem(this,body,0,"待学新词",data.newRemaining()+" 词",null);
+    List<StudyStore.PreviousReview> history=data.reviewRows(0,5);
+    boolean available=false;
+    for(StudyStore.PreviousReview item:history)if(item!=null && !item.word.k.equals(current.k)){available=true;break;}
+    if(!available)return;
+    gap(body,12);
+    Workbench.band(this,body,"刚才练过的词","作答    /    预计熟练度");
+    long now=System.currentTimeMillis();
+    String[] ratings={"忘记","模糊","认识"};
+    for(int i=0;i<history.size();i++){
+      StudyStore.PreviousReview item=history.get(i);
+      if(item==null || item.word.k.equals(current.k))continue;
+      StudyStore.Card card=data.cards.get(item.word.k);
+      String score=card==null?"—":MemoryForecast.percent(MemoryForecast.probability(card,now));
+      int offset=i;
+      String last=item.grade>=0&&item.grade<3?ratings[item.grade]:"—";
+      Workbench.lineItem(this,body,R.drawable.s_clock,item.word.ru,last+"    /    "+score,
+          ()->{historyOffset=offset;show("home");}).setTag("review.previous."+offset);
+    }
   }
 
   private void renderAnswer(Lexicon.Word w, StudyStore.Card rec, JSONObject hint) {
     LinearLayout buttons = answerDock;
     wordFace.setClickable(answer == -1);
-    wordFace.findViewWithTag("review.revealHint").setVisibility(answer==-1?View.VISIBLE:View.INVISIBLE);
+    wordFace.findViewWithTag("review.revealHint").setVisibility(answer==-1?View.VISIBLE:View.GONE);
     if (answer == -1) {
       if(getResources().getConfiguration().screenWidthDp>=840){
-        section(answerPanel,"今天的练习","");
-        LinearLayout summary=box(false);pad(summary,0,5,0,10);
-        metric(summary,"已练习",data.todayCount());metric(summary,"待复习",data.due());metric(summary,"待学新词",data.newRemaining());
-        add(answerPanel,summary,-2);rule(answerPanel);gap(answerPanel,5);
+        Workbench.band(this,answerPanel,"练习工具","已练 "+data.todayCount()+" 词");
         row(answerPanel, "学习助手", "按可用时间安排今天的词", R.drawable.s_orb, () -> openAssistant("home"));
         row(answerPanel, "专项练习", "听音、拼写与词形", R.drawable.s_book, () -> openLab("home"));
       } else {
@@ -1196,14 +1116,14 @@ public final class WordActivity extends PaperActivity {
         : minutes < 1440 ? "约 " + Math.round(minutes / 60d) + " 小时后"
         : "约 " + Math.round(minutes / 1440d) + " 天后";
     LinearLayout button=box(true); button.setGravity(Gravity.CENTER);
-    button.setMinimumHeight(dp(56)); pad(button,3,6,3,6);
+    button.setMinimumHeight(dp(40)); pad(button,4,4,4,4);
     glass(button,grade==2,()->grade(key,grade));
     joinedGlass(button,grade==2);
     button.setContentDescription(label); button.setTooltipText(later);
     if(Build.VERSION.SDK_INT>=30) button.setStateDescription(later);
     TextView name=txt(label,16,grade==2?white:ink,true), time=txt(later,12,grade==2?white:muted,false);
     name.setGravity(Gravity.CENTER); time.setGravity(Gravity.CENTER);
-    add(button,name,-2); gap(button,2); add(button,time,-2);
+    add(button,name,-2); add(button,time,-2);
     return button;
   }
 
@@ -1220,7 +1140,9 @@ public final class WordActivity extends PaperActivity {
       size.width=dp(Math.min(getResources().getConfiguration().screenWidthDp-24,520));
       size.gravity=Gravity.CENTER_HORIZONTAL;
     }
-    shell.addView(controls,size);
+    View status=shell.findViewWithTag("workbench.status");
+    int at=status==null?shell.getChildCount():shell.indexOfChild((View)status.getParent())-1;
+    shell.addView(controls,at,size);
   }
 
   private void phonetics(LinearLayout host,String key,int color) {
@@ -1229,7 +1151,7 @@ public final class WordActivity extends PaperActivity {
     boolean derived=entry!=null && entry.optBoolean("derived");
     if(reading.isEmpty() && "detail".equals(screen))return; // Full dictionary draws its own IPA.
     TextView ipa=txt(reading.isEmpty()?"":"IPA  "+reading+(derived?"  ·  按重音推导":""),16,color,false);
-    if(color==white){ipa.setGravity(Gravity.CENTER);ipa.setShadowLayer(dp(3),0,1,0xcc102720);}
+    if(color==white){ipa.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);}
     pad(ipa,0,4,0,0);add(host,ipa,-2);
     if(!reading.isEmpty())return;
     ipa.setVisibility(View.GONE);
@@ -1254,7 +1176,7 @@ public final class WordActivity extends PaperActivity {
     TextView words=serif(ru,19,ink);
     selectableWords(words,screen);
     wide(row,words);
-    row.addView(iconButton(R.drawable.s_audio,"朗读例句",()->voice.playExtracted(ru)),dp(48),dp(48));
+    row.addView(iconButton(R.drawable.s_audio,"朗读例句",()->voice.playExtracted(ru)),dp(36),dp(36));
     add(host,row,-2);
     if(!zh.isEmpty()){
       TextView translation=txt((machine?"参考机译 · ":"")+zh,15,muted,false);
@@ -1263,7 +1185,7 @@ public final class WordActivity extends PaperActivity {
     }else {
       TextView translation=txt("翻译例句",15,blue,true);
       translation.setTag("review.translation");
-      translation.setMinimumHeight(dp(48));translation.setGravity(Gravity.CENTER_VERTICAL);
+      translation.setMinimumHeight(dp(36));translation.setGravity(Gravity.CENTER_VERTICAL);
       touchAction(translation,()->{
         if(!getPreferences(0).getBoolean(LocalLanguageModel.ENABLED,false)){
           new AlertDialog.Builder(this).setMessage("开启手机 AI 后，可以离线翻译这条例句。")
@@ -1371,10 +1293,7 @@ public final class WordActivity extends PaperActivity {
   }
 
   void done() {
-    LinearLayout landscape=box(false);
-    scenicCard(landscape);
-    add(body,landscape,100);
-    gap(body, 18);
+    Workbench.band(this,body,"本轮结果",lex.book(data.plan).title);
     add(body,previousButton(),48);
     boolean emptyBook=lex.book(data.plan).words.isEmpty();
     int remainingNew=data.newRemaining(), due=data.due();
@@ -1422,27 +1341,26 @@ public final class WordActivity extends PaperActivity {
   }
 
   void search() {
-    gap(body, 12);
     searchTitleCount = body.getChildCount();
     LinearLayout field = box(false);
     field.setBackground(surface(white, 12, line));
-    pad(field, 13, 0, 7, 0);
+    pad(field,12,0,0,0);
     sym(field, R.drawable.s_search, muted, 21);
     gap(field, 7);
     searchBox = new EditText(this);
-    searchBox.setTextSize(18);
+    searchBox.setTextSize(14);
     searchBox.setTextColor(ink);
     searchBox.setHintTextColor(muted);
     searchBox.setHint("输入单词或中文");
-    searchBox.setBackgroundColor(0);
+    searchBox.setBackground(null);
     searchBox.setSingleLine();
-    searchBox.setMinimumHeight(dp(53));
+    searchBox.setMinimumHeight(dp(36));
     searchBox.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
     searchBox.setText(query);
     searchBox.setSelection(query.length());
     wide(field, searchBox);
     field.addView(
-        iconButton(R.drawable.s_close, "清空搜索", () -> searchBox.setText("")), dp(48), dp(48));
+        iconButton(R.drawable.s_close, "清空搜索", () -> searchBox.setText("")), dp(36), dp(36));
     add(body, field, -2);
     gap(body, 10);
     photoTools = box(false);
@@ -1590,7 +1508,7 @@ public final class WordActivity extends PaperActivity {
     LinkedHashMap<String,List<TextView>> translations = new LinkedHashMap<>();
     TextView status = txt("", 13, blue, true);
     status.setVisibility(View.GONE);
-    status.setMinHeight(dp(48));
+    status.setMinHeight(dp(36));
     status.setGravity(Gravity.CENTER_VERTICAL);
     touchAction(status, this::photoTranslationOptions);
     add(matches,status,-2);
@@ -1752,7 +1670,7 @@ public final class WordActivity extends PaperActivity {
 
   private TextView flatPhotoAction(String label, Runnable action) {
     TextView view = txt(label,14,blue,true);
-    view.setMinHeight(dp(48));
+    view.setMinHeight(dp(36));
     view.setGravity(Gravity.CENTER);
     touchAction(view, action);
     return view;
@@ -1793,14 +1711,14 @@ public final class WordActivity extends PaperActivity {
       scroll.post(()->scroll.scrollTo(0,y));
     });
     pad(selection,8,0,8,0);
-    heading.addView(selection,-2,dp(48));
+    heading.addView(selection,-2,dp(36));
     gap(matches,5);
     rule(matches);
     add(matches,heading,-2);
     LinearLayout tools = box(false);
     TextView save = txt("", 15, white, true);
     save.setGravity(Gravity.CENTER);
-    save.setMinimumHeight(dp(50));
+    save.setMinimumHeight(dp(40));
     pad(save, 8, 6, 8, 6);
     glass(save, true, this::resolveSelected);
     wide(tools, save);
@@ -1834,7 +1752,7 @@ public final class WordActivity extends PaperActivity {
       CheckBox cb = new CheckBox(this);
       cb.setContentDescription("选择 " + token);
       cb.setChecked(checked.contains(token));
-      r.addView(cb, dp(48), dp(48));
+      r.addView(cb, dp(36), dp(36));
       cb.setOnCheckedChangeListener(
           (v, on) -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -1844,8 +1762,8 @@ public final class WordActivity extends PaperActivity {
             if(on)r.post(()->r.requestRectangleOnScreen(new Rect(0,0,r.getWidth(),r.getHeight()),false));
           });
       TextView word = serif(token, 18, ink);
-      word.setMinHeight(dp(48));
-      word.setGravity(Gravity.CENTER);
+      word.setMinHeight(dp(36));
+      word.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
       word.setMaxLines(2);
       word.setEllipsize(android.text.TextUtils.TruncateAt.END);
       touchAction(word, () -> lookupSelection(token,"search"));
@@ -1855,7 +1773,7 @@ public final class WordActivity extends PaperActivity {
       read.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
       read.setContentDescription("朗读 " + token);
       touchAction(read, () -> voice.playExtracted(token));
-      r.addView(read, dp(48), dp(48));
+      r.addView(read, dp(36), dp(36));
       add(matches, r, -2);
       rule(matches);
     }
@@ -2024,15 +1942,7 @@ public final class WordActivity extends PaperActivity {
     show("detail");
   }
 
-  void photoStrip(LinearLayout host, int location, int height) {
-    TextView label = txt(FieldArt.PLACES[location], 13, white, true);
-    label.setGravity(Gravity.BOTTOM | Gravity.LEFT);
-    label.setShadowLayer(dp(3), 0, 1, ink);
-    landscape(label, location, FieldArt.PHOTO, 12);
-    pad(label, 13, 4, 13, 8);
-    gap(host, 9);
-    add(host, label, height);
-  }
+  void photoStrip(LinearLayout host,int location,int height) {rule(host);}
 
   void photoStrip(int location, int height) {
     photoStrip(body, location, height);
@@ -2063,7 +1973,7 @@ public final class WordActivity extends PaperActivity {
     boolean personal = getPreferences(0).getBoolean("postcardPersonal", false);
     String[] q = Postcards.entry(personal, quoteIndex(), data);
     LinearLayout note = box(true);
-    landscape(note, getPreferences(0).getInt("quotePlace", 4), FieldArt.LIGHT, 14);
+    note.setBackground(surface(PaperActivity.panel,2,line));
     touchAction(note, () -> openQuotes("atlas"));
     pad(note, 14, 13, 14, 10);
     LinearLayout top = box(false);
@@ -2083,7 +1993,7 @@ public final class WordActivity extends PaperActivity {
     int index = quoteIndex();
     int location =
         personal
-            ? Math.floorMod(index, FieldArt.LAND.length)
+            ? Math.floorMod(index, 6)
             : Postcards.VERSE_PLACE[Math.floorMod(index, Postcards.VERSE.length)];
     place = location;
     gap(body, 12);
@@ -2120,7 +2030,7 @@ public final class WordActivity extends PaperActivity {
                   .remove("quoteText").putInt("postcardVariation", getPreferences(0).getInt("postcardVariation", 0) + 1)
                   .apply();
               int next = quoteIndex();
-              int land = personal ? Math.floorMod(next, FieldArt.LAND.length)
+              int land = personal ? Math.floorMod(next, 6)
                   : Postcards.VERSE_PLACE[Math.floorMod(next, Postcards.VERSE.length)];
               fillPostcard(panel, personal, next, land);
               arrive(panel, 160);
@@ -2138,8 +2048,6 @@ public final class WordActivity extends PaperActivity {
           show("quotes");
         }).show();
     }),-2);
-    add(body,action("更换风景",0,false,()->new FeedbackDialog(this).setTitle("明信片背景")
-        .setItems(FieldArt.PLACES,(d,i)->{getPreferences(0).edit().putInt("quotePlace",i).apply(); show("quotes");}).show()),-2);
     dock(buttons);
   }
 
@@ -2172,28 +2080,27 @@ public final class WordActivity extends PaperActivity {
         new ParticlePortrait(this, data, initial, identity,
             getPreferences(0).getBoolean(ParticlePortrait.HIGH_QUALITY,false),c -> open(c.word(), "portrait"));
     LinearLayout landscape = box(true,17);
-    riverPhoto = landscape;
-    landscape(landscape, 4, FieldArt.NIGHT, 17);
+    landscape.setBackground(surface(panel,2,line));
     add(landscape, portrait, 291);
-    TextView label = txt("小伊斯特拉河　/　Малая Истра", 12, 0xffdaeae2, false);
+    TextView label = txt("X 探索    /    Y 沉浸    /    Z 节奏", 12, PaperActivity.muted, false);
     pad(label, 15, 2, 8, 12);
     add(landscape, label, -2);
     gap(body, 10);
     add(body, landscape, -2);
     gap(body, 9);
-    add(body, txt("滑动旋转，点亮点看单词。", 14, muted, false), -2);
+    add(body, txt("滑动旋转，点标记查看单词，蓝色表示待复习。", 14, muted, false), -2);
     section("我的偏好", "");
-    add(body, txt("学过的词、练过的对话类型、对话轮数和活跃天数，都会改变粒子的分布和流速。", 14, muted, false), -2);
+    add(body, txt("学过的词、练过的对话类型、对话轮数和活跃天数，都会改变图中各点的分布。", 14, muted, false), -2);
     for (int i = 0; i < 3; i++) {
       final int axis = i;
       LinearLayout r = box(false);
       TextView axisLabel = txt(names[i], 14, ink, true);
-      r.addView(axisLabel, dp(47), dp(48));
+      r.addView(axisLabel, dp(47), dp(36));
       SeekBar knob = new SeekBar(this);
       knob.setContentDescription(names[i]);
       knob.setMax(100);
       knob.setProgress(initial[i]);
-      knob.setMinimumHeight(dp(48));
+      knob.setMinimumHeight(dp(36));
       wide(r, knob);
       add(body, r, -2);
       knob.setOnSeekBarChangeListener(
@@ -2275,20 +2182,7 @@ public final class WordActivity extends PaperActivity {
     gap(body, 9);
     assistant.addReminder(()->openAssistant("atlas"));
     gap(body, 13);
-    LinearLayout entry = box(true);
-    riverPhoto = entry;
-    landscape(entry, 4, FieldArt.PHOTO, 16);
-    pad(entry, 19, 17, 19, 14);
-    gap(entry, 31);
-    TextView name = txt("我的粒子像", 24, white, true);
-    name.setShadowLayer(dp(3), 0, 1, ink);
-    add(entry, name, -2);
-    gap(entry, 5);
-    add(entry, txt("小伊斯特拉河　·　轻点进入  ›", 14, white, false), -2);
-    entry.setContentDescription("打开我的粒子像");
-    touchAction(entry, () -> show("portrait"));
-    add(body, entry, -2);
-    gap(body, 12);
+    row(body,"我的粒子像","查看学习记录在三个维度的分布",R.drawable.s_orb,()->show("portrait"));
     LinearLayout journal=secondary();
     quoteTeaser(journal);
     Map<String,Double> interests=data.interests();
@@ -2332,7 +2226,7 @@ public final class WordActivity extends PaperActivity {
       LinearLayout r = box(false);
       click(r, paper, 12, 0, () -> open(data.word(c.k), "recent"));
       r.setGravity(Gravity.CENTER_VERTICAL);
-      r.setMinimumHeight(dp(56));
+      r.setMinimumHeight(dp(40));
       pad(r,12,8,12,8);
       LinearLayout words = box(true);
       add(words, serif(c.ru, 18, ink), -2);
@@ -2382,7 +2276,7 @@ public final class WordActivity extends PaperActivity {
     gap(body, 14);
     TextView definition = txt(w.zh, 19, ink, false);
     definition.setTextIsSelectable(true);
-    landscape(definition, place, FieldArt.LIGHT, 12);
+    definition.setBackground(surface(panel,2,line));
     pad(definition, 14, 13, 14, 13);
     add(body, definition, -2);
     MemoryCue.place(this,body,w,false);
@@ -2673,7 +2567,7 @@ public final class WordActivity extends PaperActivity {
     assistant.close();
     LocalLanguageModel.stop();
     photoTranslator.close();
-    if (riverMotion != null) riverMotion.cancel();
+
     if (voice != null) voice.close();
     io.execute(
         () -> {

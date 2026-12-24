@@ -60,26 +60,7 @@ final class ParticlePortrait extends View {
   private final Rect layerBounds = new Rect();
   private final Paint blit = new Paint(Paint.FILTER_BITMAP_FLAG);
   private final float[] streamLines = new float[72 * 4];
-  private boolean scheduled;
-  private VelocityTracker velocity;
   private boolean dragging;
-  private float spinVelocity, tiltVelocity;
-  private final android.database.ContentObserver motionSetting =
-      new android.database.ContentObserver(new Handler(Looper.getMainLooper())) {
-        @Override
-        public void onChange(boolean selfChange) {
-          previous = 0;
-          invalidate();
-        }
-      };
-  private final Runnable frame =
-      () -> {
-        scheduled = false;
-        invalidate();
-      };
-
-  private double time;
-  private long previous;
   private final float[] projected = new float[3];
 
   ParticlePortrait(Context context, StudyStore store, int[] preferences, int identity,
@@ -131,7 +112,7 @@ final class ParticlePortrait extends View {
       anchors[i] = h;
     }
     for (int i = 0; i < BANDS; i++)
-      colors[i] = Color.argb(80 + i * 23, 85 + i * 20, 180 + i * 10, 184 + i * 10);
+      colors[i] = Color.argb(80+i*23,55,61,68);
     setFocusable(true);
   }
 
@@ -167,25 +148,7 @@ final class ParticlePortrait extends View {
     if (still==null) still=Bitmap.createBitmap(layer.getWidth(),layer.getHeight(),Bitmap.Config.ARGB_8888);
     still.setHasAlpha(false);
     Canvas glow = new Canvas(still);
-    glow.drawColor(0xff233d3b);
-    glow.scale(layer.getWidth()/(float)getWidth(),layer.getHeight()/(float)getHeight());
-    if (parent.getBackground() instanceof PaperActivity.PortraitPaper) {
-      FieldArt river=((PaperActivity.PortraitPaper)parent.getBackground()).art;
-      river.setBounds(0,0,capturedWidth,capturedHeight);
-      int saved=glow.save();
-      glow.translate(-getLeft(),-getTop());
-      river.draw(glow);
-      glow.restoreToCount(saved);
-    }
-    Paint wash = new Paint();
-    wash.setShader(new RadialGradient(
-              cx,
-              cy,
-              Math.max(1, scale * 1.65f),
-              new int[] {0x5043b9b6, 0x253b9e99, 0},
-              null,
-              Shader.TileMode.CLAMP));
-    glow.drawRect(0,0,getWidth(),getHeight(),wash);
+    glow.drawColor(PaperActivity.panel);
     copy.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC));
   }
 
@@ -202,10 +165,10 @@ final class ParticlePortrait extends View {
     project(-x, -y, -z, projected);
     float ex = projected[0], ey = projected[1];
     project(x, y, z, projected);
-    p.setColor(0x5cc4e6d9);
+    p.setColor(0xff6b7280);
     p.setStrokeWidth(.75f * dp);
     c.drawLine(ex, ey, projected[0], projected[1], p);
-    p.setColor(0xffd1e7df);
+    p.setColor(0xff1f2328);
     p.setTextSize(11 * dp);
     float tx =
         Math.max(
@@ -250,7 +213,7 @@ final class ParticlePortrait extends View {
         lastY = projected[1];
         lastDepth = depth;
       }
-      p.setColor(band % 2 == 0 ? 0x40a4f8e6 : 0x40b0c1ff);
+      p.setColor(0x406b7280);
       p.setStrokeWidth(dp);
       c.drawLines(streamLines, 0, used, p);
     }
@@ -266,23 +229,7 @@ final class ParticlePortrait extends View {
     if (still==null || capturedWidth!=card.getWidth() || capturedHeight!=card.getHeight())
       prepareBackdrop(card);
     c.drawBitmap(still, null, layerBounds, copy);
-    long now = SystemClock.uptimeMillis();
-    boolean moving = ValueAnimator.areAnimatorsEnabled() && !lowPower;
-    if (moving && previous != 0) {
-      float dt = Math.min(50, now - previous) * .001f;
-      time += dt * .65;
-      if (!dragging && (spinVelocity != 0 || tiltVelocity != 0)) {
-        float decay = (float)Math.exp(-8f * dt);
-        yaw += spinVelocity * (1 - decay) / 8f;
-        tilt = Math.max(-1.2f, Math.min(1.2f, tilt + tiltVelocity * (1 - decay) / 8f));
-        spinVelocity *= decay;
-        tiltVelocity *= decay;
-        if (Math.abs(spinVelocity) + Math.abs(tiltVelocity) < .025f) spinVelocity = tiltVelocity = 0;
-      }
-    } else if (!moving) spinVelocity = tiltVelocity = 0;
-    previous = now;
-    p.setColor(-1);
-    float spin = yaw + (float) Math.sin(time * .5) * .18f + .52f;
+    float spin=yaw+.52f;
     cosY = (float) Math.cos(spin);
     sinY = (float) Math.sin(spin);
     cosT = (float) Math.cos(tilt + .22f);
@@ -291,7 +238,7 @@ final class ParticlePortrait extends View {
     axis(c, 0, 1.38f, 0, "Y 沉浸");
     axis(c, 0, 0, 1.5f, "Z 节奏");
     Arrays.fill(count, 0);
-    double phase = time * (.50 + traits[2] * 1.1);
+    double phase = traits[2]*2;
     for (int i = 0; i < particleCount; i++) {
       float l = lat[i], r = ring[i], a = angle[i];
       surface(l, r, a, phase);
@@ -306,11 +253,6 @@ final class ParticlePortrait extends View {
     }
     p.setStrokeCap(Paint.Cap.ROUND);
     for (int b = 0; b < BANDS; b++) {
-      if (b >= 6) {
-        p.setColor(0x2456ddce);
-        p.setStrokeWidth(dp * (3.5f + b * .25f));
-        c.drawPoints(points[b], 0, count[b], p);
-      }
       p.setColor(colors[b]);
       p.setStrokeWidth(dp * (1.0f + b * .25f));
       c.drawPoints(points[b], 0, count[b], p);
@@ -321,55 +263,18 @@ final class ParticlePortrait extends View {
       int k = anchors[j];
       if (vz[k] < -.1f) continue;
       boolean due = nodes.get(j).due <= wall;
-      p.setColor(due ? 0x60ffc586 : 0x558bf6ec);
-      c.drawCircle(px[k], py[k], 6.5f * dp, p);
-      p.setColor(due ? 0xffffd596 : 0xffbefff0);
+      p.setColor(due?PaperActivity.blue:PaperActivity.ink);
       c.drawCircle(px[k], py[k], 2.8f * dp, p);
     }
     screen.drawBitmap(layer, null, layerBounds, blit);
-    if (!scheduled && moving && hasWindowFocus() && isShown() && getLocalVisibleRect(visible)) {
-      scheduled = true;
-      if (highQuality || dragging || spinVelocity != 0 || tiltVelocity != 0) postOnAnimation(frame);
-      else postOnAnimationDelayed(frame, 16);
-    }
   }
 
-  @Override
-  public void onWindowFocusChanged(boolean focused) {
+  @Override public void onWindowFocusChanged(boolean focused) {
     super.onWindowFocusChanged(focused);
-    removeCallbacks(frame);
-    scheduled = false;
-    previous = 0;
-    if (!focused) stopDrag();
-    if (focused) invalidate();
+    if(!focused)stopDrag();
   }
 
-  @Override
-  protected void onAttachedToWindow() {
-    super.onAttachedToWindow();
-    getContext()
-        .getContentResolver()
-        .registerContentObserver(
-            android.provider.Settings.Global.getUriFor(
-                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE),
-            false,
-            motionSetting);
-  }
-
-  @Override
-  protected void onDetachedFromWindow() {
-    getContext().getContentResolver().unregisterContentObserver(motionSetting);
-    removeCallbacks(frame);
-    scheduled = false;
-    stopDrag();
-    super.onDetachedFromWindow();
-  }
-
-  private void stopDrag() {
-    if (velocity != null) { velocity.recycle(); velocity = null; }
-    dragging = false;
-    spinVelocity = tiltVelocity = 0;
-  }
+  private void stopDrag(){dragging=false;}
 
   @Override
   public boolean onTouchEvent(MotionEvent e) {
@@ -377,13 +282,10 @@ final class ParticlePortrait extends View {
     switch (e.getActionMasked()) {
       case MotionEvent.ACTION_DOWN:
         stopDrag();
-        velocity = VelocityTracker.obtain();
-        velocity.addMovement(e);
         downX = lastX = x;
         downY = lastY = y;
         return true;
       case MotionEvent.ACTION_MOVE:
-        if (velocity != null) velocity.addMovement(e);
         if (!dragging && Math.abs(x - downX) > ViewConfiguration.get(getContext()).getScaledTouchSlop()
             && Math.abs(x - downX) > Math.abs(y - downY)) {
           dragging = true;
@@ -397,13 +299,6 @@ final class ParticlePortrait extends View {
         invalidate();
         return true;
       case MotionEvent.ACTION_UP:
-        if (dragging && velocity != null && !lowPower && ValueAnimator.areAnimatorsEnabled()) {
-          velocity.addMovement(e);
-          velocity.computeCurrentVelocity(1000);
-          spinVelocity = Math.max(-4f, Math.min(4f, velocity.getXVelocity() * 5.2f / Math.max(1,getWidth())));
-          tiltVelocity = Math.max(-3f, Math.min(3f, velocity.getYVelocity() * 3.8f / Math.max(1,getHeight())));
-        }
-        if (velocity != null) { velocity.recycle(); velocity = null; }
         boolean wasDrag = dragging;
         dragging = false;
         if (!wasDrag && Math.hypot(x - downX, y - downY) < 8 * dp) {

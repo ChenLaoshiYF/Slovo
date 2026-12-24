@@ -147,8 +147,8 @@ final class LifeGuide {
     private TextView link(String text, Runnable action) {
         TextView v = a.txt(text, 14, blue, true);
         v.setGravity(Gravity.CENTER);
-        a.click(v, 0x00ffffff, 8, 0, action);
-        v.setMinimumHeight(a.dp(46));
+        a.click(v, 0, 8, 0, action);
+        v.setMinimumHeight(a.dp(40));
         a.pad(v, 8, 5, 8, 5);
         return v;
     }
@@ -156,7 +156,7 @@ final class LifeGuide {
     private void catalog(LinearLayout side) {
         LinearLayout header = a.box(false);
         a.pad(header, 12, 0, 4, 0);
-        header.setBackground(a.surface(0xeafcfcf6, 13, 0x758ca69c));
+        header.setBackground(a.surface(PaperActivity.panel, 2, PaperActivity.line));
         a.sym(header, R.drawable.s_search, blue, 17);
         EditText input = new EditText(a);
         input.setHint("搜场景、中文或俄语");
@@ -168,7 +168,7 @@ final class LifeGuide {
         input.setBackground(null);
         input.setText(query);
         input.setSelection(input.length());
-        input.setMinimumHeight(a.dp(48));
+        input.setMinimumHeight(a.dp(40));
         input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         input.setOnEditorActionListener((v, id, event) -> { a.hideKeys(); return true; });
         a.pad(input, 8, 0, 4, 0);
@@ -239,15 +239,15 @@ final class LifeGuide {
             LinearLayout row = a.box(false);
             LinearLayout copy = a.box(true);
             boolean active = side != null && scene.index == (opened < 0 ? matches.get(first).index : opened);
-            a.click(row, active ? 0xa6d8ebe1 : 0x00ffffff, 10, 0, () -> {
+            a.click(row, active ? PaperActivity.panel : 0, 10, 0, () -> {
                 scrollY = a.scroll.getScrollY();
                 opened = scene.index;
                 practising = false;
                 a.show("life");
             });
-            a.pad(row, 9, 8, 6, 8);
-            row.setContentDescription(scene.title);
-            row.setMinimumHeight(a.dp(54));
+            a.pad(row,8,4,8,4);
+            row.setSelected(active);row.setContentDescription(scene.title);
+            row.setMinimumHeight(a.dp(40));
             LinearLayout title = a.box(false);
             a.wide(title, a.txt(scene.title, 15, ink, true));
             title.addView(a.txt(saved(scene) ? "已收藏" : scene.topic, 12, saved(scene) ? hot : muted, false));
@@ -315,7 +315,7 @@ final class LifeGuide {
         a.rule(host);
         line(host, "对方可能会说", scene.reply, scene.translation);
         LinearLayout note = a.box(true);
-        note.setBackground(a.surface(0xbde6eee5, 12, 0));
+        note.setBackground(a.surface(PaperActivity.panel, 2, 0));
         a.pad(note, 12, 10, 12, 10);
         a.add(note, a.txt(scene.tip, 14, blue, false), -2);
         a.add(host, note, -2);
@@ -344,7 +344,7 @@ final class LifeGuide {
         LinearLayout tools = a.box(false);
         a.wide(tools, a.txt(label, 13, muted, true));
         tools.addView(link("慢速", () -> a.voice.playSlow(ru)));
-        tools.addView(a.iconButton(R.drawable.s_audio, "朗读 " + ru, () -> a.voice.playExtracted(ru)), a.dp(48), a.dp(48));
+        tools.addView(a.iconButton(R.drawable.s_audio, "朗读 " + ru, () -> a.voice.playExtracted(ru)), a.dp(36), a.dp(36));
         a.add(host, tools, -2);
         TextView words = a.serif(ru, 20, ink);
         words.setTextIsSelectable(true);
@@ -382,8 +382,8 @@ final class LifeGuide {
             Scene option = scenes.get(index);
             TextView button = a.txt(option.meaning, 16, index == mistake ? hot : ink, false);
             a.pad(button, 12, 10, 12, 10);
-            button.setMinimumHeight(a.dp(49));
-            a.click(button, index == mistake ? 0x66ffd8c7 : 0xe5fffffa, 10, 0, () -> {
+            button.setMinimumHeight(a.dp(40));
+            a.click(button, index == mistake ? PaperActivity.paper : PaperActivity.panel, 10, 0, () -> {
                 if (scene == option) {
                     prefs.edit().putBoolean("done." + scene.id, true).apply();
                     revealed = true;

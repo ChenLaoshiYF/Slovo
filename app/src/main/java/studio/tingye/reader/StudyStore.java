@@ -297,13 +297,21 @@ final class StudyStore extends SQLiteOpenHelper {
   }
 
   PreviousReview previous(int offset) {
+    java.util.List<PreviousReview> rows=reviewRows(offset,1);
+    return rows.isEmpty()?null:rows.get(0);
+  }
+
+  java.util.List<PreviousReview> reviewRows(int offset,int count) {
+    java.util.List<PreviousReview> result=new java.util.ArrayList<>(count);
     try(Cursor c=getReadableDatabase().rawQuery(
-        "SELECT k,grade FROM review_log WHERE at>=? ORDER BY id DESC LIMIT 1 OFFSET ?",
-        new String[]{Long.toString(midnight()),Integer.toString(offset)})) {
-      if(!c.moveToFirst()) return null;
-      Lexicon.Word result=word(c.getString(0));
-      return result==null?null:new PreviousReview(result,c.getInt(1));
+        "SELECT k,grade FROM review_log WHERE at>=? ORDER BY id DESC LIMIT ? OFFSET ?",
+        new String[]{Long.toString(midnight()),Integer.toString(count),Integer.toString(offset)})) {
+      while(c.moveToNext()) {
+        Lexicon.Word w=word(c.getString(0));
+        result.add(w==null?null:new PreviousReview(w,c.getInt(1)));
+      }
     }
+    return result;
   }
 
   String get(String key, String def) {

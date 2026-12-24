@@ -103,12 +103,12 @@ final class DeskChecks {
             main(()->{
                 a.show("desk");click("展开查询书框");edit(a.body).setText("город");click("查单词");
                 check(a.screen.equals("search")&&a.query.equals("город"),"book search keeps query");
-                a.show("desk");click("中文学俄语");click("介绍自己");check(find(a.body,"见面")!=null,"locked lesson stays on path");
-                click("见面");click("早上好！");check(find(a.shell,"再试一次。")!=null,"wrong answer can retry");
-                click("你好！");click("继续");a.onBackPressed();click("见面");check(find(a.body,"见面  ·  2/3")!=null,"resume exact question");
-                click("看听力原文");check(find(a.body,"Доброе утро!")!=null,"listening transcript");click("早上好！");click("继续");
-                click("До завтра!");click("继续");check(prefs.getInt("course.completed",0)==1,"first lesson unlocks second");
-                click("介绍自己");check(find(a.body,"介绍自己  ·  1/3")!=null,"next lesson entered");
+                a.show("desk");click("俄语闯关");click("介绍自己");check(find(a.body,"见面")!=null,"locked lesson stays on path");
+                click("见面");click("早上好！");click("检查");check(find(a.shell,"再试一次。")!=null,"wrong answer can retry");
+                click("你好！");click("检查");click("继续");a.onBackPressed();click("见面");check("trail.question.1".equals(a.body.getTag()),"resume exact question");
+                click("看听力原文");check(find(a.body,"Доброе утро!")!=null,"listening transcript");click("早上好！");click("检查");click("继续");
+                click("До завтра!");click("检查");click("继续");check(prefs.getInt("course.completed",0)==1,"first lesson unlocks second");
+                click("介绍自己");check("trail.question.4".equals(a.body.getTag())&&find(a.body,"第 2 关   ·   介绍自己")!=null&&find(a.bar,"题目  1 / 3")!=null,"next lesson entered");
                 a.show("desk");click("听力电台");click("查看原文");click("第三站台");click("继续");
                 check(find(a.body,"下一站")!=null,"listening advances");
                 a.show("desk");click("拼句台");click("Лена.");click("撤回一词");click("Меня");click("зовут");click("Лена.");click("核对");
@@ -228,7 +228,7 @@ final class DeskChecks {
                 PracticeGrid grid=(PracticeGrid)first.getParent();check(grid.getChildCount()==6,"all six cases");
                 boolean two=grid.getWidth()>=2*a.dp(Math.round(144*Math.max(1f,a.getResources().getConfiguration().fontScale)))+a.dp(8);
                 check(two?first.getTop()==second.getTop()&&second.getLeft()>first.getLeft():second.getTop()>first.getTop(),"case grid fits pane");
-                check(first.getHeight()>=a.dp(48),"case touch target");
+                check(first.getHeight()>=a.dp(36),"case touch target");
             });
             screenshot("cases");main(()->click("一格 · 主格，查看例句"));screenshot("case-example");
             dialogButton("练这个格");waitFor("У окна стоит ___.");
@@ -260,12 +260,12 @@ final class DeskChecks {
         org.json.JSONArray units=new org.json.JSONObject(reader.next()).getJSONArray("units");reader.close();
         p.edit().putInt("course.completed",0).putInt("course.step",0).commit();
         try{
-            main(()->{a.show("desk");click("中文学俄语");});
+            main(()->{a.show("desk");click("俄语闯关");});
             for(int i=0;i<units.length();i++){
                 org.json.JSONObject unit=units.getJSONObject(i);String title=unit.getString("title");
                 main(()->click(title));
                 for(int q=0;q<3;q++){
-                    String correct=unit.getJSONArray("items").getJSONArray(q).getString(q==2?0:1);main(()->{click(correct);click("继续");});
+                    String correct=unit.getJSONArray("items").getJSONArray(q).getString(q==2?0:1);main(()->{click(correct);click("检查");click("继续");});
                 }
                 check(p.getInt("course.completed",0)==i+1,"passed "+title);
             }

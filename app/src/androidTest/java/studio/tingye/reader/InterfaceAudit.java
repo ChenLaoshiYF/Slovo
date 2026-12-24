@@ -34,7 +34,7 @@ final class InterfaceAudit {
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     for(int i=0;i<100 && a.data==null;i++)Thread.sleep(100);
     for(String page:new String[]{"desk","life","errors","course","radio","puzzle","cases","readings","role_chat","home","shelf","search","atlas","portrait","memory","lab","bookwords","detail",
-        "settings","quotes","keepsakes","appearance","reminder_settings","assistant","ai_translate","ai_settings","updates","credits"}){
+        "settings","quotes","keepsakes","recent","reminder_settings","assistant","ai_translate","ai_settings","updates","credits"}){
       main(()->{
         switch(page){
           case "detail":a.open(a.data.word(a.lex.books.get(0).words.get(0)),"search");break;

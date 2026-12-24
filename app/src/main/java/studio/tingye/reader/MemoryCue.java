@@ -67,7 +67,7 @@ final class MemoryCue {
     TextView hint=a.txt("",14,muted,false);
     a.wide(line,hint);
     TextView edit=a.txt("写联想",13,blue,true);
-    edit.setGravity(Gravity.CENTER);edit.setMinHeight(a.dp(48));a.pad(edit,8,1,6,1);
+    edit.setGravity(Gravity.CENTER);edit.setMinHeight(a.dp(36));a.pad(edit,8,1,6,1);
     Runnable update=()->{
       String personal=prefs.getString(key,"");
       hint.setText(personal.isEmpty()?"谐音  ·  "+suggestion:"我的联想  ·  "+personal);

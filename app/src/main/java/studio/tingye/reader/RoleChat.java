@@ -98,7 +98,7 @@ final class RoleChat {
     Room room=rooms.get(role);
     LinearLayout actions=a.box(false);
     TextView picker=a.txt(role.title+"  ▾",16,PaperActivity.ink,true);
-    picker.setGravity(Gravity.CENTER_VERTICAL);picker.setMinimumHeight(a.dp(48));
+    picker.setGravity(Gravity.CENTER_VERTICAL);picker.setMinimumHeight(a.dp(36));
     a.touchAction(picker,this::pickRole);
     a.wide(actions,picker);
     a.gap(actions,6);
@@ -107,7 +107,7 @@ final class RoleChat {
       a.gap(actions,6);
     }
     TextView restart=a.txt("重开",13,PaperActivity.muted,false);
-    restart.setGravity(Gravity.CENTER);restart.setMinWidth(a.dp(48));restart.setMinHeight(a.dp(48));
+    restart.setGravity(Gravity.CENTER);restart.setMinWidth(a.dp(36));restart.setMinHeight(a.dp(36));
     a.touchAction(restart,this::reset);actions.addView(restart);
     a.add(a.body,actions,-2);
     if(cloud())a.add(a.body,a.txt("对话会发给你选择的 API 服务。",13,PaperActivity.muted,false),-2);
@@ -137,8 +137,8 @@ final class RoleChat {
     });
     input.setText(room.draft);
     input.setSelection(input.length());
-    input.setMinHeight(a.dp(48));
-    input.setBackground(a.surface(0xddf4f8ee,15,0x90bdccbe));
+    input.setMinHeight(a.dp(36));
+    input.setBackground(a.surface(PaperActivity.panel,2,PaperActivity.line));
     a.pad(input,12,6,12,6);
     a.wide(dock,input);
     a.gap(dock,7);
@@ -161,22 +161,7 @@ final class RoleChat {
               (android.view.inputmethod.InputMethodManager)a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
           keyboard.showSoftInput(destination,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
         };
-        int[] to=new int[2];
-        destination.getLocationInWindow(to);
-        if(!android.animation.ValueAnimator.areAnimatorsEnabled() || destination.getHeight()==0 || from<=0) {
-          focus.run();
-          return;
-        }
-        // The editor moves out of the dock while the search sheet gives way to chat.
-        dock.setClipChildren(false);
-        dock.setClipToPadding(false);
-        destination.setTranslationY(from-to[1]);
-        destination.animate().translationY(0).setDuration(260)
-            .setInterpolator(PaperActivity.SETTLE).withEndAction(()->{
-              dock.setClipChildren(true);
-              dock.setClipToPadding(true);
-              focus.run();
-            }).start();
+        focus.run();
       });
     }
     if(a.getResources().getConfiguration().screenWidthDp>=840) {
@@ -263,15 +248,6 @@ final class RoleChat {
       bubble(room.pending,true,"");
       pendingLabel=a.txt(room.stage,13,PaperActivity.blue,false);
       a.pad(pendingLabel,6,5,6,5);a.add(messages,pendingLabel,-2);
-      if(android.animation.ValueAnimator.areAnimatorsEnabled()){
-        android.animation.ObjectAnimator pulse=android.animation.ObjectAnimator.ofFloat(pendingLabel,"alpha",1f,.55f,1f);
-        pulse.setDuration(1250);pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-        pendingLabel.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
-          public void onViewAttachedToWindow(View v){pulse.start();}
-          public void onViewDetachedFromWindow(View v){pulse.cancel();}
-        });
-        if(pendingLabel.isAttachedToWindow())pulse.start();
-      }
     }
     if(!room.failure.isEmpty())a.add(messages,a.txt(room.failure,14,PaperActivity.muted,false),-2);
   }
@@ -280,23 +256,21 @@ final class RoleChat {
     LinearLayout outer=a.box(false);
     outer.setGravity(mine?Gravity.RIGHT:Gravity.LEFT);
     LinearLayout bubble=a.box(true);
-    bubble.setBackground(a.surface(mine?0xffdceee1:0xfdf8f8ef,17,0xc6d0e0d1));
+    bubble.setBackground(a.surface(mine?PaperActivity.white:PaperActivity.panel,2,mine?PaperActivity.blue:PaperActivity.line));
     a.pad(bubble,12,8,10,9);
     LinearLayout line=a.box(false);
     line.setGravity(Gravity.CENTER_VERTICAL);
     TextView words=a.txt(text,16,PaperActivity.ink,false);
-    int window=a.getResources().getConfiguration().screenWidthDp;
-    words.setMaxWidth(a.dp(Math.max(130,Math.min(window>=840?480:680,window)-(mine?108:133))));
     a.selectableWords(words,"role_chat");
-    line.addView(words,-2,-2);
+    a.wide(line,words);a.gap(line,8);
     if(!mine && !PhotoText.russianSource(text).isEmpty()) {
       line.addView(a.iconButton(R.drawable.s_audio,"听这句",()->{
         a.voice.playExtracted(PhotoText.russianSource(text));
-      }),a.dp(48),a.dp(48));
+      }),a.dp(36),a.dp(36));
     }
     a.add(bubble,line,-2);
     if(!meaning.isEmpty())a.add(bubble,a.txt(meaning,14,PaperActivity.muted,false),-2);
-    outer.addView(bubble,-2,-2);
+    a.wide(outer,bubble);
     a.add(messages,outer,-2);
     a.gap(messages,8);
   }
@@ -425,11 +399,6 @@ final class RoleChat {
     updateSend();
     if(chosen==role && messages!=null) {
       drawMessages();
-      if(problem.isEmpty() && messages.getChildCount()>=2 && android.animation.ValueAnimator.areAnimatorsEnabled()){
-        View answer=messages.getChildAt(messages.getChildCount()-2);
-        answer.setAlpha(0f);answer.setTranslationY(a.dp(8));
-        answer.animate().translationY(0).alpha(1).setDuration(240).setInterpolator(PaperActivity.SETTLE).start();
-      }
       scrollDown();
     }
   }

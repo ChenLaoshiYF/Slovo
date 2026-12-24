@@ -90,7 +90,7 @@ final class TopicLibrary {
     CheckBox filter=new CheckBox(a);
     filter.setText("只看已勾选");
     filter.setTextColor(PaperActivity.ink);
-    filter.setMinHeight(a.dp(48));
+    filter.setMinHeight(a.dp(36));
     filter.setChecked(a.getPreferences(0).getBoolean("topic.onlySelected",false));
     a.add(parent,filter,-2);
     LinearLayout covers=a.box(true);
@@ -104,7 +104,7 @@ final class TopicLibrary {
 
   private void drawCovers(LinearLayout host,boolean onlySelected) {
     host.removeAllViews();
-    int columns=a.getResources().getConfiguration().screenWidthDp>=420?3:2;
+    int columns=2;
     LinearLayout line=null;
     int shown=0;
     for(int i=0;i<ZONES.length;i++) {
@@ -119,17 +119,12 @@ final class TopicLibrary {
         a.gap(host,8);
       } else a.gap(line,8);
       LinearLayout tile=a.box(true,12);
-      tile.setBackground(a.surface(0xfff7f6ee,12,0xffb7cabc));
-      int imageId=a.getResources().getIdentifier("topic_"+ZONES[i],"drawable",a.getPackageName());
-      ImageView photo=new ImageView(a);
-      photo.setImageResource(imageId==0?R.drawable.desk_baikal:imageId);
-      photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
-      a.add(tile,photo,122);
+      tile.setBackground(a.surface(PaperActivity.panel,2,PaperActivity.line));
       TextView name=a.txt(TITLES[i],15,PaperActivity.ink,true);
       name.setGravity(Gravity.CENTER_VERTICAL);
       a.pad(name,8,2,2,2);
-      a.click(name,0x00ffffff,7,0,()->openZone(zoneIndex));
-      a.touchAction(photo,()->openZone(zoneIndex));
+      a.click(name,0,7,0,()->openZone(zoneIndex));
+      name.setMinHeight(a.dp(36));
       LinearLayout caption=a.box(false);
       caption.setGravity(Gravity.CENTER_VERTICAL);
       a.wide(caption,name);
@@ -137,12 +132,12 @@ final class TopicLibrary {
       toggle.setContentDescription("勾选"+TITLES[i]);
       toggle.setChecked(selected);
       toggle.setGravity(Gravity.CENTER);
-      caption.addView(toggle,a.dp(48),a.dp(48));
+      caption.addView(toggle,a.dp(36),a.dp(36));
       toggle.setOnCheckedChangeListener((v,checked)->{
         a.getPreferences(0).edit().putBoolean(pref,checked).apply();
         if(onlySelected)drawCovers(host,true);
       });
-      a.add(tile,caption,48);
+      a.add(tile,caption,36);
       line.addView(tile,new LinearLayout.LayoutParams(0,-2,1));
       shown++;
     }
@@ -223,7 +218,7 @@ final class TopicLibrary {
       core.setText("只看重点中俄词汇");
       core.setTextSize(14);
       core.setTextColor(PaperActivity.ink);
-      core.setMinHeight(a.dp(48));
+      core.setMinHeight(a.dp(36));
       core.setOnCheckedChangeListener((box,checked)->{
         coreOnly=checked;
         page=0;
@@ -262,7 +257,7 @@ final class TopicLibrary {
     field.setSelectAllOnFocus(true);
     field.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
     a.pad(field,12,4,4,4);
-    field.setMinHeight(a.dp(48));
+    field.setMinHeight(a.dp(36));
     Runnable apply = () -> {
       String text = Lexicon.key(field.getText().toString());
       if (allFields) openSubject(ProfessionCatalog.ALL,"全部专业",text,false);
@@ -273,9 +268,9 @@ final class TopicLibrary {
       }
     };
     LinearLayout bar = a.box(false);
-    bar.setBackground(a.surface(0xe8fffef9,14,0x55758c80));
+    bar.setBackground(a.surface(PaperActivity.panel,2,PaperActivity.line));
     a.wide(bar,field);
-    bar.addView(a.iconButton(R.drawable.s_search,allFields?"跨专业查找":"在本组查找",apply),a.dp(48),a.dp(48));
+    bar.addView(a.iconButton(R.drawable.s_search,allFields?"跨专业查找":"在本组查找",apply),a.dp(36),a.dp(36));
     field.setOnEditorActionListener((v,action,event) -> {
       if (action != EditorInfo.IME_ACTION_SEARCH) return false;
       apply.run();
@@ -320,8 +315,8 @@ final class TopicLibrary {
           a.add(target,grid,-2);
         }
         LinearLayout cell = a.box(true);
-        a.click(cell,0xe8fcfcf7,13,0x3084988b,() -> openSubject(subject.id,subject.title,"",false));
-        cell.setMinimumHeight(a.dp(58));
+        a.click(cell,PaperActivity.panel,13,PaperActivity.line,() -> openSubject(subject.id,subject.title,"",false));
+        cell.setMinimumHeight(a.dp(40));
         cell.setGravity(Gravity.CENTER_VERTICAL);
         a.pad(cell,10,8,10,8);
         a.add(cell,a.txt(subject.title,15,PaperActivity.ink,true),-2);
@@ -338,7 +333,7 @@ final class TopicLibrary {
     LinearLayout row = a.box(false);
     a.click(row,PaperActivity.paper,8,0,() -> a.open(term,"library"));
     a.pad(row,8,7,8,7);
-    row.setMinimumHeight(a.dp(50));
+    row.setMinimumHeight(a.dp(40));
     LinearLayout text = a.box(true);
     a.add(text,a.txt(term.ru,16,PaperActivity.ink,true),-2);
     a.gap(text,3);
@@ -348,7 +343,7 @@ final class TopicLibrary {
     a.add(text,gloss,-2);
     a.wide(row,text);
     a.gap(row,8);
-    row.addView(a.iconButton(R.drawable.s_audio,"听 "+term.ru,() -> a.voice.play(term.ru)),a.dp(48),a.dp(48));
+    row.addView(a.iconButton(R.drawable.s_audio,"听 "+term.ru,() -> a.voice.play(term.ru)),a.dp(36),a.dp(36));
     a.add(host,row,-2);
     a.rule(host);
   }
@@ -458,7 +453,7 @@ final class TopicLibrary {
     TextView russian=a.serif(w.ru,w.ru.length()>24?22:27,PaperActivity.ink);
     a.wide(prompt,russian);
     a.gap(prompt,8);
-    prompt.addView(a.iconButton(R.drawable.s_audio,"听俄语",()->a.voice.play(w.ru)),a.dp(48),a.dp(48));
+    prompt.addView(a.iconButton(R.drawable.s_audio,"听俄语",()->a.voice.play(w.ru)),a.dp(36),a.dp(36));
     a.add(a.body,prompt,-2);
     LinearLayout controls=a.secondary();
     if(!revealed){

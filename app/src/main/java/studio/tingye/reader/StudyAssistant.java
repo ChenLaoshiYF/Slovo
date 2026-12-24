@@ -53,7 +53,7 @@ final class StudyAssistant {
       if (BuildConfig.OPPO_OFFLINE && option==Source.CLOUD) continue;
       boolean active=option==source();
       LinearLayout card=a.box(true);
-      a.click(card,active?0xffe8f3e9:PaperActivity.paper,17,active?0xff8aafa0:0,()->select(option));
+      a.click(card,active?PaperActivity.panel:PaperActivity.paper,17,active?PaperActivity.blue:0,()->select(option));
       a.pad(card,13,11,13,12);
       LinearLayout heading=a.box(false);
       a.wide(heading,a.txt(option.title,17,PaperActivity.ink,true));
@@ -148,7 +148,7 @@ final class StudyAssistant {
 
   void addReminder(Runnable open) {
     LinearLayout card=a.box(true);
-    a.click(card,0xeaf4f8ec,19,0xb6fefff5,open);
+    a.click(card,PaperActivity.panel,19,PaperActivity.panel,open);
     a.pad(card,15,14,15,14);
     LinearLayout title=a.box(false);
     a.wide(title,a.txt("学习提醒",14,PaperActivity.blue,true));
@@ -189,7 +189,7 @@ final class StudyAssistant {
       if(choices.getChildCount()>0)a.gap(choices,6);
       TextView button=a.txt(option+" 分钟",15,option==minutes?PaperActivity.white:PaperActivity.ink,true);
       button.setGravity(Gravity.CENTER);
-      button.setMinHeight(a.dp(48));
+      button.setMinHeight(a.dp(40));
       a.glass(button,option==minutes,()->{
         if(minutes==option)return;
         minutes=option;
@@ -201,7 +201,7 @@ final class StudyAssistant {
     a.add(a.body,choices,-2);
     a.gap(a.body,15);
     LinearLayout panel=a.box(true);
-    panel.setBackground(a.surface(0xf6f9fbf3,18,0x88426055));
+    panel.setBackground(a.surface(PaperActivity.panel,2,PaperActivity.line));
     a.pad(panel,15,14,15,14);
     a.add(a.body,panel,-2);
     a.add(panel,a.txt("本机建议",14,PaperActivity.blue,true),-2);

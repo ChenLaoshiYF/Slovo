@@ -150,7 +150,7 @@ final class StudyLab {
   }
   private LinearLayout panel(LinearLayout host) {
     LinearLayout card=a.box(true);
-    card.setBackground(a.surface(0xf4f9f6ee,18,0x90919e96));
+    card.setBackground(a.surface(PaperActivity.panel,2,PaperActivity.line));
     a.pad(card,16,15,16,15);a.add(host,card,-2);
     return card;
   }
@@ -231,7 +231,7 @@ final class StudyLab {
       }else a.gap(row,5);
       LinearLayout tile=a.box(!spread);
       boolean active=topic==soundTopic;
-      a.click(tile,active?0xffd9e9dd:0xdaf7f5ec,6,active?0xff86a695:0x44788779,()->{
+      a.click(tile,active?PaperActivity.panel:PaperActivity.panel,6,active?PaperActivity.blue:PaperActivity.line,()->{
         soundTopic=topic;
         openPronunciation();
         a.voice.play(topic.example);
@@ -252,14 +252,14 @@ final class StudyLab {
     if(!spread)a.gap(work,10);
     Entry word=engine.words.get(soundTopic.example);
     LinearLayout card=a.box(true);
-    card.setBackground(a.surface(0xfffbf8ef,10,0x88b4b5a4));a.pad(card,18,12,18,10);
+    card.setBackground(a.surface(PaperActivity.panel,2,PaperActivity.line));a.pad(card,18,12,18,10);
     a.add(example,card,-2);
     text(card,soundTopic.title,15,a.blue,true);
     if(word!=null) {
       a.gap(card,5);TextView headword=a.serif(word.stress,spread?38:32,a.ink);
       SpannableString highlighted=new SpannableString(word.stress);
       int start=word.stress.indexOf(soundTopic.focus);
-      if(start>=0)highlighted.setSpan(new android.text.style.ForegroundColorSpan(0xff9b4733),
+      if(start>=0)highlighted.setSpan(new android.text.style.ForegroundColorSpan(PaperActivity.blue),
           start,start+soundTopic.focus.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
       headword.setText(highlighted);a.add(card,headword,-2);
       text(card,word.ipa+"    "+word.zh,16,a.muted,false);
@@ -268,8 +268,8 @@ final class StudyLab {
     a.rule(card);a.gap(card,8);text(card,soundTopic.tip,15,a.ink,false);
     a.gap(card,8);
     LinearLayout phrase=a.box(true);
-    a.click(phrase,0xffedf1e7,6,0,()->a.voice.playExtracted(soundTopic.sentence.replace("́","")));
-    phrase.setMinimumHeight(a.dp(48));a.pad(phrase,10,7,10,7);
+    a.click(phrase,PaperActivity.panel,6,0,()->a.voice.playExtracted(soundTopic.sentence.replace("́","")));
+    phrase.setMinimumHeight(a.dp(40));a.pad(phrase,10,7,10,7);
     phrase.setContentDescription("听例句，"+soundTopic.sentence+"，"+soundTopic.translation);
     LinearLayout line=a.box(false);a.wide(line,a.serif(soundTopic.sentence,19,a.ink));
     a.sym(line,R.drawable.s_audio,a.blue,17);a.add(phrase,line,-2);
@@ -310,11 +310,11 @@ final class StudyLab {
   }
   private LinearLayout readingAction(String label,Runnable run) {
     LinearLayout hit=a.box(false);
-    a.click(hit,0x00ffffff,8,0,run);
-    hit.setMinimumHeight(a.dp(48));hit.setGravity(android.view.Gravity.CENTER);
+    a.click(hit,0,8,0,run);
+    hit.setMinimumHeight(a.dp(40));hit.setGravity(android.view.Gravity.CENTER);
     hit.setContentDescription(label);
     LinearLayout ink=a.box(false);
-    ink.setBackground(a.surface(0xffe4eae0,6,0x77839b89));a.pad(ink,10,6,10,6);
+    ink.setBackground(a.surface(PaperActivity.panel,2,PaperActivity.line));a.pad(ink,10,6,10,6);
     if(label.startsWith("听") && !label.equals(Mode.IPA.label)){
       a.sym(ink,R.drawable.s_audio,a.blue,15);a.gap(ink,5);
     }
@@ -463,8 +463,8 @@ final class StudyLab {
     edit.setHint("写下俄语答案");edit.setContentDescription("俄语答案");
     edit.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
     edit.setImeOptions(EditorInfo.IME_ACTION_DONE);
-    edit.setBackground(a.surface(0xfff9f9ef,14,a.blue));a.pad(edit,12,9,12,9);
-    edit.setMinimumHeight(a.dp(52));edit.setText(round.draft);edit.setSelection(edit.length());
+    edit.setBackground(a.surface(PaperActivity.panel,2,a.blue));a.pad(edit,12,9,12,9);
+    edit.setMinimumHeight(a.dp(40));edit.setText(round.draft);edit.setSelection(edit.length());
     a.add(work,edit,-2);
     LinearLayout row=a.box(false);a.gap(work,8);a.add(work,row,-2);
     a.wide(row,a.action("俄文字母",0,false,()->{keyboard=!keyboard;drawRound(false);}));
@@ -523,8 +523,8 @@ final class StudyLab {
   }
   private void assembling() {
     a.gap(work,11);assembly=a.serif("",20,a.ink);
-    assembly.setMinHeight(a.dp(48));a.pad(assembly,12,8,12,8);
-    assembly.setBackground(a.surface(0xf4f9f6ee,12,a.line));a.add(work,assembly,-2);
+    assembly.setMinHeight(a.dp(40));a.pad(assembly,12,8,12,8);
+    assembly.setBackground(a.surface(PaperActivity.panel,2,a.line));a.add(work,assembly,-2);
     List<Runnable> events=new ArrayList<>();
     for(int i=0;i<question.choices.size();i++){
       final int at=i;

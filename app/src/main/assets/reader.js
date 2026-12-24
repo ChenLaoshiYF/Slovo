@@ -38,8 +38,6 @@ const button = (act, body, cls = "", n = "") =>
   '">' +
   body +
   "</button>";
-const art =
-  '<svg class="art" viewBox="0 0 190 180" preserveAspectRatio="xMidYMid slice"><defs><pattern id="g" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M14 0H0v14" fill="none" stroke="#8091a0" stroke-width=".5"/></pattern></defs><rect width="190" height="180" fill="url(#g)"/><g fill="none" stroke="#e2cd9e" stroke-width="1.6" transform="rotate(-11 110 90)"><path d="M40 53h24l4-7 6 14 6-14 6 14 6-14 5 7h30v53H96m-16 0H40z M88 94v24m7-21v18"/><circle cx="40" cy="80" r="12" fill="#29445b"/><path d="M34 80q3-8 6 0t6 0 M115 32h25m-5-4 5 4-5 4"/><circle cx="127" cy="53" r="3" fill="#edb66c"/></g></svg>';
 const empty = {
   cards: {},
   corrections: {},
@@ -134,7 +132,6 @@ function home() {
       weekday: "long",
     }).format(new Date()) +
     '</div><h1 class="title">我的书桌</h1><article class="cover">' +
-    art +
     "<small>" +
     esc(b.course || "我的课程") +
     "</small><h2>" +
@@ -361,70 +358,9 @@ function glossary() {
       .join("")
   );
 }
-let lastDrawnScreen = "", pageMotion;
-
-const rounded = "main,nav,button,input,textarea,dialog,.cover,.tile,.reviewrow,.question,.tag,.row";
-const nativePath = window.CSS && CSS.supports("clip-path",'path("M0 0H1V1Z")');
-const svgNamespace = "http://www.w3.org/2000/svg";
-const cornerArt = document.createElementNS(svgNamespace,"svg");
-cornerArt.setAttribute("width","0");
-cornerArt.setAttribute("height","0");
-cornerArt.setAttribute("aria-hidden","true");
-cornerArt.style.position = "absolute";
-if(!nativePath) document.body.appendChild(cornerArt);
-let nextCorner=0;
-
-function contour(element) {
-  const w = element.offsetWidth, h = element.offsetHeight;
-  if (!w || !h) return;
-  if (!element.dataset.corner)
-    element.dataset.corner = parseFloat(getComputedStyle(element).borderTopLeftRadius) || "0";
-  const d = Math.min(Number(element.dataset.corner)*1.22, w/2, h/2);
-  if (!d) return;
-  const a=.18*d, k=.36*d, m=.72*d;
-  element.style.borderRadius = "0";
-  const shape = 'M'+d+' 0 H'+(w-d)
-    +' C'+(w-m)+' 0 '+(w-k)+' 0 '+(w-a)+' '+a
-    +' C'+w+' '+k+' '+w+' '+m+' '+w+' '+d+' V'+(h-d)
-    +' C'+w+' '+(h-m)+' '+w+' '+(h-k)+' '+(w-a)+' '+(h-a)
-    +' C'+(w-k)+' '+h+' '+(w-m)+' '+h+' '+(w-d)+' '+h+' H'+d
-    +' C'+m+' '+h+' '+k+' '+h+' '+a+' '+(h-a)
-    +' C0 '+(h-k)+' 0 '+(h-m)+' 0 '+(h-d)+' V'+d
-    +' C0 '+m+' 0 '+k+' '+a+' '+a
-    +' C'+k+' 0 '+m+' 0 '+d+' 0 Z';
-  if(nativePath) element.style.clipPath = 'path("'+shape+'")';
-  else {
-    let clip=document.getElementById(element.dataset.cornerId || "");
-    if(!clip) {
-      clip=document.createElementNS(svgNamespace,"clipPath");
-      clip.id="reader-corner-"+nextCorner++;
-      clip.appendChild(document.createElementNS(svgNamespace,"path"));
-      cornerArt.appendChild(clip);
-      element.dataset.cornerId=clip.id;
-    }
-    clip.firstChild.setAttribute("d",shape);
-    element.style.clipPath="url(#"+clip.id+")";
-  }
-}
-
-const cornerObserver = typeof ResizeObserver==="function"
-    ? new ResizeObserver(entries => entries.forEach(entry => contour(entry.target))) : null;
-function fitCorners() {
-  if(cornerObserver)cornerObserver.disconnect();
-  if(!nativePath)cornerArt.textContent="";
-  document.querySelectorAll(rounded).forEach(view=>{
-    contour(view);
-    if(cornerObserver)cornerObserver.observe(view);
-  });
-}
-if(!cornerObserver)window.addEventListener("resize",fitCorners);
-
+document.querySelector("#status").textContent =
+  "课堂听读    |    词汐  " + (window.Reader ? Reader.version() : "");
 function draw() {
-  if (lastDrawnScreen !== screen && window.Reader) Reader.scene(screen);
-  const movingPage = lastDrawnScreen && lastDrawnScreen !== screen;
-  const pages = ["home", "lesson", "review", "terms"];
-  const direction = Math.sign(pages.indexOf(screen) - pages.indexOf(lastDrawnScreen));
-  lastDrawnScreen = screen;
   app.innerHTML =
     screen === "home"
       ? home()
@@ -468,14 +404,6 @@ function draw() {
     )
     .join("");
   syncAudio();
-  fitCorners();
-  if (movingPage && window.matchMedia("(prefers-reduced-motion: no-preference)").matches &&
-      typeof app.animate === "function" && Reader.motionEnabled()) {
-    if (pageMotion) pageMotion.cancel();
-    pageMotion = app.animate(
-      [{transform: "translateX(" + direction * 6 + "px)"}, {transform: "translateX(0)"}],
-      {duration: 240, easing: "cubic-bezier(.18,.78,.22,1)"});
-  }
 }
 function to(view) {
   endAudio();
@@ -496,7 +424,7 @@ function modal(title, html) {
     "</header>" +
     html;
   sheet.showModal();
-  fitCorners();
+
 }
 function grade(correct) {
   const card = current[1],

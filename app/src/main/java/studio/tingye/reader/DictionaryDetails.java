@@ -189,13 +189,13 @@ final class DictionaryDetails {
     text(host,"点词听读音，长按查词",12);
     a.gap(host,5);
     LinearLayout table=a.box(true,10);
-    table.setBackground(a.surface(0xdffbfbf6,10,0x4893aca4));
+    table.setBackground(a.surface(PaperActivity.panel,2,PaperActivity.line));
     for(int i=-1;i<6;i++){
       if(i>=0 && values[i][0]==null && values[i][1]==null)continue;
       LinearLayout row=a.box(false);
       row.setGravity(Gravity.CENTER_VERTICAL);
-      if(i<0)row.setBackgroundColor(0x2037796b);
-      else if(i%2==1)row.setBackgroundColor(0x0e37796b);
+      if(i<0)row.setBackgroundColor(0xffeceef0);
+      else if(i%2==1)row.setBackgroundColor(0xfff4f5f6);
       TextView tag=a.txt(i<0?"格":(i+1)+"  "+CASES[i],12,PaperActivity.blue,true);
       if(i>=0)tag.setContentDescription(numbers[i]+"格 · "+CASES[i]);
       a.pad(tag,9,4,2,4);
@@ -206,13 +206,12 @@ final class DictionaryDetails {
             a.serif(value==null?"—":value,16,PaperActivity.ink);
         cell.setGravity(Gravity.CENTER_VERTICAL);
         a.pad(cell,4,3,4,3);
-        cell.setMinimumHeight(a.dp(i<0?30:44));
+        cell.setMinimumHeight(a.dp(i<0?32:36));
         if(i>=0 && value!=null){
           a.selectableWords(cell,"detail");
           cell.setContentDescription("朗读 "+value);
           a.touchAction(cell,()->a.voice.playExtracted(value));
-          cell.setBackground(new android.graphics.drawable.RippleDrawable(
-              android.content.res.ColorStateList.valueOf(0x33448073),null,a.surface(0xffffffff,6,0)));
+          cell.setBackground(TideControls.button(a,false,true));
         }
         row.addView(cell,new LinearLayout.LayoutParams(0,-2,1f));
       }
@@ -228,11 +227,11 @@ final class DictionaryDetails {
     for(int i=0;i<shown;i++){
       JSONArray pair=forms.optJSONArray(i);if(pair==null)continue;
       LinearLayout row=a.box(false);row.setGravity(Gravity.CENTER_VERTICAL);a.pad(row,8,2,4,2);
-      if(i%2==0)row.setBackground(a.surface(0x559ac3b2,9,0));
+      if(i%2==0)row.setBackground(a.surface(PaperActivity.line,2,0));
       row.addView(a.txt(pair.optString(0),14,PaperActivity.muted,false),new LinearLayout.LayoutParams(0,-2,.72f));
       String value=pair.optString(1);TextView form=a.txt(value,17,PaperActivity.ink,false);
       a.selectableWords(form,"detail");a.wide(row,form);
-      row.addView(a.iconButton(R.drawable.s_audio,"朗读 "+value,()->a.voice.playExtracted(value)),a.dp(48),a.dp(48));
+      row.addView(a.iconButton(R.drawable.s_audio,"朗读 "+value,()->a.voice.playExtracted(value)),a.dp(36),a.dp(36));
       a.add(table,row,-2);
     }
     if(forms.length()>6){
@@ -245,7 +244,7 @@ final class DictionaryDetails {
   private void example(LinearLayout target,String ru,String zh) {
     LinearLayout row=a.box(false);a.pad(row,0,4,0,4);
     LinearLayout words=a.box(true);text(words,ru,17);text(words,zh,14);a.wide(row,words);
-    row.addView(a.iconButton(R.drawable.s_audio,"朗读 "+ru,()->a.voice.playExtracted(ru)),a.dp(48),a.dp(48));
+    row.addView(a.iconButton(R.drawable.s_audio,"朗读 "+ru,()->a.voice.playExtracted(ru)),a.dp(36),a.dp(36));
     a.add(target,row,-2);a.gap(target,7);
   }
   private void online(LinearLayout target,String lemma) {
