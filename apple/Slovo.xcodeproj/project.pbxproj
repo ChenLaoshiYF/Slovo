@@ -3,7 +3,60 @@
     archiveVersion = 1;
     classes = {};
     objectVersion = 56;
-    objects = {
+    objects = { 
+        BE0000000000000000000001 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = BE0000000000000000000008;
+            buildPhases = (BE0000000000000000000004, BE0000000000000000000005, BE0000000000000000000006);
+            buildRules = ();
+            dependencies = (BE0000000000000000000011);
+            name = SlovoUITests;
+            productName = SlovoUITests;
+            productReference = BE0000000000000000000003;
+            productType = "com.apple.product-type.bundle.ui-testing";
+        };
+        BE0000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlovoUITests.swift; sourceTree = "<group>"; };
+        BE0000000000000000000003 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = SlovoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+        BE0000000000000000000004 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (BE0000000000000000000007); runOnlyForDeploymentPostprocessing = 0; };
+        BE0000000000000000000005 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        BE0000000000000000000006 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (BE0000000000000000000013, BE0000000000000000000014); runOnlyForDeploymentPostprocessing = 0; };
+        BE0000000000000000000007 = {isa = PBXBuildFile; fileRef = BE0000000000000000000002; };
+        BE0000000000000000000008 = {isa = XCConfigurationList; buildConfigurations = (BE0000000000000000000009, BE0000000000000000000010); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+        BE0000000000000000000011 = {isa = PBXTargetDependency; target = AA0000000000000000000005; targetProxy = BE0000000000000000000012; };
+        BE0000000000000000000012 = {isa = PBXContainerItemProxy; containerPortal = AA0000000000000000000001; proxyType = 1; remoteGlobalIDString = AA0000000000000000000005; remoteInfo = Slovo; };
+        BE0000000000000000000013 = {isa = PBXBuildFile; fileRef = BE0000000000000000000015; };
+        BE0000000000000000000014 = {isa = PBXBuildFile; fileRef = BE0000000000000000000016; };
+        BE0000000000000000000015 = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Slovo/Content/course-desk.json"; sourceTree = SOURCE_ROOT; };
+        BE0000000000000000000016 = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Slovo/Content/trail-lessons.json"; sourceTree = SOURCE_ROOT; };
+        BE0000000000000000000009 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                CODE_SIGN_STYLE = Automatic;
+                GENERATE_INFOPLIST_FILE = YES;
+                PRODUCT_BUNDLE_IDENTIFIER = studio.tingye.slovo.uitests;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = "1,2";
+                TEST_TARGET_NAME = Slovo;
+            };
+            name = Debug;
+        };
+        BE0000000000000000000010 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                CODE_SIGN_STYLE = Automatic;
+                GENERATE_INFOPLIST_FILE = YES;
+                PRODUCT_BUNDLE_IDENTIFIER = studio.tingye.slovo.uitests;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = "1,2";
+                TEST_TARGET_NAME = Slovo;
+            };
+            name = Release;
+        };
+
         AA0000000000000000000001 = {
             isa = PBXProject;
             attributes = { LastSwiftUpdateCheck = 1600; LastUpgradeCheck = 1600; };
@@ -15,7 +68,7 @@
             productRefGroup = AA0000000000000000000004;
             projectDirPath = "";
             projectRoot = "";
-            targets = (AA0000000000000000000005);
+            targets = (AA0000000000000000000005, BE0000000000000000000001);
         };
         AA0000000000000000000002 = {
             isa = XCConfigurationList;
@@ -25,12 +78,12 @@
         };
         AA0000000000000000000003 = {
             isa = PBXGroup;
-            children = (AA0000000000000000000006, AA0000000000000000000004);
+            children = (BE0000000000000000000015, BE0000000000000000000016, BE0000000000000000000002, AA0000000000000000000006, AA0000000000000000000004);
             sourceTree = "<group>";
         };
         AA0000000000000000000004 = {
             isa = PBXGroup;
-            children = (AA0000000000000000000007);
+            children = (AA0000000000000000000007, BE0000000000000000000003);
             name = Products;
             sourceTree = "<group>";
         };
@@ -73,14 +126,14 @@
             buildSettings = {
                 ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
                 CODE_SIGN_STYLE = Automatic;
-                CURRENT_PROJECT_VERSION = 29;
+                CURRENT_PROJECT_VERSION = 30;
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_KEY_CFBundleDisplayName = "词汐";
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
                 INFOPLIST_KEY_UILaunchScreen_Generation = YES;
                 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
                 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-                MARKETING_VERSION = 0.15.0;
+                MARKETING_VERSION = 0.15.1;
                 OTHER_LDFLAGS = ("$(inherited)", "-lz", "-lsqlite3");
                 PRODUCT_BUNDLE_IDENTIFIER = studio.tingye.slovo;
                 PRODUCT_NAME = "$(TARGET_NAME)";
@@ -96,14 +149,14 @@
             buildSettings = {
                 ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
                 CODE_SIGN_STYLE = Automatic;
-                CURRENT_PROJECT_VERSION = 29;
+                CURRENT_PROJECT_VERSION = 30;
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_KEY_CFBundleDisplayName = "词汐";
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
                 INFOPLIST_KEY_UILaunchScreen_Generation = YES;
                 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
                 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-                MARKETING_VERSION = 0.15.0;
+                MARKETING_VERSION = 0.15.1;
                 OTHER_LDFLAGS = ("$(inherited)", "-lz", "-lsqlite3");
                 PRODUCT_BUNDLE_IDENTIFIER = studio.tingye.slovo;
                 PRODUCT_NAME = "$(TARGET_NAME)";

@@ -92,6 +92,7 @@ struct Desk: View {
     @EnvironmentObject private var store: StudyStore
     @EnvironmentObject private var tutor: Tutor
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var phase
     @State private var expanded = false
     @State private var query = ""
@@ -111,12 +112,22 @@ struct Desk: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
                             searchBar
-                            if proxy.size.width >= 760 {
-                                HStack(alignment: .top, spacing: 22) {
-                                    review.layoutPriority(1)
-                                    reference.frame(width: min(370, proxy.size.width * 0.4))
+                            if proxy.size.width >= 720 && !typeSize.isAccessibilitySize {
+                                let portrait = proxy.size.height > proxy.size.width
+                                if portrait {
+                                    Landscape(index: store.today, height: min(258, proxy.size.height * 0.18))
                                 }
+                                HStack(alignment: .top, spacing: 16) {
+                                    VStack(alignment: .leading, spacing: 12) {
+                                        if !portrait { Landscape(index: store.today) }
+                                        review
+                                        if portrait { queuePreview }
+                                    }
+                                    reference.frame(width: min(392, proxy.size.width * 0.41))
+                                }
+                                if portrait { CourseShelf() }
                             } else {
+                                Landscape(index: store.today)
                                 review
                                 reference
                             }
@@ -261,7 +272,6 @@ struct Desk: View {
 
     private var review: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Landscape(index: store.today)
             HStack {
                 Button { tab = 1 } label: {
                     HStack(spacing: 4) { Text(store.current?.title ?? "词库"); Image(systemName: "chevron.down") }
@@ -288,7 +298,7 @@ struct Desk: View {
                         }
                         if card.example.count == 2 { Bilingual(line: card.example + card.ids) }
                     }
-                }.paperPanel()
+                }.frame(maxWidth: .infinity).paperPanel()
                 HStack(spacing: 10) {
                     if showAnswer {
                         gradeButton("忘了", 0, key)
@@ -297,8 +307,8 @@ struct Desk: View {
                         Button {
                             withAnimation(reduced ? nil : .easeInOut(duration: 0.22)) { showAnswer = true }
                         } label: {
-                            Text("看释义").frame(maxWidth: .infinity, minHeight: 44).contentShape(Capsule())
-                        }.background(.white, in: Capsule())
+                            Text("看释义").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                        }.background(.white, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                     }
                     gradeButton("我认识", 2, key)
                 }
@@ -315,10 +325,44 @@ struct Desk: View {
 
     private func gradeButton(_ title: String, _ score: Int, _ key: String) -> some View {
         Button { showAnswer = false; store.grade(key, score) } label: {
-            Text(title).frame(maxWidth: .infinity, minHeight: 44).contentShape(Capsule())
+            Text(title).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
         }
         .foregroundStyle(score == 2 ? Color.white : (score == 0 ? Color.rust : Color.pine))
-        .background(score == 2 ? Color.pine : Color.white, in: Capsule())
+        .background(score == 2 ? Color.pine : Color.white, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+    }
+
+    private var queuePreview: some View {
+        let upcoming = Array(store.queue.dropFirst().prefix(4))
+        let recent = store.record.memory.sorted { $0.value.last > $1.value.last }.prefix(4).map(\.key)
+        let items = upcoming.isEmpty ? recent : upcoming
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(upcoming.isEmpty ? "最近复习" : "接下来").font(.subheadline.weight(.semibold))
+                Spacer()
+                Text(upcoming.isEmpty ? "今天 \(store.today) 词" : "本轮还剩 \(store.queue.count) 词")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            ForEach(items, id: \.self) { key in
+                if let card = store.card(key) {
+                    Divider()
+                    HStack(spacing: 8) {
+                        Button {
+                            Task { await store.explain(key) }
+                        } label: {
+                            HStack {
+                                Text(card.display).font(.body).multilineTextAlignment(.leading)
+                                Spacer()
+                                Text(card.pos).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                            }.frame(minHeight: 44).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                        Listen(text: card.ru)
+                    }
+                }
+            }
+            if items.isEmpty {
+                Button("选择词书") { tab = 1 }.frame(minHeight: 44)
+            }
+        }.paperPanel()
     }
 
     private var reference: some View {
@@ -328,7 +372,7 @@ struct Desk: View {
                 Spacer()
                 Text("36 关").font(.caption).foregroundStyle(.secondary)
                 Image(systemName: "chevron.right").font(.caption)
-            }.frame(minHeight: 44)
+            }.frame(minHeight: 44).accessibilityIdentifier("open-course")
             Divider()
             NavigationLink { CoursePage(pitfalls: true) } label: {
                 Label("俄语易错点", systemImage: "scope")
@@ -356,6 +400,7 @@ struct Desk: View {
 
 struct Landscape: View {
     let index: Int
+    var height: CGFloat = 118
     @EnvironmentObject private var store: StudyStore
 
     var body: some View {
@@ -370,7 +415,7 @@ struct Landscape: View {
 
                     Text(photo.title).font(.caption.weight(.medium)).foregroundStyle(.primary).padding(8).background(Color.paper)
                 }.id(photo.id).transition(.opacity)
-            }.frame(height: 118).clipShape(RoundedRectangle(cornerRadius: 3))
+            }.frame(height: height).clipShape(RoundedRectangle(cornerRadius: 3))
             .animation(.linear(duration: 0.1), value: photo.id)
         }
     }

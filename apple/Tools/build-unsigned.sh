@@ -14,13 +14,13 @@ xcodebuild -quiet "${project[@]}" -destination 'generic/platform=iOS'  build 2>&
 product="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/Slovo.app"
 test -x "$product/Slovo"
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$product/Info.plist")
-test "$version" = '0.15.0'
-test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$product/Info.plist")" = 29
+test "$version" = '0.15.1'
+test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$product/Info.plist")" = 30
 lipo -archs "$product/Slovo" | tee "$dist/device-arch.txt"
 mkdir -p "$RUNNER_TEMP/ipa/Payload"
 ditto "$product" "$RUNNER_TEMP/ipa/Payload/Slovo.app"
-(cd "$RUNNER_TEMP/ipa" && /usr/bin/zip -q -r "$dist/Slovo-0.15.0-unsigned.ipa" Payload)
-unzip -tq "$dist/Slovo-0.15.0-unsigned.ipa"
+(cd "$RUNNER_TEMP/ipa" && /usr/bin/zip -q -r "$dist/Slovo-0.15.1-unsigned.ipa" Payload)
+unzip -tq "$dist/Slovo-0.15.1-unsigned.ipa"
 fi
 if [[ "$task" = simulator || "$task" = all ]]; then
 xcodebuild -quiet "${project[@]}" -destination 'generic/platform=iOS Simulator'  build 2>&1 | tee "$dist/iphonesimulator.log"
@@ -28,7 +28,7 @@ app="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphonesimulator/Slovo.app"
 test -x "$app/Slovo"
 lipo -archs "$app/Slovo" | tee "$dist/simulator-arch.txt"
 /usr/bin/codesign --force --sign - --timestamp=none "$app"
-ditto -c -k --keepParent "$app" "$dist/Slovo-0.15.0-simulator.zip"
+ditto -c -k --keepParent "$app" "$dist/Slovo-0.15.1-simulator.zip"
 fi
 if [[ "$task" = device || "$task" = simulator ]]; then exit 0; fi
 xcrun simctl list runtimes | tee -a "$dist/toolchain.log"

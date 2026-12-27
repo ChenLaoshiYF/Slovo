@@ -88,6 +88,7 @@ private struct Report: Codable {
     var missed: Set<Int> = []
     var next: [Int: Int] = [:]
     var errors: [Int: Int] = [:]
+    var pendingErrors: [Int: Int]?
 }
 
 private final class CourseLog: ObservableObject {
@@ -104,12 +105,27 @@ private final class CourseLog: ObservableObject {
         report = (try? JSONDecoder().decode(Report.self, from: data)) ?? Report()
     }
 
+    // Persist a wrong first attempt even if the learner leaves before trying again.
+    func markMiss(_ problem: Prompt, lesson: Int?, index: Int, errors: Int) {
+        var update = report
+        update.missed.insert(problem.id)
+        if let lesson {
+            var pending = update.pendingErrors ?? [:]
+            pending[lesson] = problem.id
+            update.pendingErrors = pending
+            update.next[lesson] = index
+            update.errors[lesson] = errors
+        }
+        report = update
+    }
+
     func grade(_ problem: Prompt, firstTry: Bool, lesson: Int?, index: Int, count: Int, errors: Int) {
         var update = report
         update.solved.insert(problem.id)
         if firstTry { update.missed.remove(problem.id) }
         else { update.missed.insert(problem.id) }
         if let lesson {
+            update.pendingErrors?[lesson] = nil
             if index + 1 < count {
                 update.next[lesson] = index + 1
                 update.errors[lesson] = errors
@@ -171,7 +187,7 @@ struct CoursePage: View {
                 } label: {
                     let action = completed == book.units.count ? "重温" : (completed == 0 && log.report.next[i] == nil ? "开始" : "继续")
                     Label(action + "第 \(i + 1) 关 · " + book.units[i].title, systemImage: "play.fill")
-                }.buttonStyle(.borderedProminent)
+                }.buttonStyle(.borderedProminent).accessibilityIdentifier("resume-course")
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 274, maximum: 470), spacing: 16, alignment: .top)], spacing: 14) {
                 ForEach(book.stages.indices, id: \.self) { section in
@@ -242,6 +258,7 @@ private struct RoundView: View {
     @State private var errors: Int
     @State private var rejected: Set<String> = []
     @State private var correct = false
+    @State private var hadMiss = false
     @State private var options = [String]()
     @State private var showText = false
 
@@ -279,12 +296,14 @@ private struct RoundView: View {
                     ForEach(options, id: \.self) { option in
                         Button { choose(option, problem) } label: {
                             HStack {
-                                Text(option).multilineTextAlignment(.leading)
+                                Text(option).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                                 Spacer()
                                 if rejected.contains(option) { Image(systemName: "xmark").foregroundStyle(Color.rust) }
                                 if correct && option == problem.correct { Image(systemName: "checkmark.circle.fill") }
                             }.frame(minHeight: 44).contentShape(Rectangle())
                         }.buttonStyle(.bordered).disabled(correct || rejected.contains(option))
+                            .accessibilityLabel(Text(option))
+                            .accessibilityIdentifier("choice-\(problem.id)-\(option)")
                     }
                     if correct {
                         HStack {
@@ -295,14 +314,15 @@ private struct RoundView: View {
                         Button(index + 1 == questions.count ? "查看成绩" : "继续") {
                             index += 1
                             start()
-                        }.buttonStyle(.borderedProminent)
-                    } else if !rejected.isEmpty {
-                        Text("再试一次，这题已放进错题回练。").foregroundStyle(Color.rust).font(.subheadline)
+                        }.buttonStyle(.borderedProminent).controlSize(.large)
+                            .accessibilityIdentifier("advance-\(problem.id)")
+                    } else if hadMiss {
+                        Text("再试一次，这题已放进错题回练。").accessibilityIdentifier("try-again").foregroundStyle(Color.rust).font(.subheadline)
                     }
                 } else {
-                    Text("首答正确 \(max(0, questions.count - errors)) / \(questions.count)").font(.title2.bold())
+                    Text("首答正确 \(max(0, questions.count - errors)) / \(questions.count)").font(.headline).accessibilityIdentifier("score")
                     if lesson != nil { Text(String(repeating: "★", count: max(1, 3 - errors))).foregroundStyle(Color.rust) }
-                    Button("返回目录") { dismiss() }.buttonStyle(.borderedProminent)
+                    Button("返回目录") { dismiss() }.buttonStyle(.borderedProminent).controlSize(.large).accessibilityIdentifier("back-catalog")
                 }
             }.padding(20).frame(maxWidth: 610).frame(maxWidth: .infinity)
         }.background(Color.paper).navigationTitle(name).navigationBarTitleDisplayMode(.inline)
@@ -315,6 +335,7 @@ private struct RoundView: View {
         rejected = []
         showText = false
         let item = questions[index]
+        hadMiss = lesson.map { log.report.pendingErrors?[$0] == item.id } ?? false
         options = item.options.shuffled()
         if item.listening { store.pronunciation.say(item.audio) }
     }
@@ -322,12 +343,70 @@ private struct RoundView: View {
     private func choose(_ choice: String, _ item: Prompt) {
         guard !correct && !rejected.contains(choice) else { return }
         if choice != item.correct {
-            if rejected.isEmpty { errors += 1 }
+            if !hadMiss { errors += 1 }
+            hadMiss = true
             rejected.insert(choice)
-            log.report.missed.insert(item.id)
+            log.markMiss(item, lesson: lesson, index: index, errors: errors)
             return
         }
         correct = true
-        log.grade(item, firstTry: rejected.isEmpty, lesson: lesson, index: index, count: questions.count, errors: errors)
+        log.grade(item, firstTry: !hadMiss, lesson: lesson, index: index, count: questions.count, errors: errors)
+    }
+}
+
+/// Progress is derived from saved attempts. A stage opens the first unfinished lesson in it.
+struct CourseShelf: View {
+    @AppStorage("slovo.course.v1") private var raw = Data()
+    @State private var material: LearningSet?
+    var body: some View {
+        Group {
+            if let book = material {
+                let report = (try? JSONDecoder().decode(Report.self, from: raw)) ?? Report()
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text("分级课程").font(.headline)
+                        Spacer()
+                        Text("已完成 \(report.stars.count) / \(book.units.count) 关")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                        ForEach(book.stages.indices, id: \.self) { n in
+                            let range = n*6..<(n+1)*6
+                            let count = range.filter { report.stars[$0] != nil }.count
+                            let first = range.first(where: { report.stars[$0] == nil }) ?? range.lowerBound
+                            let locked = first > 0 && report.stars[first - 1] == nil
+                            let stage = book.stages[n]
+                            NavigationLink {
+                                StageLesson(book: book, number: first)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 7) {
+                                    HStack {
+                                        Text(stage.level).foregroundStyle(locked ? Color.secondary : Color.pine)
+                                        Spacer()
+                                        if locked { Image(systemName: "lock") }
+                                        Text("\(count) / 6")
+                                    }.font(.caption)
+                                    Text(stage.title).font(.subheadline.weight(.medium))
+                                    ProgressView(value: Double(count), total: 6)
+                                    Text(locked ? "通过第 \(n*6) 关后解锁" : book.units[first].title)
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(Color.paper, in: RoundedRectangle(cornerRadius: 3))
+                            }.buttonStyle(.plain).disabled(locked)
+                                .accessibilityIdentifier("stage-\(n)")
+                        }
+                    }
+                }.paperPanel()
+            }
+        }.task { material = try? LearningSet() }
+    }
+}
+
+private struct StageLesson: View {
+    let book: LearningSet
+    let number: Int
+    @StateObject private var log = CourseLog()
+    var body: some View {
+        RoundView(log: log, name: book.units[number].title, questions: book.lesson(number), lesson: number)
     }
 }

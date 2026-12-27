@@ -1,0 +1,54 @@
+name: Slovo 0.15.1 native Apple validation
+on:
+  push:
+    branches: [ios-0151]
+    paths:
+      - 'apple/**'
+      - '.github/workflows/apple-0151.yml'
+permissions:
+  contents: read
+jobs:
+  interface:
+    runs-on: macos-15-intel
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: apple
+          persist-credentials: false
+      - name: iPad portrait and all 36 lessons via XCTest taps
+        run: bash apple/Tools/ui-walk.sh
+      - name: Preserve individual screens and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Apple-Screens
+          path: evidence/
+          retention-days: 7
+  package:
+    runs-on: macos-15-intel
+    timeout-minutes: 26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            apple
+            qa/apple
+          persist-credentials: false
+      - name: Native course engine
+        run: bash qa/apple/check-course.sh
+      - name: Compile both targets
+        run: |
+          bash apple/Tools/build-unsigned.sh device
+          bash apple/Tools/build-unsigned.sh simulator
+      - name: Launch on iPhone
+        run: bash apple/Tools/build-unsigned.sh iPhone
+        timeout-minutes: 12
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Slovo-Apple-0.15.1
+          path: |
+            dist/
+            course-check.log
+          retention-days: 5
