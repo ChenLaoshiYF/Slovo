@@ -1,0 +1,15 @@
+词汐本地检索索引 0.15
+词形补充及变化表
+源自 OpenCorpora 贡献者的俄语词形词典。使用 pymorphy3-dicts-ru 2.4.417150.4580142 和 pymorphy3 2.0.6 生成，限定在本应用已知词目范围，重排、合并、简化标记并翻译为中文。
+来源 https://opencorpora.org/ 和 https://pypi.org/project/pymorphy3-dicts-ru/
+这些派生映射继续以 CC BY-SA 3.0 共享。
+https://creativecommons.org/licenses/by-sa/3.0/ 及 notices/CC-BY-SA-3.0.txt
+索引中其它词条、原例句及译文保留原有贡献者和授权。OpenRussian 和维基词典衍生条目按 CC BY-SA 4.0 共享。Tatoeba 贡献者的例句按 CC BY 2.0 FR 共享。
+https://tatoeba.org/   https://creativecommons.org/licenses/by/2.0/fr/
+例句经筛选去重、繁简转换和分词。来源编号和对应说明见离线语音与详细词典.txt、数据与依赖.txt 以及打包的原始数据。检索结果为候选解读，需结合语境判断。
+
+附加俄汉词目、语法标签、重音、国际音标和释义
+来自中文维基词典（Wiktionary）贡献者，经 Kaikki / Wiktextract 提取。数据文件标注的修改日期为 2026-12-18。
+https://kaikki.org/zhwiktionary/%E4%BF%84%E8%AA%9E/index.html
+作者和历次修订见 https://zh.wiktionary.org/wiki/ 后接对应词目，再点历史记录。
+衍生数据按 CC BY-SA 4.0 共享，参见 notices/CC-BY-SA-4.0.txt。整理包括选择俄语、筛选义项、繁简转换、显示格式调整、同形合并及建立查询索引。原始数据可能含少见义项。新增「词汐 · 句型辨析」为本应用编写。

@@ -40,7 +40,31 @@ final class RoleContext {
   static String dialogue(String role,List<String> turns,String input){
     String s=input.toLowerCase(Locale.ROOT).replaceAll("[\\s？！。！?!.，,：:́]","");
     String last=turns.isEmpty()?"":turns.get(turns.size()-1);
+    // Full-turn patterns only. Preserve negation, named destinations and follow-up context.
+    if(s.matches("(?:我)?(?:不知道|想知道|想学|还不会|不会|不太会)?(?:用)?(?:俄文|俄语)?(?:怎样|怎么|如何)?(?:用)?(?:俄语|俄文)?(?:做个?|作个?)?(?:自我介绍|介绍(?:一下)?自己)(?:呢|啊|呀)?")){
+      switch(role){
+        case "HOTEL":return "Здравствуйте! Меня зовут Анна. У меня бронь на две ночи.\n入住时，先报名字，再说订了几晚。把 Анна 换成自己的名字。\nНа чьё имя бронь?";
+        case "EXAM":return "Меня зовут Анна. Я из Китая. Сейчас я учусь в университете.\n口试时先说姓名、来自哪里和现在做什么。换成自己的信息试试。\nА что вы изучаете?";
+        case "GUIDE":return "Здравствуйте! Я Анна, я из Китая. Я здесь впервые.\n初次见到向导，可以介绍自己，再说这是第一次来。\nЧто вы хотите посмотреть?";
+        case "STUDENT":return "Привет! Я Анна. Я учусь на первом курсе.\n同学之间可以直接说名字和年级。换成自己的信息试试。\nА на каком курсе ты учишься?";
+        case "EDITOR":return "Меня зовут Анна, я из Китая. Сейчас я изучаю русский язык.\n写自我介绍时，用 изучаю 接第四格，说明自己在学什么。试着写两句。";
+        default:return "Меня зовут Анна. Я из Китая. Я учу русский язык.\n我叫安娜，来自中国，正在学俄语。试着换成自己的信息。\nА как вас зовут?";
+      }
+    }
+    if(role.equals("STUDENT")&&s.matches("我(?:在|是)?(?:学|学习|读)?电子(?:科学(?:与技术)?|学|工程)?(?:专业)?(?:我)?(?:还|现在)?(?:不太会|不会|不太懂)(?:说)?俄语"))
+      return "Я изучаю электронику и пока плохо говорю по-русски.\n我学电子学，俄语还说得不太好。пока 表示「目前还」。\nДавай поговорим о твоей учёбе?";
+    if(role.equals("CAFE")&&s.matches("(?:我)?(?:想要|想喝|要|来|请给我)?(?:一杯)?(?:不加糖|无糖)的?(?:红茶|绿茶|茶)")){
+      String tea=s.endsWith("绿茶")?"зелёного чая":s.endsWith("红茶")?"чёрного чая":"чая";
+      return "Мне, пожалуйста, чашку "+tea+" без сахара.\n点茶时用 чашку чая，без сахара 表示不加糖。\nЗдесь или с собой?";
+    }
     if(role.equals("TUTOR")){
+      if((last.contains("погода")||last.contains("погоду"))&&s.matches("(?:那|ну)?(?:明天|завтра)(?:呢|的呢)?"))
+        return "Какая погода будет завтра?\n明天天气怎么样？问将来要加 будет。\nКак думаешь, завтра будет дождь?";
+      if(s.matches("(?:先别教俄语了)?(?:我们|陪我|我想)?(?:聊聊|讨论|说说|聊一下)?(?:今天的?)?天气(?:怎么说|怎么样)?"))
+        return "Какая сегодня погода?\n今天天气怎么样？可以用 Сегодня тепло 或 Сегодня холодно 回答。\nА как у тебя на улице?";
+      if(s.matches("(?:ястуденти)?я(?:учиться|учусь)русскийязык"))
+        return (s.startsWith("ястудент")?"Я студент, и я учу русский язык.":"Я учу русский язык.")+"\n学习具体内容用 учу 加第四格。换成 учусь，后面接第三格 русскому языку。\nГде ты учишься?";
+
       if(last.contains("Утром") && last.contains("Доброе утро") && s.matches("晚上呢|那晚上呢|晚上|вечером|авечером"))
         return "Добрый вечер!\n晚上见面说这句。睡前道晚安用 Спокойной ночи!";
       if(last.contains("Здравствуйте") && last.contains("Привет")){
@@ -95,7 +119,41 @@ final class RoleContext {
     return TutorGuide.answer(role,message);
   }
 
+  /** Ground short statements of interest in an attested nominative, including pluralia tantum.
+      No substring fallback: a compound request, verbal complement or comparison goes to the tutor. */
+  static String interest(RuIndex idx,String role,List<String> turns,String input){
+    if(!role.equals("STUDENT")&&!role.equals("TUTOR"))return "";
+    String q=input.trim().replaceFirst("[。！!？?]$","");
+    String last=turns.isEmpty()?"":turns.get(turns.size()-1);
+    boolean follow=last.matches("(?s)^Мне (?:не )?нрав(?:ится|ятся) .*");
+    java.util.regex.Matcher m=java.util.regex.Pattern.compile("^我(不|很|特别|也|也不|非常)?喜欢([\\p{IsHan}]{1,10})$").matcher(q);
+    String noun;boolean negative;
+    if(m.matches()){
+      noun=m.group(2);negative=m.group(1)!=null&&m.group(1).contains("不");
+    }else if(follow&&q.matches("那?[\\p{IsHan}]{1,10}呢")){
+      noun=q.substring(q.startsWith("那")?1:0,q.length()-1);negative=last.startsWith("Мне не ");
+    }else return "";
+    org.json.JSONArray keys=idx.rows("Z"+noun);
+    for(int i=0;i<Math.min(5,keys.length());i++){
+      String k=keys.optString(i);
+      org.json.JSONArray d=idx.rows("D"+k);
+      if(!d.optString(2).contains("名词")||!d.optString(1).equals(noun)||!k.matches("[а-яё-]+"))continue;
+      for(RuIndex.Reading form:idx.forms(k)){
+        if(!form.word.k.equals(k))continue;
+        boolean one=form.label.contains("单数 · 主格");
+        if(!one&&!form.label.contains("复数 · 主格"))continue;
+        String verb=one?"нравится":"нравятся";
+        String subject=d.optString(0).toLowerCase(Locale.ROOT);
+        if(!Lexicon.key(subject).equals(k))continue;
+        return "Мне "+(negative?"не ":"")+verb+" "+subject+".\n我"+(negative?"不":"")+"喜欢"+noun+"。这里 "+subject+" 是"+(one?"单":"复")+"数主语，所以用 "+verb+"。мне 是 я 的第三格。\n"+
+            (negative?"А что тебе нравится?":"Почему тебе это нравится?");
+      }
+    }
+    return "";
+  }
+
   static String russianFirst(String raw){
+    raw=LocalLanguageModel.cleanResult(raw);
     if(raw.contains("Возможный перевод реплики") || raw.contains("Подсказка для понимания")
         || raw.contains("/no_think") || raw.contains("<think>"))return "";
     List<String> russian=new ArrayList<>();

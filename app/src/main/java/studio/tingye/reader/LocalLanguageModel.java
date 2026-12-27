@@ -163,7 +163,7 @@ final class LocalLanguageModel {
     int threads=Math.max(1,Math.min(3,Runtime.getRuntime().availableProcessors()-1));
     byte[] result=run(model,prompt,threads,tokens,weights==null?null:adapter(context,weights),deterministic);
     if(result==null) throw new IOException("端侧模型暂未生成文字");
-    return new String(result,StandardCharsets.UTF_8).replaceAll("(?s)<think>.*?</think>", "").replaceAll("(?i)\\s*/(?:no(?:_think)?|think)\\s*$","").trim();
+    return cleanResult(new String(result,StandardCharsets.UTF_8));
   }
 
   private static String runningPath="";
@@ -212,4 +212,13 @@ final class LocalLanguageModel {
   private static native byte[] infer(byte[] filename,byte[] prompt,int threads,int maxTokens,byte[] adapter,boolean deterministic);
   private static native void interrupt();
   private static native void release();
+
+  // Strip model control tokens and trailing meta-commentary, preserving learner text such as URLs.
+  static String cleanResult(String raw){
+    String text=raw.replaceAll("(?is)<think>.*?(?:</think>|$)","")
+        .replaceAll("(?is)<\\|(?:im_end|im_start|endoftext)\\|>.*$","")
+        .replaceAll("(?im)^\\s*\\(?(?:note|instruction|system|assistant)\\s*:[^\\r\\n]*","")
+        .replaceAll("(?i)(?<!\\S)/(?:no(?:_think)?|think)(?=\\s|$)","").trim();
+    return text.replaceAll("[ \\t]+\\n","\n").replaceAll("\\n{3,}","\n\n");
+  }
 }

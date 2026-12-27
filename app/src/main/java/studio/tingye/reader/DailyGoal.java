@@ -49,7 +49,7 @@ final class DailyGoal {
       public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
       public void onTextChanged(CharSequence s,int start,int before,int count) {}
       public void afterTextChanged(Editable text) {
-
+        
         for (int i=0;i<values.length;i++) chips[i].setSelected(text.toString().equals(Integer.toString(values[i])));
       }
     });

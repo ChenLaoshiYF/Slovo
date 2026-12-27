@@ -33,7 +33,7 @@ final class Workbench {
   }
   static LinearLayout lineItem(WordActivity a,LinearLayout p,int icon,String name,String value,Runnable action){
     LinearLayout r=a.box(false);a.pad(r,8,0,8,0);
-    if(icon!=0){a.sym(r,icon,ink,16);a.gap(r,8);}
+    if(icon!=0){a.sym(r,icon,ink,20);a.gap(r,8);}
     r.setMinimumHeight(a.dp(36));a.pad(r,8,4,8,4);
     a.wide(r,a.txt(name,13,ink,false));
     if(!value.isEmpty()){a.gap(r,8);r.addView(cell(a,value,12,muted,false));}
@@ -46,7 +46,7 @@ final class Workbench {
   private static String branch(String page){
     switch(page){
       case "bookwords":case "library":return "shelf";
-      case "detail":return "search";
+      case StudyText.PAGE:case "detail":return "search";
       case "quotes":case "portrait":case "keepsakes":case "recent":case "assistant":return "atlas";
       case "updates":case "reminder_settings":case "ai_settings":case "credits":return "settings";
       case "lab":return "home";
@@ -67,7 +67,7 @@ final class Workbench {
       if(i==10)band(a,p,"工具","");
       String id=branches[i][1];boolean current=id.equals(branch(a.screen));
       LinearLayout item=a.box(false);a.pad(item,12,0,8,0);
-      a.sym(item,glyphs[i],current?blue:muted,16);a.gap(item,8);
+      a.sym(item,glyphs[i],current?blue:ink,20);a.gap(item,8);
       a.wide(item,cell(a,branches[i][0],13,current?blue:ink,current));
       a.touchAction(item,()->{
         if(id.equals(a.screen)){a.closeDirectory();return;}
@@ -93,7 +93,7 @@ final class Workbench {
     return cover;
   }
   private static void command(WordActivity a,int icon,String label,Runnable run){
-    LinearLayout button=a.box(false);a.pad(button,8,0,8,0);a.sym(button,icon,ink,16);a.gap(button,4);
+    LinearLayout button=a.box(false);a.pad(button,8,0,8,0);button.setGravity(Gravity.CENTER);a.sym(button,icon,ink,18);a.gap(button,4);
     button.addView(cell(a,label,12,ink,false));button.setContentDescription(label);
     a.touchAction(button,run);a.bar.addView(button,-2,a.dp(32));
   }
@@ -104,12 +104,12 @@ final class Workbench {
     View old=a.shell.findViewWithTag("workbench.status");
     if(old!=null){updateStatus(a,(TextView)old);return;}
     if(a.screen.equals("desk")){
-      command(a,R.drawable.s_orb,"对话",()->a.show("role_chat"));
+      command(a,R.drawable.s_chat,"对话",()->a.show("role_chat"));
       if(a.getResources().getConfiguration().screenWidthDp>=360)command(a,R.drawable.s_clock,"记录",()->a.show("recent"));
     }
     if(!a.screen.equals("settings")&&!a.screen.equals("home")){
       a.gap(a.bar,8);
-      a.bar.addView(a.iconButton(R.drawable.s_gear,"设置",()->a.show("settings")),a.dp(32),a.dp(32));
+      a.bar.addView(a.iconButton(R.drawable.s_gear,"设置",()->a.show("settings")),a.dp(36),a.dp(36));
     }
     if(a.docked()){
       ScrollView tree=new ScrollView(a);tree.addView(tree(a));tree.setBackgroundColor(panel);
@@ -125,7 +125,7 @@ final class Workbench {
         lineItem(a,p,0,"待复习",a.data.due()+" 词",null);
         a.gap(p,12);band(a,p,"相关操作","");
         lineItem(a,p,R.drawable.s_clock,"最近练过","",()->a.show("recent"));
-        lineItem(a,p,R.drawable.s_options,"记忆曲线","",()->a.show("memory"));
+        lineItem(a,p,R.drawable.s_curve,"记忆曲线","",()->a.show("memory"));
         lineItem(a,p,R.drawable.s_camera,"拍照取词","",a::photoMenu);
         lineItem(a,p,R.drawable.s_audio,"发音入门","",a::openPronunciation);
       }
@@ -134,7 +134,7 @@ final class Workbench {
       toggle(a,a.sideScroll,w.getChildAt(w.indexOfChild(a.sideScroll)-1),"属性","properties");
     }
     a.rule(a.shell);
-    LinearLayout status=a.box(false);status.setBackgroundColor(panel);
+    LinearLayout status=a.box(false);status.setBackgroundColor(a.chrome());
     TextView progress=cell(a,"",11,ink,false);progress.setTag("workbench.status");
     a.pad(progress,8,0,8,0);a.wide(status,progress);
     split(a,status,status.getChildCount());
@@ -173,6 +173,8 @@ final class Workbench {
     a.gap(a.bar,8);a.bar.addView(button,-2,a.dp(32));
   }
   private static void updateStatus(WordActivity a,TextView t){
+    // A late dictionary/network callback must not overwrite the active state.
+    if(a.shell.findViewWithTag("state.page")!=null)return;
     String task=a.screen.equals("desk")?"已过关 "+a.getPreferences(0).getInt("course.completed",0)+"/36":a.header;
     if(a.screen.equals("home") && a.data.session.active())
       task="本轮 "+(a.data.session.index+1)+"/"+a.data.session.queue.size();

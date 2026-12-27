@@ -22,6 +22,16 @@ final class WritingPractice {
       }
     }
     if(task.equals("EXPAND")) {
+      // Keep the original person in simple narratives. No invented places or named companions.
+      if(history.isEmpty()&&input.matches("(?iu)\\s*(?:(?:весной|летом|осенью|зимой|вчера|утром|на прошлой неделе)\\s+)?мы\\s+(?:поехали|ездили|приехали|отправились)\\s+(?:на|в)\\s+[а-яё-]+(?:\\s+[а-яё-]+)?[.!]?\\s*")){
+        String start=input.trim().replaceFirst("[.!]?$",".");
+        String scene=start.toLowerCase(java.util.Locale.ROOT);
+        if(scene.matches(".*(?:на байкал|на озеро|на море|на реку)\\.$"))
+          return start+" Мы долго гуляли по берегу и слушали шум воды. Перед отъездом мы решили обязательно вернуться сюда.";
+        if(scene.matches(".*(?:в москву|в санкт-петербург|в петербург|в город)\\.$"))
+          return start+" Сначала мы прогулялись по центру города. По дороге мы заглянули в небольшое кафе.";
+        return start+" По дороге мы много разговаривали и строили планы. Эта поездка надолго осталась в нашей памяти.";
+      }
       String prompt="Continue the learner's Russian paragraph. Write ONLY three connected sentences in Russian. Keep the original subject and tense. Add a relevant detail and a concluding observation. Example: Вчера я ходил в библиотеку. → Вчера я ходил в библиотеку. Там я выбирал книги для занятий. Особенно мне понравился сборник рассказов. /no_think";
       String result=LocalLanguageModel.chat(context,prompt,history,input);
       if(result.replace(input,"").trim().length()<12 || result.split("[.!?]+").length<2){
@@ -29,7 +39,7 @@ final class WritingPractice {
         if(extra.replace(input,"").trim().length()<12)throw new IOException("扩写没有产生新句子");
         result=input+" "+extra.replace(input,"").trim();
       }
-      return result;
+      return LocalLanguageModel.cleanResult(result);
     }
     return LocalLanguageModel.chat(context,instruction,history,input);
   }

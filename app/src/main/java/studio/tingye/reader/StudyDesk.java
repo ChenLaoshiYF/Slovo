@@ -119,7 +119,7 @@ final class StudyDesk {
         try{
             boolean wide=a.docked();
             LinearLayout course=a.body;
-            search(course);a.gap(course,12);
+            search(course);a.gap(course,8);a.referencePanel.links(course,"desk");a.gap(course,8);
             JSONArray units=trail.units();
             int next=Math.max(0,Math.min(completed(),units.length()-1));
             JSONObject unit=units.getJSONObject(next);

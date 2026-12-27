@@ -20,15 +20,19 @@ public final class SlovoChecks extends Instrumentation {
     Bundle output=new Bundle();
     try {
       String suite=arguments.getString("suite","data");
+      String evidence="";
       if(java.util.Arrays.asList("desk","packs","feed","ask","path","topics","polish","workbook","extras").contains(suite)){new DeskChecks(this).run(suite);require(true,suite);}
-      else if(java.util.Arrays.asList("states9","offline9","bars9").contains(suite)){new StateChecks(this).run(suite);require(true,suite);}
+      else if(java.util.Arrays.asList("states9","offline9","bars9","pages10","glass10","themeReset10","themeFirst10","themeReturn10","themeOn10").contains(suite)){new StateChecks(this).run(suite);require(true,suite);}
       else if(suite.equals("classroom")){new WorkbenchChecks(this).classroom();require(true,"classroom");}
       else if(suite.equals("screens")){new WorkbenchChecks(this).run();require(true,"screens");}
-      else if(suite.equals("trail")){new TrailChecks(this).run();require(true,"trail");}
+      else if(suite.equals("trail")){TrailChecks trail=new TrailChecks(this);trail.run();evidence=trail.results.toString();require(true,"trail");}
       else if(suite.equals("life")){new LifeChecks(this).run();require(true,"life");}
       else if(suite.equals("speech"))speech();
+      else if(suite.equals("photo15"))photo15();
       else if(suite.equals("pronunciation")){new PronunciationChecks(this).run();require(true,"pronunciation examples, listening rounds and retries");}
       else if(suite.equals("installer"))installer();
+      else if(suite.equals("secondary")){new InterfaceAudit(this).secondaryPanels();require(true,"secondary");}
+      else if(suite.equals("reference15")){evidence=new ReferenceChecks(this).run();require(true,suite);}
       else if(suite.equals("keyboard")){new InterfaceAudit(this).keyboardOnly();require(true,"keyboard");}
       else if(suite.equals("interface")){new InterfaceAudit(this).run();require(true,"layout and role conversations");}
       else if(suite.equals("evidence"))evidence();
@@ -39,7 +43,7 @@ public final class SlovoChecks extends Instrumentation {
       else if(suite.equals("translation-weights"))translationWeights();
       else if(suite.equals("translation-memory"))translationMemory();
       else data();
-      output.putString("stream","PASS "+suite+" · "+checks+" checks\n");finish(-1,output);
+      output.putString("stream","PASS "+suite+" · "+checks+" checks\n"+evidence);finish(-1,output);
     } catch(Throwable error) {
       android.util.Log.e("SlovoChecks","FAIL",error);
       output.putString("stream","FAIL "+error+"\n");finish(0,output);
@@ -287,6 +291,50 @@ public final class SlovoChecks extends Instrumentation {
     } finally { runOnMainSync(a::finish); }
   }
 
+  // Mixed printed text plus an unmodified UI screenshot from the physical pixel pipeline.
+  private void photo15()throws Exception{
+    android.content.Context c=getTargetContext();
+    java.io.File file=new java.io.File(c.getCacheDir(),"language-sheet.png");
+    android.graphics.Bitmap b=android.graphics.Bitmap.createBitmap(1640,730,android.graphics.Bitmap.Config.ARGB_8888);
+    android.graphics.Canvas canvas=new android.graphics.Canvas(b);canvas.drawColor(android.graphics.Color.WHITE);
+    android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    p.setColor(android.graphics.Color.BLACK);p.setTextSize(64);
+    canvas.drawText("Этот стол занимает много места.",72,130,p);
+    canvas.drawText("Мы стали друзьями.",72,270,p);
+    canvas.drawText("Good morning everyone.",72,410,p);
+    canvas.drawText("我正在学习俄语。",72,550,p);
+    try(java.io.FileOutputStream stream=new java.io.FileOutputStream(file)){
+      require(b.compress(android.graphics.Bitmap.CompressFormat.PNG,100,stream),"printed sheet");
+    }finally{b.recycle();}
+    PhotoText page=PhotoWords.scan(c,android.net.Uri.fromFile(file));
+    android.util.Log.i("SlovoChecks","Printed: "+page.text.replace("\n"," | "));
+    // Import the controlled screenshot into private test storage without requesting storage permission.
+    java.io.File shot=new java.io.File(c.getCacheDir(),"photo15.png");
+    java.security.MessageDigest imageHash=java.security.MessageDigest.getInstance("SHA-256");
+    try(java.io.InputStream input=new android.os.ParcelFileDescriptor.AutoCloseInputStream(
+            getUiAutomation().executeShellCommand("cat /data/local/tmp/slovo-photo15.png"));
+        java.io.FileOutputStream output=new java.io.FileOutputStream(shot)){
+      byte[] bytes=new byte[8192];
+      for(int n;(n=input.read(bytes))!=-1;){output.write(bytes,0,n);imageHash.update(bytes,0,n);}
+    }
+    String sha=String.format(java.util.Locale.ROOT,"%064x",new java.math.BigInteger(1,imageHash.digest()));
+    android.util.Log.i("SlovoChecks","photo15 hash="+sha);
+    PhotoText screen=PhotoWords.scan(c,android.net.Uri.fromFile(shot));
+    android.util.Log.i("SlovoChecks","Screen: "+screen.text.replace("\n"," | "));
+    android.util.Log.i("SlovoChecks","Screen words: "+screen.russianWords);
+    require(page.russianWords.contains("занимает")&&page.russianWords.contains("друзьями"),"Russian terms");
+    require(page.englishPhrases.stream().anyMatch(v->v.toLowerCase(Locale.ROOT).contains("good morning")),"English phrase");
+    require(page.text.replace(" ","").contains("学习俄语"),"Chinese phrase");
+    require(screen.russianWords.contains("занимает"),"real screen target");
+    String word=screen.russianWords.get(screen.russianWords.indexOf("занимает"));
+    OfflineSpeech synth=new OfflineSpeech(c);
+    Method prepare=OfflineSpeech.class.getDeclaredMethod("prepare");prepare.setAccessible(true);
+    OfflineTts engine=(OfflineTts)prepare.invoke(synth);
+    GeneratedAudio voice=engine.generate(word,0,1f);
+    double energy=0;for(float v:voice.getSamples())energy+=v*v;
+    android.util.Log.i("SlovoChecks","Read "+word+" at "+voice.getSampleRate()+" Hz, "+voice.getSamples().length+" samples");
+    require(voice.getSampleRate()==22050&&energy>1&&voice.getSamples().length>4000,"OCR to offline speech");
+  }
   private void speech() throws Exception {
     OfflineSpeech wrapper=new OfflineSpeech(getTargetContext());
     Method prepare=OfflineSpeech.class.getDeclaredMethod("prepare");prepare.setAccessible(true);

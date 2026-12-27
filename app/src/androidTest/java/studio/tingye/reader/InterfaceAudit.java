@@ -17,6 +17,7 @@ final class InterfaceAudit {
   private final Instrumentation test;
   private WordActivity a;
   private int controls;
+  private final StringBuilder centers=new StringBuilder("page,index,dxPx,dyPx,widthPx,heightPx\n");
   InterfaceAudit(Instrumentation test){this.test=test;}
   private void main(Runnable task) throws Exception {
     FutureTask<Void> result=new FutureTask<>(task,null);
@@ -84,10 +85,63 @@ final class InterfaceAudit {
         }
       }
     }
+    try(java.io.FileWriter writer=new java.io.FileWriter(new java.io.File(a.getExternalFilesDir(null),"centers.csv"))){
+      writer.write(centers.toString());
+    }
     android.util.Log.i("SlovoChecks","LAYOUT tested 28 screens, "+controls+" measured buttons");
     roles();
     keyboard();
   }
+  // The professional desk opens through a controller and the reader uses a WebView.
+  // Neither is a simple show(route) destination in the primary native panel pass.
+  void secondaryPanels() throws Exception {
+    a=(WordActivity)test.startActivitySync(new Intent(test.getTargetContext(),WordActivity.class)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    for(int i=0;i<200 && a.data==null;i++)Thread.sleep(90);
+    main(()->a.topics.professionalDesk());
+    test.waitForIdleSync();Thread.sleep(1800);
+    main(()->{
+      if(!"library".equals(a.screen))throw new AssertionError("professional page missing");
+      inspect(a.shell,"library");
+      if(a.nav.isShown())inspect(a.nav,"library");
+    });
+    if(controls==0)throw new AssertionError("unmeasured professional controls");
+    StateChecks readerChecks=new StateChecks(test);
+    ReaderActivity reader=(ReaderActivity)test.startActivitySync(new Intent(test.getTargetContext(),ReaderActivity.class)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    try {
+      boolean ready=false;
+      for(int i=0;i<100;i++){
+        if("true".equals(readerChecks.js(reader,"!!document.querySelector('.cue-link')"))){ready=true;break;}
+        Thread.sleep(100);
+      }
+      if(!ready)throw new AssertionError("reader not ready");
+      Thread.sleep(700);
+      String json=readerChecks.js(reader,
+        "(()=>{let d=devicePixelRatio,r=[],n=0;for(let el of document.querySelectorAll('button')){"
+        +"let b=el.getBoundingClientRect();if(!b.width||!b.height)continue;n++;"
+        +"if(el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1||b.left<-1||b.right>innerWidth+1)throw Error('overflow '+el.innerText);"
+        +"if(!el.closest('#nav'))continue;let a=el.querySelector('svg').getBoundingClientRect(),"
+        +"q=document.createRange();q.selectNodeContents(el.lastChild);let t=q.getBoundingClientRect(),s=getComputedStyle(el);"
+        +"let dx=(Math.min(a.left,t.left)+Math.max(a.right,t.right)-b.left-b.right)*d/2,"
+        +"dy=(a.top+a.bottom-b.top-b.bottom-parseFloat(s.borderTopWidth)+parseFloat(s.borderBottomWidth))*d/2;"
+        +"r.push([el.innerText.trim(),Number(dx.toFixed(3)),Number(dy.toFixed(3)),Math.round(b.width*d),Math.round(b.height*d)])}"
+        +"return {count:n,nav:r,overflow:document.documentElement.scrollWidth>innerWidth+1}})()");
+      org.json.JSONObject obj=new org.json.JSONObject(json);
+      org.json.JSONArray nav=obj.getJSONArray("nav");
+      if(nav.length()!=3||obj.getInt("count")<8||obj.getBoolean("overflow"))throw new AssertionError("reader geometry "+json);
+      for(int i=0;i<3;i++){
+        org.json.JSONArray row=nav.getJSONArray(i);
+        double dx=Math.abs(row.getDouble(1)),dy=Math.abs(row.getDouble(2));
+        if(!(dx<=2 && dy<=2))throw new AssertionError("reader nav "+row);
+        centers.append("reader,").append(++controls).append(',').append(dx).append(',').append(dy)
+          .append(',').append(row.getInt(3)).append(',').append(row.getInt(4)).append('\n');
+      }
+      try(java.io.FileWriter w=new java.io.FileWriter(new java.io.File(a.getExternalFilesDir(null),"additional.csv"))){w.write(centers.toString());}
+      android.util.Log.i("SlovoChecks","SECONDARY "+json);
+    } finally {main(reader::finish);}
+  }
+
   private boolean containsText(View root,String prefix){
     if(root instanceof TextView && ((TextView)root).getText().toString().startsWith(prefix))return true;
     if(root instanceof ViewGroup){
@@ -178,6 +232,9 @@ final class InterfaceAudit {
   private void inspect(View view,String page){
     if(!view.isShown() || !(view instanceof ViewGroup))return;
     ViewGroup group=(ViewGroup)view;
+    if("compact.action".equals(group.getTag()) && group instanceof LinearLayout
+        && ((LinearLayout)group).getGravity()!=Gravity.CENTER)
+      throw new AssertionError(page+" compact action lost center gravity");
     if(group instanceof LinearLayout && group.isClickable() && ((LinearLayout)group).getGravity()==Gravity.CENTER
         && group.getChildCount()>0 && group.getWidth()>0){
       Rect bounds=new Rect(Integer.MAX_VALUE,Integer.MAX_VALUE,Integer.MIN_VALUE,Integer.MIN_VALUE);
@@ -190,9 +247,13 @@ final class InterfaceAudit {
       if(bounds.right>=bounds.left){
         int dx=Math.abs(bounds.left+bounds.right-group.getWidth()-group.getPaddingLeft()+group.getPaddingRight());
         int dy=Math.abs(bounds.top+bounds.bottom-group.getHeight()-group.getPaddingTop()+group.getPaddingBottom());
-        if(dx>4 || dy>4 || bounds.left<0 || bounds.right>group.getWidth()+1)
+          if(dx>4 || dy>4 || bounds.left<0 || bounds.right>group.getWidth()+1
+              || bounds.top<0 || bounds.bottom>group.getHeight()+1)
           throw new AssertionError(page+" "+group.getContentDescription()+" content "+bounds+" in "+group.getWidth()+"x"+group.getHeight());
         controls++;
+          centers.append(page).append(',').append(controls).append(',').append(dx/2f)
+              .append(',').append(dy/2f).append(',').append(group.getWidth())
+              .append(',').append(group.getHeight()).append('\n');
       }
     }
     for(int i=0;i<group.getChildCount();i++)inspect(group.getChildAt(i),page);
@@ -211,7 +272,7 @@ final class InterfaceAudit {
       Field generating=RoleChat.class.getDeclaredField("generating");generating.setAccessible(true);
       for(String[] turn:new String[][]{{"STATION","我想去莫斯科","москв"},{"CAFE","我想要一杯不加糖的咖啡","кофе"},
           {"STATION","明天","москв"},{"CAFE","打包","собой"},{"STATION","往返票","обратный"},
-          {"STUDENT","我喜欢天文学",""},{"TUTOR","我总是弄混俄语的过去时","читала"}}){
+          {"STUDENT","我喜欢天文学","астро"},{"TUTOR","我总是弄混俄语的过去时","читала"}}){
         main(()->{
           try{select.invoke(chat,Enum.valueOf((Class)roleType,turn[0]));}
           catch(Exception e){throw new RuntimeException(e);}

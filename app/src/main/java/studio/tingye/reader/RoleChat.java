@@ -409,6 +409,8 @@ final class RoleChat {
     if(!useCloud){
       String guided=RoleContext.dialogue(chosen.name(),history,message);
       if(!guided.isEmpty())return guided;
+        String preference=RoleContext.interest(a.lex.reference,chosen.name(),history,message);
+        if(!preference.isEmpty())return preference;
     }
     if(chosen==Role.TUTOR){
       progress(chosen,"核对词典和词形…");

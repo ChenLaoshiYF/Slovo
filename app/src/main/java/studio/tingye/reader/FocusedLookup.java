@@ -121,7 +121,8 @@ final class FocusedLookup extends FrameLayout {
         if(found.isEmpty() && query.length()<45)found=a.lex.closeSpellings(query);
         List<Lexicon.Word> top=new ArrayList<>(found);
         String key=Lexicon.key(query);
-        top.sort(Comparator.comparingInt(w->w.k.equals(key)||w.zh.equals(query)?0:a.lex.core.containsKey(w.k)&&w.k.startsWith(key)?1:w.zh.startsWith(query)?2:w.k.startsWith(key)?3:4));
+        java.util.Set<String> lemmas=new java.util.HashSet<>();for(RuIndex.Reading form:a.lex.reference.forms(key))lemmas.add(form.word.k);
+        top.sort(Comparator.comparingInt(w->w.k.equals(key)||w.zh.equals(query)||lemmas.contains(w.k)?0:a.lex.core.containsKey(w.k)&&w.k.startsWith(key)?1:w.zh.startsWith(query)?2:w.k.startsWith(key)?3:4));
         a.ui.post(()->showRows(ticket,query,top.subList(0,Math.min(4,top.size()))));
       }catch(Exception e){a.ui.post(()->showRows(ticket,query,Collections.emptyList()));}
     });

@@ -59,6 +59,10 @@ final class OfflineTranslation {
     if(cached!=null)return cached;
     String result="";
     boolean chinese=LocalLanguageModel.toRussian(input);
+    if(!chinese&&a.lex!=null){
+      String local=a.lex.reference.guide(input).optString(1);
+      if(!local.isEmpty()){matches.put(input,local);return local;}
+    }
     String trusted=course().find(input,chinese);
     if(!trusted.isEmpty()){matches.put(input,trusted);return trusted;}
     String normalized=SentenceMemory.key(input,chinese);
@@ -83,6 +87,19 @@ final class OfflineTranslation {
         JSONArray row=index.optJSONArray(key);
         return row==null?"":row.optString(0);
       });
+    }
+    if(result.isEmpty() && a.lex!=null){
+      RuIndex.Pair entry=a.lex.reference.sentence(input);
+      if(entry!=null)result=chinese?entry.ru:entry.zh;
+      if(result.isEmpty() && chinese && headword.length()<=10 && headword.matches("[一-鿿]+")){
+        JSONArray ids=a.lex.reference.rows("Z"+headword);
+        LinkedHashSet<String> words=new LinkedHashSet<>();
+        for(int i=0;i<ids.length()&&words.size()<3;i++){
+          Lexicon.Word w=a.lex.reference.word(ids.optString(i));
+          if(w!=null)words.add(w.ru);
+        }
+        if(!words.isEmpty())result=String.join(" / ",words);
+      }
     }
     if(!normalized.isEmpty())matches.put(input,result);
     return result;

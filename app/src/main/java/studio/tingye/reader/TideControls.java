@@ -33,7 +33,8 @@ final class TideControls {
     states.addState(new int[]{android.R.attr.state_pressed},rect(c,0xffd8dde2,blue,radius));
     states.addState(new int[]{android.R.attr.state_focused},rect(c,white,blue,radius));
     states.addState(new int[]{android.R.attr.state_selected},rect(c,white,blue,radius));
-    states.addState(new int[]{},rect(c,flat?0:white,accent?blue:flat?0:line,radius));
+    int base=c instanceof PaperActivity && ((PaperActivity)c).frosted ? 0xcfffffff : white;
+    states.addState(new int[]{},rect(c,flat?0:base,accent?blue:flat?0:line,radius));
     return states;
   }
   // Selected navigation is marked on one edge. It is not a push button.
@@ -60,7 +61,9 @@ final class TideControls {
       t.setShadowLayer(0,0,0,0);
       float size=t.getTextSize()/c.getResources().getDisplayMetrics().scaledDensity;
       if(size>16)t.setTextSize(15);else if(size<11)t.setTextSize(11);
-      t.setTextColor(tone(t.getCurrentTextColor()));
+      int fg=tone(t.getCurrentTextColor());
+      if(fg==muted && c instanceof PaperActivity && ((PaperActivity)c).frosted)fg=0xff435061;
+      t.setTextColor(fg);
       t.setHintTextColor(muted);
       if(v instanceof EditText)t.setTextSize(14);
       if(v instanceof EditText && v.getBackground()!=null)v.setBackground(button(c,false,false));

@@ -21,6 +21,7 @@ final class AiPanel {
   private TextView result;
   private boolean translating;
   private String draft="";
+  void prefill(String v){draft=v;}
 
   AiPanel(WordActivity activity) { a=activity; }
   private SharedPreferences prefs() { return a.getPreferences(0); }

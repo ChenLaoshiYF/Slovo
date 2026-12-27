@@ -118,7 +118,7 @@ final class DeskChecks {
                 a.show("desk");click("城市读本");click("看译文和用法");check(find(a.body,"我们站在地铁入口。从这儿可以步行到河岸。")!=null,"built-in reading");
                 a.show("desk");click("俄语对话");check(edit(a.shell)!=null,"role conversation reachable");
             });
-        }finally{prefs.edit().putInt("course.completed",done).putInt("course.step",step).putInt("desk.cursor.cases",cases).putInt("desk.cursor.radio",radio).putInt("desk.cursor.puzzle",puzzle).apply();}
+        }finally{check(prefs.edit().putInt("course.completed",done).putInt("course.step",step).putInt("desk.cursor.cases",cases).putInt("desk.cursor.radio",radio).putInt("desk.cursor.puzzle",puzzle).commit(),"saved exercise cursors");}
     }
     private void screenshot(String label)throws Exception{
         test.waitForIdleSync();Thread.sleep(350);
@@ -252,7 +252,7 @@ final class DeskChecks {
             waitFor("查看其余 6 个词形");
             main(()->{click("查看其余 6 个词形");check(find(a.shell,"收起词形")!=null,"verb list expanded");
                 click("收起词形");check(find(a.shell,"查看其余 6 个词形")!=null,"verb list folded");a.finish();});
-        }finally{prefs.edit().putInt("desk.cursor.cases",old).putInt("desk.cursor.puzzle",puzzle).apply();}
+        }finally{check(prefs.edit().putInt("desk.cursor.cases",old).putInt("desk.cursor.puzzle",puzzle).commit(),"saved workbook cursors");}
     }
     void wholePath()throws Exception{
         SharedPreferences p=a.getPreferences(0);int old=p.getInt("course.completed",0),index=p.getInt("course.step",0);

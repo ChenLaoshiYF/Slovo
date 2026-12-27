@@ -27,6 +27,10 @@ public final class WordActivity extends PaperActivity {
   private final DictionaryDetails details=new DictionaryDetails(this);
   private final AppUpdates updates=new AppUpdates(this);
   final TopicLibrary topics=new TopicLibrary(this);
+  final StudyText texts=new StudyText(this);
+  final ReferencePanel referencePanel=new ReferencePanel(this);
+  private boolean translateReturn;
+  private final java.util.ArrayDeque<Lexicon.Word> nested=new java.util.ArrayDeque<>();
   final StudyDesk desk=new StudyDesk(this);
   final LifeGuide life=new LifeGuide(this);
   final CommonErrors contrasts=new CommonErrors(this);
@@ -109,7 +113,7 @@ public final class WordActivity extends PaperActivity {
   private void startStudy(Bundle state) {
     feedback.replace("loading","正在打开本机词库和学习记录。",null);
     if (state != null) {
-      desk.restore(state);life.restore(state);contrasts.restore(state);
+      texts.restore(state);translateReturn=state.getBoolean("txTranslate");desk.restore(state);life.restore(state);contrasts.restore(state);
       topics.restore(state);
       roleChat.restore(state);
       quoteFrom = state.getString("quoteFrom", "home");
@@ -162,6 +166,7 @@ public final class WordActivity extends PaperActivity {
                   }
                   if (screen.equals("quiz") && !data.resumable()) screen = "home";
                   show(screen);
+                  if(state==null)texts.intercept(getIntent());
                   shell.postOnAnimation(
                       () ->
                           shell.postOnAnimation(
@@ -181,7 +186,7 @@ public final class WordActivity extends PaperActivity {
   @Override
   public void onSaveInstanceState(Bundle b) {
     super.onSaveInstanceState(b);
-    desk.save(b);life.save(b);contrasts.save(b);
+    texts.save(b);b.putBoolean("txTranslate",translateReturn);desk.save(b);life.save(b);contrasts.save(b);
     topics.save(b);
     roleChat.save(b);
     b.putString("screen", screen);
@@ -244,7 +249,13 @@ public final class WordActivity extends PaperActivity {
     returnToParent();
   }
 
+  void translateFromText(String text){
+    ai.prefill(text);show("ai_translate");
+  }
   private void returnToParent() {
+    if(screen.equals(StudyText.PAGE)){texts.back();return;}
+    if(screen.equals("ai_translate")&&translateReturn){show(StudyText.PAGE);return;}
+    if(screen.equals("detail")&&!nested.isEmpty()){shown=nested.pop();show("detail");return;}
     if(screen.equals("library")){topics.back();return;}
     if(screen.equals("life")){if(!life.back())show("desk");return;}
     if(screen.equals("errors")){if(!contrasts.back())show("desk");return;}
@@ -287,6 +298,8 @@ public final class WordActivity extends PaperActivity {
     feedback.reset();
     if(next.equals("appearance"))next="settings";
     String from = screen;
+    if(from.equals(StudyText.PAGE)&&!next.equals(from))texts.leave();
+    if(!next.equals(from))translateReturn=next.equals("ai_translate")&&from.equals(StudyText.PAGE);
     if(from.equals("desk"))desk.remember();
     if (from.equals("role_chat") && !from.equals(next)) roleChat.leave();
     if (!next.equals("home") && !next.equals("quiz") && !next.equals("done")) historyOffset=-1;
@@ -305,7 +318,7 @@ public final class WordActivity extends PaperActivity {
     screen = next;
     place = Math.floorMod(Calendar.getInstance().get(Calendar.DAY_OF_YEAR), 6);
     if (screen.equals("portrait") || screen.equals("atlas")) place = 4;
-    boolean sub =
+    boolean sub = next.equals(StudyText.PAGE) ||
         (StudyDesk.module(next)>=0 || next.equals("role_chat")) || next.equals("detail")
             || next.equals("settings")
             || next.equals("errors") || next.equals("life") || next.equals("library") || next.equals("bookwords")
@@ -327,6 +340,7 @@ public final class WordActivity extends PaperActivity {
                         : next.equals("settings")
                             ? "设置"
                             : next.equals("bookwords") ? lex.book(listBook).title : "词条";
+    if(next.equals(StudyText.PAGE))name=texts.title();
     if(next.equals("library"))name=topics.title();
     if(next.equals("desk")) name="学习";
     if(next.equals("life"))name="在俄生活";
@@ -363,6 +377,7 @@ public final class WordActivity extends PaperActivity {
       bar.addView(change, -2, dp(32));
     }
     switch (next) {
+      case StudyText.PAGE: texts.render();break;
       case "desk": desk.home(); break;
       case "life": life.render();break;
       case "errors": contrasts.render();break;
@@ -528,7 +543,17 @@ public final class WordActivity extends PaperActivity {
   }
 
   void settings() {
-    Workbench.band(this,body,"词汐   /   俄语学习",BuildConfig.VERSION_NAME);
+    LinearLayout product=box(false);
+    product.setMinimumHeight(dp(48));pad(product,4,4,8,4);
+    product.setBackgroundColor(frosted?chrome():panel);
+    ImageView mark=new ImageView(this);
+    mark.setImageResource(R.drawable.slovo_letter);
+    mark.setTag("settings.logo");
+    mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    product.addView(mark,dp(40),dp(40));gap(product,8);
+    wide(product,txt("词汐  /  俄语学习",14,ink,true));
+    product.addView(Workbench.cell(this,BuildConfig.VERSION_NAME,12,muted,false));
+    add(body,product,-2);rule(body);
     section("学习", "");
     row(
         body,
@@ -538,6 +563,7 @@ public final class WordActivity extends PaperActivity {
         this::openGoal);
     row(body,"学习提醒",assistant.sourceLabel(),R.drawable.s_orb,()->show("reminder_settings"));
     section("学习记录与显示","");
+    settingSwitch("工程灰阶","打开后改用纯色面板，关闭恢复毛玻璃",FrostPane.KEY);
     settingSwitch("暂停对话学习记录","只在本机保留每轮练习的词和任务，用来调整荐词和粒子像","pauseChatLearning");
     row(body,"清空对话学习记录","保留原有背词进度",R.drawable.s_book,()->new FeedbackDialog(this).setTitle("清空对话学习记录？")
       .setNegativeButton("取消",null).setPositiveButton("清空",(d,i)->{io.execute(()->{data.clearChat();ui.post(()->tip("已清空"));});}).show());
@@ -704,7 +730,7 @@ public final class WordActivity extends PaperActivity {
 
   void settingSwitch(String name,String detail,String key) {
     LinearLayout row=box(false), text=box(true);
-    pad(row,12,9,12,9);
+    pad(row,8,8,8,8);
     add(text,txt(name,16,ink,true),-2);
     gap(text,3);
     add(text,txt(detail,13,muted,false),-2);
@@ -712,13 +738,20 @@ public final class WordActivity extends PaperActivity {
     Switch toggle=new Switch(this);
     toggle.setContentDescription(name);
     toggle.setMinHeight(dp(36));
-    toggle.setChecked(getPreferences(0).getBoolean(key,false));
+    boolean grayscale=key.equals(FrostPane.KEY);
+    toggle.setChecked(grayscale ? !FrostPane.enabled(this) : getPreferences(0).getBoolean(key,false));
     toggle.setOnCheckedChangeListener((button, checked)->{
-      getPreferences(0).edit().putBoolean(key,checked).apply();
+      getPreferences(0).edit().putBoolean(key,grayscale ? !checked : checked).apply();
       if(key.equals(LocalLanguageModel.ENABLED) && !checked) LocalLanguageModel.stop();
+      if(key.equals(FrostPane.KEY)){
+        int offset=scroll.getScrollY();
+        show("settings");
+        ScrollView active=scroll;
+        active.post(()->{if(active==scroll)active.scrollTo(0,offset);});
+      }
       button.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
     });
-    row.addView(toggle,dp(53),dp(36));
+    gap(row,8);row.addView(toggle,dp(48),dp(40));
     touchAction(row,toggle::toggle);
     add(body,row,-2);
     rule(body);
@@ -734,7 +767,7 @@ public final class WordActivity extends PaperActivity {
     gap(body, 9);
     rule(body);
     if (book.words.isEmpty()) {
-      add(body, txt("还没收词。拍照或搜词时可以添加。", 15, muted, false), -2);
+      feedback.inline(body,"empty","搜词或拍照后，可把想学的词加入生词本。","去搜词",()->show("search"));
       return;
     }
     EditText filter = new EditText(this);
@@ -983,7 +1016,7 @@ public final class WordActivity extends PaperActivity {
     LinearLayout head = box(false);
     String kind=rec==null||rec.seen==0?"新词":"复习";
     TextView part=txt(w.pos.isEmpty()?kind:kind+"  ·  "+w.pos,14,white,true);
-
+    
     head.setGravity(Gravity.CENTER_VERTICAL);wide(head,part);
     ImageButton sound = new ImageButton(this);
     sound.setImageResource(R.drawable.s_audio);
@@ -1003,7 +1036,7 @@ public final class WordActivity extends PaperActivity {
     gap(card,compactHeight?9:16);
     TextView cue=txt("点词卡看释义",13,white,false);cue.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
     cue.setTag("review.revealHint");add(card,cue,-2);
-
+    
     add(body, card, -2);
     if (advance) arrive(card, 160);
     answerPanel = box(true);
@@ -1143,12 +1176,14 @@ public final class WordActivity extends PaperActivity {
     scenicDock(controls);
     LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(-1,-2);
     if(screen.equals("role_chat") && docked()){
-      size.leftMargin=dp(168)+1;
+      // The dock spans the full window. Inset its content, never its backing.
+      controls.setPadding(dp(168+edge)+1,dp(8),dp(edge),dp(8));
     }
     if(controls==answerDock&&tablet()){
-      size.width=dp(Math.min(getResources().getConfiguration().screenWidthDp-24,520));
-      size.gravity=Gravity.CENTER_HORIZONTAL;
+      int gutter=dp(edge)+Math.max(dp(12),(getResources().getDisplayMetrics().widthPixels-dp(520))/2);
+      controls.setPadding(gutter,dp(8),gutter,dp(8));
     }
+    if(frosted)controls.setBackgroundColor(chrome());
     View status=shell.findViewWithTag("workbench.status");
     int at=status==null?shell.getChildCount():shell.indexOfChild((View)status.getParent())-1;
     shell.addView(controls,at,size);
@@ -1167,10 +1202,10 @@ public final class WordActivity extends PaperActivity {
     io.execute(()->{
       try{
         JSONObject value=details.resolve(key);
-        if(value==null)return;
         // A lemma's transcription cannot be used for the inflected word on the card.
-        JSONObject exact=value.has("form")?value:value.optJSONObject("entry");
-        String transcription=exact==null?"":exact.optString("ipa");
+        JSONObject exact=value==null?null:value.has("form")?value:value.optJSONObject("entry");
+        String known=exact==null?"":exact.optString("ipa");
+        String transcription=known.isEmpty()?lex.reference.entry(key).optString(1):known;
         if(!transcription.isEmpty())ui.post(()->{
           if(!ipa.isAttachedToWindow())return;
           ipa.setText("IPA  "+transcription);ipa.setVisibility(View.VISIBLE);
@@ -1360,7 +1395,7 @@ public final class WordActivity extends PaperActivity {
     searchBox.setTextSize(14);
     searchBox.setTextColor(ink);
     searchBox.setHintTextColor(muted);
-    searchBox.setHint("输入单词或中文");
+    searchBox.setHint("俄语、中文或拼读");
     searchBox.setBackground(null);
     searchBox.setSingleLine();
     searchBox.setMinimumHeight(dp(36));
@@ -1439,6 +1474,7 @@ public final class WordActivity extends PaperActivity {
           pad(notice,0,8,0,4);
           add(matches,notice,-2);
         }
+        referencePanel.links(matches,"search");
         notebook.recent(matches);
         subhead(matches, "词库里的词");
         Lexicon.Book b = lex.book(data.plan);
@@ -1465,8 +1501,10 @@ public final class WordActivity extends PaperActivity {
                       for(Lexicon.Word item:first)row(matches,item.ru,brief(item.zh),R.drawable.s_book,()->open(item,"search"));
                     });
                   }
+                  final ReferencePanel.Result info=referencePanel.load(q);
                   try { topics.extendSearch(q,found); }
                   catch(IOException e){if(found.isEmpty())throw e; android.util.Log.w("Slovo","Additional vocabulary",e);}
+                  final List<Lexicon.Word> nearby=found.isEmpty()&&info.samples.isEmpty()?lex.closeSpellings(q):Collections.emptyList();
                   ui.post(
                       () -> {
                         if (seq != searchGeneration || !screen.equals("search") || isDestroyed())
@@ -1484,10 +1522,11 @@ public final class WordActivity extends PaperActivity {
                               && keys.add(saved.k)) found.add(saved.word());
                         }
                         matches.removeAllViews();
-                        if(found.isEmpty())feedback.inline(matches,"empty","没有查到释义。试试原形或更短的关键词。",null,null);
-                        else subhead(matches,"搜索结果");
+                        referencePanel.heading(matches,info);
+                        if(!found.isEmpty())subhead(matches,"搜索结果");
+                        else if(!info.phrase&&info.samples.isEmpty())feedback.inline(matches,"empty","没有查到释义。试试原形或更短的关键词。",null,null);
                         if (found.isEmpty()) {
-                          List<Lexicon.Word> nearby = lex.closeSpellings(q);
+
                           if (!nearby.isEmpty()) {
                             subhead(matches,"你是不是想查");
                             for (Lexicon.Word near : nearby)
@@ -1498,7 +1537,10 @@ public final class WordActivity extends PaperActivity {
                           row(matches, q, "听发音 · 补释义", R.drawable.s_plus,
                               () -> saveWords(Collections.emptyList(), Collections.singletonList(q)));
                         }
-                        resultPage(found, 0);
+                        if(!found.isEmpty())referencePanel.word(matches,found.get(0));
+                        referencePanel.samples(matches,info.samples,"search",q);
+                        if(found.size()>1)resultPage(found, 1);
+                        finishTheme("search");
                       });
                 } catch (Exception e) {
                   ui.post(
@@ -1516,6 +1558,8 @@ public final class WordActivity extends PaperActivity {
 
   private void photoTranscript() {
     subhead(matches, "识别原文");
+    if(RuIndex.TOKEN.matcher(photoText.text).find())
+      add(matches,action("逐句精读",R.drawable.desk_read,false,()->texts.open("search",photoText.text)),-2);
     LinkedHashMap<String,List<TextView>> translations = new LinkedHashMap<>();
     TextView status = txt("", 13, blue, true);
     status.setVisibility(View.GONE);
@@ -1916,8 +1960,7 @@ public final class WordActivity extends PaperActivity {
     int end = Math.min(start + 9, found.size());
     for (int i = start; i < end; i++) {
       Lexicon.Word v = found.get(i);
-      row(matches, v.ru, brief(v.zh), R.drawable.s_arrow,
-          () -> open(v, "search"));
+      referencePanel.word(matches,v);
     }
     if (end < found.size()) {
       final View[] more = new View[1];
@@ -1945,10 +1988,14 @@ public final class WordActivity extends PaperActivity {
   }
 
   void open(Lexicon.Word w, String from) {
-    detailScroll = scroll == null ? 0 : scroll.getScrollY();
-    if ("search".equals(from)) notebook.remember(w);
+    if ("detail".equals(from)) {
+      if(shown!=null&&!shown.k.equals(w.k)){if(nested.size()>=12)nested.removeLast();nested.push(shown);}
+    } else {
+      nested.clear();detailScroll=scroll==null?0:scroll.getScrollY();
+      detailFrom=from;
+    }
+    if ("search".equals(from)||"detail".equals(from)||StudyText.PAGE.equals(from)) notebook.remember(w);
     shown = w;
-    detailFrom = from;
     show("detail");
   }
 
@@ -2143,6 +2190,8 @@ public final class WordActivity extends PaperActivity {
       JSONObject meta = new JSONObject(reader.readLine());
       JSONArray works = meta.getJSONArray("scenes"), books = meta.getJSONArray("books");
       section("分类词库来源","");
+      credit("俄语词形补充","OpenCorpora 贡献者 · CC BY-SA 3.0","https://opencorpora.org/");
+      credit("双语例句","Tatoeba 贡献者 · CC BY 2.0 FR","https://tatoeba.org/");
       credit("俄语维基词典","Wiktionary 贡献者 · Kaikki / CC BY-SA 4.0","https://kaikki.org/ruwiktionary/");
       credit("考试分级词表","OpenRussian · CC BY-SA","https://en.openrussian.org/dictionary-data");
       section("风景摄影", "裁切、缩放与模糊处理");
@@ -2206,11 +2255,11 @@ public final class WordActivity extends PaperActivity {
       List<String> ranked=new ArrayList<>(interests.keySet());
       ranked.sort(Comparator.<String>comparingDouble(interests::get).reversed().thenComparing(k->k));
       for(String key:ranked.subList(0,Math.min(5,ranked.size()))){
-        row(journal,key,"查看词条",R.drawable.s_book,()->lookupSelection(key,"atlas"));
+        Workbench.lineItem(this,journal,0,key,"",()->lookupSelection(key,"atlas"));
       }
     }
-    row(body, "俄语对话", "用离线模型练真实场景", R.drawable.s_orb, () -> show("role_chat"));
-    row(body, "记忆曲线", "预测、复习计划与练习记录", R.drawable.s_orb, this::memoryChart);
+    row(body, "俄语对话", "用离线模型练真实场景", R.drawable.s_chat, () -> show("role_chat"));
+    row(body, "记忆曲线", "预测、复习计划与练习记录", R.drawable.s_curve, this::memoryChart);
     row(body, "最近练过", "查看词表和熟练度", R.drawable.s_clock, () -> {
       recentPage=0;
       show("recent");
@@ -2273,7 +2322,7 @@ public final class WordActivity extends PaperActivity {
     }
     Lexicon.Word w = shown;
     StudyStore.Card c = data.cards.get(w.k);
-    gap(body, 13);
+    gap(body, 8);
     add(body, txt(w.pos.isEmpty() ? "俄语词条" : w.pos, 13, blue, true), -2);
     gap(body, 7);
     JSONObject usage = lex.usage.optJSONObject(w.k);
@@ -2289,10 +2338,10 @@ public final class WordActivity extends PaperActivity {
     TextView definition = txt(w.zh, 19, ink, false);
     definition.setTextIsSelectable(true);
     definition.setBackground(surface(panel,2,line));
-    pad(definition, 14, 13, 14, 13);
+    pad(definition, 8, 8, 8, 8);
     add(body, definition, -2);
     MemoryCue.place(this,body,w,false);
-    gap(body, 18);
+    gap(body, 8);
     LinearLayout listening = box(false);
     wide(listening, action("听发音", R.drawable.s_audio, true, () -> voice.play(w.ru)));
     gap(listening,8);
@@ -2458,6 +2507,7 @@ public final class WordActivity extends PaperActivity {
           150);
       return;
     }
+    if(req==StudyText.READ_FILE||req==StudyText.EXPORT){texts.file(req,uri);return;}
     if(req==CourseModels.IMPORT){CourseModels.importFile(this,uri);return;}
     if (req == MEMO) {
       String key = attachKey;
@@ -2545,6 +2595,7 @@ public final class WordActivity extends PaperActivity {
     super.onConfigurationChanged(configuration);
     if(data==null)return;
     int position=scroll==null?0:scroll.getScrollY();
+    if(screen.equals(StudyText.PAGE))texts.remember();
     if(screen.equals("role_chat"))roleChat.leave();
     if(searchBox!=null && screen.equals("search"))query=searchBox.getText().toString();
     onContentAction();

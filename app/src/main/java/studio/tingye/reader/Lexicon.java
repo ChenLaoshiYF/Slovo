@@ -58,6 +58,7 @@ final class Lexicon {
   }
 
   final Context context;
+  final RuIndex reference;
   final List<Book> books = new ArrayList<>();
   final LinkedHashMap<String, Word> core = new LinkedHashMap<>();
   final LinkedHashMap<String, Word> supplements = new LinkedHashMap<>();
@@ -79,6 +80,7 @@ final class Lexicon {
 
   Lexicon(Context c) throws Exception {
     context = c.getApplicationContext();
+    reference=new RuIndex(context);
     try (InputStream in = c.getAssets().open("usage.json");
          BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
       usage = new JSONObject(r.readLine());
@@ -209,6 +211,7 @@ final class Lexicon {
     if (q.isEmpty()) return new ArrayList<>();
     Word published = publishedWord(q);
     if (published != null) out.put(q, published);
+    reference.enrich(q,out,exact);
     if (q.matches(".*[а-яё].*")) {
       readRows(out, "SELECT * FROM lex WHERE k=?", q);
       readRows(
@@ -239,8 +242,9 @@ final class Lexicon {
   List<Word> closeSpellings(String raw) {
     String query = key(raw);
     if (!query.matches("[а-я-]{3,32}")) return Collections.emptyList();
-    ArrayList<Word> near = new ArrayList<>();
-    for (Word w : core.values()) if (!w.k.equals(query) && oneEdit(query, w.k)) near.add(w);
+    ArrayList<Word> near = new ArrayList<>(reference.similar(query));
+    HashSet<String> ids=new HashSet<>();for(Word w:near)ids.add(w.k);
+    for (Word w : core.values()) if (!w.k.equals(query) && !ids.contains(w.k) && oneEdit(query, w.k)) near.add(w);
     near.sort(Comparator.comparing(w -> w.ru));
     return near.subList(0, Math.min(near.size(), 3));
   }
@@ -259,6 +263,7 @@ final class Lexicon {
   }
 
   void close() {
+    reference.close();
     if (db != null) db.close();
   }
 }

@@ -18,6 +18,12 @@ import org.json.JSONObject;
 
 /** Exercises the course through the same views as a learner, restoring only course data. */
 final class TrailChecks {
+    // Instrumentation is lossless, unlike the small, shared logcat ring buffer.
+    final StringBuilder results=new StringBuilder();
+    private void record(String line){
+        results.append(line).append('\n');
+        android.util.Log.i("TrailAudit",line);
+    }
     private final DeskChecks ui;
     private final Instrumentation test;
 
@@ -41,10 +47,10 @@ final class TrailChecks {
     private void reset(SharedPreferences prefs, Map<String, ?> values) {
         SharedPreferences.Editor editor = prefs.edit();
         for (String key : prefs.getAll().keySet()) {
-            if (key.startsWith("course.")) editor.remove(key);
+            if (key.startsWith("course.") || key.startsWith("desk.cursor.")) editor.remove(key);
         }
         for (String key : values.keySet()) {
-            if (!key.startsWith("course.")) continue;
+            if (!key.startsWith("course.") && !key.startsWith("desk.cursor.")) continue;
             Object value = values.get(key);
             if (value instanceof Integer) editor.putInt(key, (Integer)value);
             else if (value instanceof Long) editor.putLong(key, (Long)value);
@@ -129,7 +135,7 @@ final class TrailChecks {
                 ui.click("俄语闯关");
 
             });
-
+            
             capture("map");
 
             ui.main(() -> {
@@ -148,7 +154,7 @@ final class TrailChecks {
                 ui.a.onBackPressed();
                 ui.click("见面");
             });
-
+            
             capture("question");
             ui.main(()->ui.click("你好！"));
             capture("selected");
@@ -160,16 +166,16 @@ final class TrailChecks {
                 ui.click("看听力原文");
                 ui.check(ui.find(ui.a.shell, "Доброе утро!") != null, "audio transcript");
             });
-
+            
             capture("listen");
             solve(units.getJSONObject(0), 1);
-
+            
             capture("translate");
             solve(units.getJSONObject(0), 2);
             String stars = RussianTrail.PREFIX + "stars.0";
             ui.check(prefs.getInt(stars, 0) == 2, "first mistake survives leaving lesson");
             capture("stars");
-            android.util.Log.i("TrailAudit","LEVEL 01 见面 3/3 PASS");
+            record("LEVEL 01 见面 3/3 PASS");
             ui.main(() -> {
                 ui.click("错题回练");
                 ui.click("你好！");ui.click("检查");
@@ -193,7 +199,7 @@ final class TrailChecks {
                 }
                 ui.check(prefs.getInt("course.completed",0) == i+1, "completed " + title);
                 ui.check(prefs.getInt(RussianTrail.PREFIX + "stars." + i,0) == 3, "perfect " + title);
-                android.util.Log.i("TrailAudit","LEVEL "+(i+1)+" "+title+" "+questions+"/"+questions+" PASS");
+                record("LEVEL "+(i+1)+" "+title+" "+questions+"/"+questions+" PASS");
             }
             ui.check(audited==135,"132 core exercises plus 3 replayed");
             capture("final");
@@ -209,10 +215,10 @@ final class TrailChecks {
             for(int k=0;k<screens.length;k++){
                 String screen=screens[k];
                 ui.main(()->{ui.a.show("desk");ui.click(StudyDesk.TITLES[StudyDesk.module(screen)]);});
-
+                
                 capture(screen);
             }
-            android.util.Log.i("TrailAudit","PASS 36 levels / 132 questions / 4 exercise types / 3 practice screens");
+            record("PASS 36 levels / 132 questions / 4 exercise types / 3 practice screens");
         } finally {
             reset(prefs, old);
             ui.main(() -> ui.a.finish());

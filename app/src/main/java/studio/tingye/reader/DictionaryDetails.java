@@ -73,6 +73,32 @@ final class DictionaryDetails {
       JSONObject value=null; String failure="";
       try { value=resolve(word.ru); }
       catch(Exception error) { failure="详细词条没有打开，点此重试"; android.util.Log.w("Slovo","Dictionary details",error); }
+      String base=word.k;
+      if(value!=null&&value.optJSONObject("entry")!=null)base=Lexicon.key(value.optJSONObject("entry").optString("word",word.ru));
+      JSONArray zh=a.lex.reference.entry(base);
+      if(zh.length()>=7)try{
+        if(value==null)value=new JSONObject().put("entry",new JSONObject().put("word",word.ru));
+        JSONObject row=value.getJSONObject("entry");
+        String[] fields={"stress","ipa","pos","senses","partner","aspect","gender"};
+        for(int index=0;index<fields.length;index++){
+          String key=fields[index];
+          if(key.equals("senses")){
+            JSONArray more=zh.optJSONArray(index),old=row.optJSONArray("senses");
+            if(old==null){row.put(key,more);continue;}
+            if(more!=null)for(int m=0;m<more.length()&&old.length()<8;m++){
+              String gloss=more.optString(m);
+              boolean known=false;
+              for(int n=0;n<old.length();n++)if(old.optString(n).contains(gloss)){known=true;break;}
+              if(!known)old.put(gloss);
+            }
+          }else if(row.optString(key).isEmpty()&&!zh.optString(index).isEmpty())row.put(key,zh.optString(index));
+        }
+      }catch(JSONException problem){android.util.Log.w("Slovo","Entry notes",problem);}
+      JSONArray extraForms=a.lex.reference.rows("G"+base);
+      java.util.List<RuIndex.Pair> pairs=a.lex.reference.examples(base,7);
+      if(value==null&&(extraForms.length()>0||!pairs.isEmpty()))try{
+        value=new JSONObject().put("entry",new JSONObject().put("word",word.ru));
+      }catch(JSONException ignored){}
       JSONObject result=value; String problem=failure;
       a.ui.post(()->{
         if(a.isDestroyed() || !main.isAttachedToWindow())return;
@@ -84,21 +110,21 @@ final class DictionaryDetails {
           a.add(main,a.txt("这条词暂时只有简明释义。可以查看在线词典。",14,PaperActivity.muted,false),-2);
           online(main,word.ru);return;
         }
-        draw(main,extra,result,word);
+        draw(main,extra,result,word,extraForms,pairs);
         a.finishTheme("detail");
       });
     });
   }
 
   private void title(LinearLayout target,String text) {
-    a.gap(target,20); a.add(target,a.txt(text,18,PaperActivity.blue,true),-2); a.gap(target,9);
+    a.gap(target,12); a.add(target,a.txt(text,15,PaperActivity.blue,true),-2); a.gap(target,6);
   }
   private void text(LinearLayout target,String value,int size) {
     if(value.isEmpty())return;
     TextView label=a.txt(value,size,PaperActivity.ink,false);
     label.setLineSpacing(a.dp(4),1f); a.selectableWords(label,"detail"); a.add(target,label,-2);
   }
-  private void draw(LinearLayout main,LinearLayout extra,JSONObject result,Lexicon.Word original) {
+  private void draw(LinearLayout main,LinearLayout extra,JSONObject result,Lexicon.Word original,JSONArray extraForms,java.util.List<RuIndex.Pair> samples) {
     JSONObject e=result.optJSONObject("entry");
     String lemma=e.optString("word",original.ru), stress=e.optString("stress",lemma);
     JSONObject card=a.lex.reviewEvidence.optJSONObject(original.k);
@@ -111,7 +137,11 @@ final class DictionaryDetails {
       a.gap(main,8);
       if(!Lexicon.key(lemma).equals(original.k)) a.add(main,a.action("查看原形 · "+stress,R.drawable.s_arrow,true,()->lookup(lemma)),-2);
       a.add(main,a.action("听原形 · "+stress,R.drawable.s_audio,false,()->a.voice.play(lemma)),-2);
-    } else if(needsIpa && !e.optString("ipa").isEmpty())text(main,e.optString("ipa"),16);
+    } else {
+      String ipa=needsIpa?e.optString("ipa"):"";
+      String head=!stress.equals(original.ru)&&stress.contains("́")?stress:"";
+      if(!head.isEmpty()||!ipa.isEmpty())text(main,(head+(ipa.isEmpty()?"":"    IPA  "+ipa)).trim(),16);
+    }
     String grammar=String.join("  ·  ",new String[]{e.optString("pos"),e.optString("aspect"),e.optString("gender"),e.optString("animate")})
         .replaceAll("^(  ·  )+|(  ·  )+$","").replaceAll("(  ·  ){2,}","  ·  ");
     text(main,grammar,15);
@@ -149,6 +179,8 @@ final class DictionaryDetails {
     }
     if(!e.optString("notes").isEmpty()) { title(main,"用法提醒"); text(main,e.optString("notes"),16); }
     JSONArray forms=e.optJSONArray("forms");
+    boolean extended=(forms==null||forms.length()==0)&&extraForms.length()>0;
+    if(extended)forms=extraForms;
     if(forms!=null && forms.length()>0) {
       title(extra,"词形变化 · "+stress);
 
@@ -167,9 +199,15 @@ final class DictionaryDetails {
         example(extra,line.optString(0),line.optString(1));
       }
     }
+    java.util.HashSet<String> seen=new java.util.HashSet<>();
+    if(examples!=null)for(int i=0;i<examples.length();i++)if(examples.optJSONArray(i)!=null)
+      seen.add(RuIndex.clean(examples.optJSONArray(i).optString(0)));
+    java.util.List<RuIndex.Pair> more=new java.util.ArrayList<>();
+    for(RuIndex.Pair p:samples)if(seen.add(RuIndex.clean(p.ru)))more.add(p);
+    a.referencePanel.samples(extra,more,"detail",lemma);
     online(extra,lemma);
     a.gap(extra,14);
-    text(extra,"释义 · 中文维基词典 / Kaikki，CC BY-SA 4.0\n变化表 · OpenRussian，CC BY-SA 4.0\n例句 · Tatoeba，CC BY 2.0 FR，及词汐编写。",12);
+    text(extra,"释义 · 中文维基词典 / Kaikki，CC BY-SA 4.0\n变化表 · "+(extended?"OpenCorpora，CC BY-SA 3.0":"OpenRussian，CC BY-SA 4.0")+"\n例句 · Tatoeba，CC BY 2.0 FR，及词汐编写。",12);
   }
 
   private static final String[] CASES={"主格","属格","与格","宾格","工具格","前置格"};
@@ -242,10 +280,7 @@ final class DictionaryDetails {
   }
 
   private void example(LinearLayout target,String ru,String zh) {
-    LinearLayout row=a.box(false);a.pad(row,0,4,0,4);
-    LinearLayout words=a.box(true);text(words,ru,17);text(words,zh,14);a.wide(row,words);
-    row.addView(a.iconButton(R.drawable.s_audio,"朗读 "+ru,()->a.voice.playExtracted(ru)),a.dp(36),a.dp(36));
-    a.add(target,row,-2);a.gap(target,7);
+    a.referencePanel.sample(target,ru,zh,"词典例句","detail",a.shown==null?"":a.shown.k);
   }
   private void online(LinearLayout target,String lemma) {
     title(target,"继续学习");
@@ -265,7 +300,7 @@ final class DictionaryDetails {
       try {
         java.util.List<Lexicon.Word> matches=a.lex.search(clean,true);
         Lexicon.Word word=matches.isEmpty()?new Lexicon.Word(Lexicon.key(clean),clean,"","俄语词条"):matches.get(0);
-        a.ui.post(()->{ if(!a.isDestroyed())a.open(word,"search"); });
+        a.ui.post(()->{ if(!a.isDestroyed())a.open(word,"detail"); });
       } catch(IOException problem) { a.ui.post(()->a.tip("这次没有查到")); }
     });
   }

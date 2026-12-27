@@ -60,6 +60,23 @@ final class WorkbenchChecks {
             ui.check(ui.a.scroll.getWidth()>ui.a.dp(200),"main workspace width");
         });
         Bitmap bmp=test.getUiAutomation().takeScreenshot();
+        if(id.equals("reader")){
+            // A launched WebView can still display a blank surface after the Activity is idle.
+            long deadline=android.os.SystemClock.uptimeMillis()+8000;
+            for(;;){
+                int ink=0;
+                ui.check(bmp!=null,"reader frame");
+                // The loading sheet has its own text in the top third. Inspect the lower
+                // rows of the chapter list, not just an arbitrary nonblank frame.
+                for(int y=bmp.getHeight()*35/100;y<bmp.getHeight()*3/4;y+=3)
+                    for(int x=0;x<bmp.getWidth();x+=3)if(android.graphics.Color.green(bmp.getPixel(x,y))<150)ink++;
+                if(ink>110)break;
+                bmp.recycle();
+                ui.check(android.os.SystemClock.uptimeMillis()<deadline,"classroom did not draw");
+                Thread.sleep(200);
+                bmp=test.getUiAutomation().takeScreenshot();
+            }
+        }
         try(FileOutputStream out=new FileOutputStream(new File(ui.a.getExternalFilesDir(null),"eda-"+id+".png"))){
             ui.check(bmp.compress(Bitmap.CompressFormat.PNG,100,out),"screenshot");
         }finally{bmp.recycle();}
@@ -107,6 +124,13 @@ final class WorkbenchChecks {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         for(int i=0;i<250&&ui.a.data==null;i++)Thread.sleep(80);
         ui.check(ui.a.data!=null,"app started");
+        // Stable snapshot of two public docs/readings.json stories. The separate feed
+        // suite still exercises real sync. Only seed the isolated screenshot account.
+        String feed = "[{\"id\":\"platform\",\"title\":\"读懂车站的指示牌\",\"ru\":\"Переход на вторую платформу находится в конце зала.\",\"zh\":\"通往第二站台的通道在大厅尽头。\",\"note\":\"на вторую платформу 表示通往何处。платформа 在这里用第四格。\"}" +
+                ",{\"id\":\"cafe\",\"title\":\"点一杯外带咖啡\",\"ru\":\"Мне, пожалуйста, кофе с собой. Сахар не нужен.\",\"zh\":\"请给我一杯外带咖啡。不用加糖。\",\"note\":\"с собой 原意是「随身」，在咖啡馆也表示外带。\"}]";
+        ui.check(new org.json.JSONArray(feed).length()==2,"reading snapshot");
+        ui.check(ui.a.getPreferences(0).edit().putString("desk.feed",feed)
+                .putLong("desk.feedAttempt",System.currentTimeMillis()).commit(),"reading snapshot stored");
         ui.main(()->ui.a.show("desk"));picture("desk");
         if(!ui.a.docked()){
             ui.main(()->ui.click("目录"));picture("drawer");ui.main(()->ui.a.onBackPressed());
@@ -123,6 +147,7 @@ final class WorkbenchChecks {
         for(String page:new String[]{"home","shelf","search","atlas","settings","cases","radio","puzzle","readings","memory","role_chat","portrait","life","library"}){
             ui.main(()->{if(page.equals("library"))ui.a.topics.professionalDesk();else ui.a.show(page);});
             if(page.equals("library"))Thread.sleep(1800);
+            if(page.equals("readings"))ui.main(()->ui.check(ui.find(ui.a.shell,"短文 1/5 · 2 句")!=null,"reading count"));
             picture(page);
             if(page.equals("role_chat")){
                 ui.main(()->{
@@ -152,7 +177,7 @@ final class WorkbenchChecks {
                 });
             }
         }
-        ui.main(()->ui.a.open(ui.a.data.word(ui.a.lex.books.get(0).words.get(0)),"search"));picture("detail");
+        ui.main(()->ui.a.open(ui.a.data.word(ui.a.lex.books.get(0).words.get(0)),"search"));ui.waitFor("继续学习");picture("detail");
         ui.main(()->{
             View cell=ui.find(ui.a.shell,"一格 · 主格");
             if(cell!=null){
@@ -169,7 +194,12 @@ final class WorkbenchChecks {
         boolean[] hasPrevious={false};
         ui.main(()->{
             View last=ui.a.shell.findViewWithTag("review.previous.0");
-            if(last!=null){last.performClick();hasPrevious[0]=true;}
+            if(last==null){
+                ui.click("我认识");
+                last=ui.a.shell.findViewWithTag("review.previous.0");
+            }
+            ui.check(last!=null,"previous action not found");
+            last.performClick();hasPrevious[0]=true;
         });
         if(hasPrevious[0]){
             picture("previous");
@@ -184,14 +214,45 @@ final class WorkbenchChecks {
         ui.main(()->{ui.a.show("settings");ui.click("每日新词");});picture("daily");
         test.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);test.waitForIdleSync();
         ui.main(()->ui.a.show("quotes"));picture("quotes");
-        ui.main(()->{ui.a.show("desk");ui.click("展开查询书框");ui.edit(ui.a.body).setText("город");});
-        Thread.sleep(800);
+        ui.main(()->{ui.a.show("desk");ui.click("展开查询书框");});
+        test.waitForIdleSync();
+        ui.main(()->ui.edit(ui.a.body).setText("город"));
+        ui.waitFor("查阅 город");
+        boolean[] shown={false};
+        for(int i=0;i<110&&!shown[0];i++){
+            ui.main(()->{
+                View hit=ui.find(ui.a.shell,"查阅 город");
+                android.widget.EditText field=ui.edit(ui.a.body);
+                WindowInsets insets=field.getRootWindowInsets();
+                boolean keyboard=android.os.Build.VERSION.SDK_INT<30||
+                    (insets!=null&&insets.isVisible(WindowInsets.Type.ime()));
+                android.graphics.Rect rect=new android.graphics.Rect();
+                shown[0]=keyboard && field.hasFocus() && hit!=null &&
+                    hit.getGlobalVisibleRect(rect) && rect.height()>=ui.a.dp(28);
+            });
+            if(!shown[0])Thread.sleep(100);
+        }
+        ui.check(shown[0],"missing keyboard or first suggestion");
+        Thread.sleep(470);
         ui.main(()->measure(ui.a.stage,"lookup"));
         Bitmap lookup=test.getUiAutomation().takeScreenshot();
         try(FileOutputStream o=new FileOutputStream(new File(ui.a.getExternalFilesDir(null),"eda-lookup.png"))){
             lookup.compress(Bitmap.CompressFormat.PNG,100,o);
         }finally{lookup.recycle();}
-        ui.main(()->{ui.a.onBackPressed();ui.a.show("settings");ui.click("课堂听读");});Thread.sleep(2400);picture("reader");
+        android.app.Instrumentation.ActivityMonitor readerMonitor=test.addMonitor(ReaderActivity.class.getName(),null,false);
+        ui.main(()->{ui.a.onBackPressed();ui.a.show("settings");ui.click("课堂听读");});
+        ReaderActivity active=(ReaderActivity)readerMonitor.waitForActivityWithTimeout(9000);
+        test.removeMonitor(readerMonitor);
+        ui.check(active!=null,"reader activity");
+        String ready="!!document.querySelector('.cue-link')";
+        for(int i=0;i<160&&!"true".equals(js(active,ready));i++)Thread.sleep(100);
+        ui.check("true".equals(js(active,ready)),"reader content");
+        java.util.concurrent.CountDownLatch painted=new java.util.concurrent.CountDownLatch(1);
+        ui.main(()->active.web.postVisualStateCallback(2,new android.webkit.WebView.VisualStateCallback(){
+            public void onComplete(long id){painted.countDown();}
+        }));
+        ui.check(painted.await(6,java.util.concurrent.TimeUnit.SECONDS),"reader frame");
+        picture("reader");
         test.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
         try(java.io.PrintWriter log=new java.io.PrintWriter(new File(ui.a.getExternalFilesDir(null),"layout-audit.txt"),"UTF-8")){
             log.println("labels="+labels+" clickable="+controls+" warnings="+issues.size());

@@ -14,6 +14,9 @@ abstract class PaperActivity extends Activity {
   static final int[] stocks={panel,panel,panel,panel,panel};
   LinearLayout shell, body, bar, nav;
   private LinearLayout root;
+  private final FrostPane frost=new FrostPane();
+  boolean frosted;
+  int chrome(){return frosted?0xcaf4f5f6:panel;}
   FrameLayout stage;
   private View directory;
   String header;
@@ -91,6 +94,8 @@ abstract class PaperActivity extends Activity {
     return v;
   }
 
+  @Override protected void onDestroy(){frost.close();super.onDestroy();}
+
   void pad(View v, int l, int t, int r, int b) {
     v.setPadding(dp(l), dp(t), dp(r), dp(b));
   }
@@ -167,7 +172,7 @@ abstract class PaperActivity extends Activity {
     v.setGravity(Gravity.CENTER);
     glass(v,primary,run);
     pad(v,8,4,8,4);
-    if(glyph!=0){sym(v,glyph,primary?blue:ink,16);gap(v,8);}
+    if(glyph!=0){sym(v,glyph,primary?blue:ink,18);gap(v,8);}
     TextView caption=txt(label,13,primary?blue:ink,primary);
     caption.setGravity(Gravity.CENTER);
     v.addView(caption,new LinearLayout.LayoutParams(-2,-2));
@@ -179,7 +184,8 @@ abstract class PaperActivity extends Activity {
     ImageButton b = new ImageButton(this);
     b.setImageResource(glyph);
     b.setColorFilter(ink);
-    pad(b,8,8,8,8);
+    b.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    pad(b,6,6,6,6);
     b.setContentDescription(label);
     glass(b, false, run);
     return b;
@@ -215,13 +221,13 @@ abstract class PaperActivity extends Activity {
     r.setMinimumHeight(dp(desc.isEmpty()?36:40));
     r.setGravity(Gravity.CENTER_VERTICAL);
     if(glyph!=R.drawable.s_arrow) {
-      sym(r, glyph, muted, 16);
+      sym(r, glyph, ink, 20);
       gap(r, 8);
     }
     LinearLayout stack = box(true);
     add(stack, txt(name, 13, ink, false), -2);
     if (!desc.isEmpty()) {
-
+      
       add(stack, txt(desc, 12, muted, false), -2);
     }
     wide(r, stack);
@@ -231,15 +237,19 @@ abstract class PaperActivity extends Activity {
   }
 
   void layout(String name, boolean back, Runnable backFn, Runnable capture) {
+    frosted=!name.isEmpty() && this instanceof WordActivity && !"course".equals(((WordActivity)this).screen)
+                && FrostPane.enabled(this);
     if (root == null) {
       root = box(true);
       FrameLayout layers = new FrameLayout(this);
       layers.setBackgroundColor(paper);
+      layers.addView(frost.attach(this),new FrameLayout.LayoutParams(-1,-1));
       layers.addView(root,new FrameLayout.LayoutParams(-1,-1));
       stage = new FrameLayout(this);
       root.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
       setContentView(layers);
     }
+    frost.show(this,frosted);
     closeDirectory();
     header=name;
     if (shell != null) {
@@ -249,20 +259,20 @@ abstract class PaperActivity extends Activity {
     shell.setBackgroundColor(Color.TRANSPARENT);
     shell.setFocusableInTouchMode(true);
     stage.addView(shell, new FrameLayout.LayoutParams(-1, -1));
-    bar=box(false);pad(bar,8,0,8,0);bar.setBackgroundColor(panel);
+    bar=box(false);pad(bar,8,0,8,0);bar.setBackgroundColor(chrome());
     add(shell,bar,44);
     if(back){
-      bar.addView(iconButton(R.drawable.s_back,"返回",backFn),dp(32),dp(32));gap(bar,8);
+      bar.addView(iconButton(R.drawable.s_back,"返回",backFn),dp(36),dp(36));gap(bar,8);
     } else if(!docked() && this instanceof WordActivity){
       bar.addView(iconButton(R.drawable.s_tree,"目录",()->{
         if(!closeDirectory() && ((WordActivity)this).data!=null)directory=Workbench.drawer((WordActivity)this);
-      }),dp(32),dp(32));gap(bar,8);
+      }),dp(36),dp(36));gap(bar,8);
     }
     if(!back && !docked() && bar.getChildCount()>0)bar.getChildAt(0).setTag("directory.open");
     TextView heading=txt(name.equals("学习")?"学习工作台":name,19,ink,true);
     heading.setSingleLine();heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
     wide(bar,heading);
-    if(capture!=null)bar.addView(iconButton(R.drawable.s_camera,"拍照取词",capture),dp(32),dp(32));
+    if(capture!=null)bar.addView(iconButton(R.drawable.s_camera,"拍照取词",capture),dp(36),dp(36));
     rule(shell);
     scroll = new ScrollView(this);
     scroll.setFillViewport(false);
@@ -272,7 +282,7 @@ abstract class PaperActivity extends Activity {
     workspace=box(false);
     workspace.setGravity(Gravity.TOP);
     int width=getResources().getConfiguration().screenWidthDp;
-    readingArea.setBackgroundColor(white);
+    readingArea.setBackgroundColor(frosted?0xd3ffffff:white);
     FrameLayout.LayoutParams columns=new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER_HORIZONTAL);
     readingArea.addView(workspace,columns);
     workspace.addView(scroll,new LinearLayout.LayoutParams(0,-1,1));
@@ -282,7 +292,7 @@ abstract class PaperActivity extends Activity {
     FrameLayout.LayoutParams sheet=new FrameLayout.LayoutParams(-1,-2);
     scroll.addView(body,sheet);
     sideScroll=new ScrollView(this);
-    sideScroll.setBackgroundColor(panel);
+    sideScroll.setBackgroundColor(frosted?0x99f4f5f6:panel);
     sideBody=box(true);
     pad(sideBody,gutter,8,gutter,16);
     FrameLayout.LayoutParams sideSheet=new FrameLayout.LayoutParams(-1,-2);
@@ -307,11 +317,11 @@ abstract class PaperActivity extends Activity {
   }
   void showTabs(boolean visible){if(nav!=null)nav.setVisibility(visible?View.VISIBLE:View.GONE);}
   void tabs(String current,java.util.function.Consumer<String> select){
-    nav=box(false);nav.setBackgroundColor(paper);
+    nav=box(false);nav.setBackgroundColor(frosted?0xcfeceef0:paper);
     String owner=current;
     if(tabIndex(current)<0){
       if(current.equals("bookwords")||current.equals("library"))owner="shelf";
-      else if(current.equals("detail"))owner="search";
+      else if(current.equals("detail")||current.equals(StudyText.PAGE))owner="search";
       else if(current.equals("life")||current.equals("errors")||current.equals("role_chat")||StudyDesk.module(current)>=0)owner="desk";
       else owner="atlas";
     }
@@ -324,7 +334,8 @@ abstract class PaperActivity extends Activity {
       label.setGravity(Gravity.CENTER);
       tab.addView(label,new LinearLayout.LayoutParams(-1,0,1));
       View edge=new View(this);edge.setBackgroundColor(active?blue:line);
-      tab.addView(edge,-1,active?dp(2):1);
+      tab.addView(edge,-1,dp(2));
+      if(!active){edge.setBackground(new android.graphics.drawable.InsetDrawable(new ColorDrawable(line),0,dp(2)-1,0,0));}
       tab.setContentDescription(names[i]);tab.setSelected(active);
       touchAction(tab,()->{if(!id.equals(current))select.accept(id);});
       tab.setBackground(TideControls.navigation(this,false));
