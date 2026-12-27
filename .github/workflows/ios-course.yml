@@ -1,0 +1,28 @@
+name: Slovo course logic
+on:
+  push:
+    branches: [ios-0150]
+    paths:
+      - 'qa/apple/check-course.sh'
+      - '.github/workflows/ios-course.yml'
+      - 'apple/Slovo/**'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-15-intel
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            apple
+            qa/apple
+          persist-credentials: false
+      - name: Test native Swift lesson generation, grading and progress
+        run: bash qa/apple/check-course.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Slovo-course-check
+          path: course-check.log
+          retention-days: 7
