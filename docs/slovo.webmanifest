@@ -1,0 +1,21 @@
+{
+  "id": "./pocket.html",
+  "name": "词汐俄语 · 随身版",
+  "short_name": "词汐俄语",
+  "description": "从中文学俄语，离线练听力、过关和回顾错题。",
+  "lang": "zh-CN",
+  "start_url": "./pocket.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f6",
+  "theme_color": "#f3f5f6",
+  "icons": [
+    {"src": "media/pocket-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "media/pocket-512.png", "sizes": "512x512", "type": "image/png"}
+  ],
+  "shortcuts": [
+    {"name": "查词", "url": "./dictionary.html"},
+    {"name": "生活口语", "url": "./pocket.html#phrases"},
+    {"name": "错题", "url": "./pocket.html#review"}
+  ]
+}

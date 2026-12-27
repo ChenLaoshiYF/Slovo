@@ -34,28 +34,84 @@ async function valid(all){
  const sha=await crypto.subtle.digest('SHA-256',all);
  return Array.from(new Uint8Array(sha),x=>x.toString(16).padStart(2,'0')).join('')==='9d5710788309c9c2eb610ab26ef472e8a8eb99382fc75175eafb6dd2edb7b669';
 }
+const chunkBytes=256*1024;
+const dictionaryParts=["7418ab850c6d7dfac129290ca2f85753895a302420e2dd757fbf70d3ab622584","00e3d8065f95468b9779dac721c552bec0f59452ae2da067eeb84f50f1043d22","a5978a84d1cd6dc8168c9f4e63d7b91d381427703f02bd2acba21caf985c9696","6f45477e74173b1870ead7180bbac7fd19800aaf8d913e8dbc93d2f23e62232e","2a0603a6674242d8225a76a0f55f9a98b8c7e29c6b81745f18f61bcc319bc018","2a59479176f6d8d625a6cb5f75af93f3b83fada9995c77860ad0398575404179","d197c9f4eefab8805b38bfb928f37defd1474e8160c9aabd9a6044f493856061","eaf95104cf2be80399936999224cd278b39b8a952002f7280e9faff563788f5c","9a15a7df072945ab5846ba898585973924f2fd5cdc400660b7a34d54cb9b96b5","4969097d16d7c35d9b27d52a9cd6ab06c3d53d2faa4bc39cfe727037d91287b3","fcb1b54e37f8dac66b2b5bdec44a1802d6c8ce9732e0eeba37c4993285e549e9","6e99ded36a605943147df9f823e4725211d2e804e05d759c69f21b52dce1810a","8311e13898b7c5f4f01e7ead2605190608113b066edf4a66deb5ac1b7ba8a028","bd6c1989c663a92a769508efee06c026aedd2003b47bf86aa1153ab38174428d","33bc14b68e9b1deb639f16424b847013be244df3544fdb27417a3c7553fb0fc5","302eec4cd8cbe0992278928f9998b0e47171c5c29830b88ba017d0d205d8d2a1","8d83514ea7a92680ed3003558806884587bf29726ecebac42b0f9049256a6e2f","679d78c57477b042aeadf954ef6cb79f7c45c7901dd742c6eaeb136ad0ce89d5","59f0f7f183258804f07c07d7138e66b206de2f8ac0d866cbe0cb8474cb614545","7fbe13aa536a2f65f0836541fac37090092817c6bbd95a2331b02fc69f97b337","53bdcb2c5a3a910369cb94d141d686da473f74c6f0a5cc62d6fc78d56fabe151","9aa3ee3b1266fc2e82911877a4880f420579c9b110e7adc8f02337e3043c85f0","d6e7e581d12c0a1d0fe1f04e8c66aef64a57d47b7a43d87c3736c147f38ba3fe","308af328fef412430038828e7eeb90c91f8225f0517eac2bbf77990a53468764","74b327b022735c8280e63be0f1eed8e37098017773c425d4670dfb17a7c3a41c","d9d6fe06a169e03e2560d7412e137d0e2c076647162c0261bec4bd43e24d7e29","b092f1cafdef4ab00060c5685a7a7cc063d90e3918579c8333600e5acbbe0c8f","4b5ee2553f8f153b1380ac77ab87d90c59115fa55086cc2ebe01998220a73432","057fd9e37d55a37d836664a48acc07e557af76c35f1e5788e700839b8018c4bc","4e15d1138d1e83719b1b550c8bc50e6d26c333d4e502bf38d7afb6c4c136537c","ec1521013300d082d76475719582db9151f1c87a35b47a51611f9dfe9f00c861","1807f36877334f74efe4084614cd0a927407ccbf5f764e9cb23a129dfe6d5651","a23d0ae3d1a3f1418d9c75930ccdb96fa77c233a509922de2557aef63c911fc2","e7fdd888f091203b968ffae558fc26f671e15dbf9eacb30287be640f0199e0aa","2e5105ad1a10618c6ea3fcc0c505b051adb85544e82fa9ce7a73e456792b1027","2e4bd136e7636ad5651a37c5ff23a6bf23c9f75d2537db3398ab4f442cdfad56","21578b908c973efb3435b308b48e59cb26c6f3a8d781e67f849c93f47186d65c","b267cc57c3ed614a1d96b8e7b3a82466b651e99975c1e5d4a8b4e35cf9caa98b","7beea987a1ffceba7846cdcbf61ee30a98e0e5ed46a2d3ead3b7d3004c0e2493","713d8ba73d7e5ff165eda3f260d3283f23423e11f7b9104f254d0fd98d369bbb","f4aba2e529e42310e3403d22cba7527b1073d583f426d69eef724d399d6c8418","dfe9f0335dbed29a38782a4661c5546e322bb606e6d48ae44c2e39385f1240af","e271d930db021195d8dca7190eb3873724526fd9f4a00ce6d38cc7cdb6eff63e","d22371b64f2cdb8b4ed1466ebbf4aa571c8b27c3c48bcf6c5797c82c0d922e44","8260654a74d0957935174a9db4ad41e59296ab71c3fb279752f6f6b6deff396f","781186761dce056469312daf58e7585e84fd57a2840a0cb9e69ebce153480571","a2c1c785dc8c4b3c7fd58cd213a07e0e9d5b638a4854fb41080c0c33122d94d5","72a0c38871ee0d47f49f3d4d32bfb89b30e8e7ccf13604a25d0ecb1048911ef3","3694a8934cb61d69c7288e31c66c90afdd1120d4c4e2eebf8a84ab9b9193204a","fa8dd6b62fc544f5395c47c28c1571390da4ed3af039b2a464d1403155eef267","20ccb7c53092c4b4fd49a04c576ca74fedf27b95f5a18c3c8482c1f6f46b2bc4","bc3eb207dd5fb2fce9960627cf7ae84bf8465c95866dffe5fd711fa817e73f55","df0832ce0a30d8b4fefd619d605a3ba92f9dffdcb6839fd468da8d6bd0ab5add","d9273b3d843bfaa11adb89299fc75ce26558e8d741f043f8f6df6f854e8b4089","6303feec174cde3d143676456d6f99573dc9cc3c2abe06b5910fb8eaeb828a00","455a145a4b3e7735b6000e1ebef3b0e067a1caf9b4c0ffe9af999bd46b1fae7c","8a921dd11639da6a375ebe9923f2b6c06b0075a2bd71c68fa6a041d6a1911d94","46d2f5e1a27babcaea1b3b056bdea54338d49de62803991139b507ade13eb43a","bdbfe463c1d7f85638bca778e2b958e2bf7b2cf41964ec4b91a893e4709b96d9","c260ac51d8ae0c1a751a3c48843caf51dfd2ac3688a7ddd0531ab4e31606de7f","86f45b582b38c717abc68869c5a940eac35f0717cb6641b8b8baa2877527706e","59e594f0b3a7d3f5a25219b8def2b7ab55a2d9541c7722835dca5e1e78542f5f","a12db4bcf402b61a17f52606de2e02bedd63217e83cdbffe4691cc0e1f89cd82","8333bbeb7ddff098bba36bccdb378a0183fd39362b2a9fefc59f746ed5e899bb","d13103f4a360f0955799b38b52ff82f7cd41116a419e7981bed4ccbc5ea17bc7","9f2fdbee8cc19766ff0e9a3466349bc10159653779fac608eafacec8d19f3ff7","5749d8c39ec31adf67b11d8232c10b5a65f469014fe297598cc6739e80c34201","010c7cd5db7884698135a3f3630b328a735be30809c78c53d49adb12f8879d0d","39fd48a4f53a8fce5f1b5cfba507e23b180a433d2252dffcf1de9627ae03806a"];
+const vault="slovo-reference-9d57107883";
+async function sha(data){
+ const hash=await crypto.subtle.digest("SHA-256",data);
+ return Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,"0")).join("");
+}
 async function prepareOffline(){
- const label=qs('#network');
- const sources=[dbURL];
- if(location.hostname==='chenlaoshiyf.github.io')sources.unshift('https://cdn.jsdelivr.net/gh/ChenLaoshiYF/Slovo@ba7f5bc58365e9086ed64e49e0eb147a36bca7c4/docs/media/ru-reference.bin');
- for(const url of sources){
-  try{
-   const r=await fetch(url,{referrerPolicy:'no-referrer',signal:AbortSignal.timeout?.(url===dbURL?240000:40000)});
-   if(!r.ok)continue;
-   const all=new Uint8Array(await r.arrayBuffer());
-   if(!await valid(all))continue;
-   bytes=all;full=true;
-   if('caches' in window && 'serviceWorker' in navigator){
-    const ready=await Promise.race([navigator.serviceWorker.ready,new Promise(resolve=>setTimeout(()=>resolve(null),12000))]);
-    if(!ready){label.textContent='本次可查 · 离线缓存未开启';return}
-    const cache=await caches.open('slovo-study-0151-site5');
-    await cache.put(dbURL,new Response(all,{headers:{'Content-Type':'application/octet-stream'}}));
-    label.textContent='离线词典已就绪 · 17.9 MB';
-   }else label.textContent='本机检索 · 17.9 MB';
-   return;
-  }catch{}
+ const label=qs("#network");
+ label.replaceChildren();
+ const text=node(label,"span","正在检查已保存的部分…");
+ const cancel=new AbortController();
+ let paused=false,failed=false;
+ const pause=button(label,"暂停",()=>{paused=true;cancel.abort();pause.disabled=true},"txt");
+ const data=new Uint8Array(totalBytes);
+ let at=0,done=0,disk=null;
+ if("caches" in window)try{disk=await caches.open(vault)}catch{}
+ async function piece(i){
+   const proof=dictionaryParts[i],id=dbURL+"?section="+proof;
+   const a=i*chunkBytes,b=Math.min(totalBytes,a+chunkBytes);
+   let buf;
+   if(disk){
+    try{
+     const hit=await disk.match(id);
+     if(hit){
+      const v=new Uint8Array(await hit.arrayBuffer());
+      if(v.length===b-a&&await sha(v)===proof)buf=v;
+      else await disk.delete(id);
+     }
+    }catch{}
+   }
+   for(let t=0;!buf&&t<5&&!cancel.signal.aborted;t++){
+    if(full){buf=bytes.subarray(a,b);break}
+    const ctl=new AbortController(),abort=()=>ctl.abort();
+    cancel.signal.addEventListener("abort",abort,{once:true});
+    const timer=setTimeout(abort,40000);
+    try{
+     const rr=await fetch(dbURL,{headers:{Range:"bytes="+a+"-"+(b-1)},cache:t?"reload":"default",signal:ctl.signal});
+     if(rr.status===206&&rr.headers.get("Content-Range")==="bytes "+a+"-"+(b-1)+"/"+totalBytes){
+       const v=new Uint8Array(await rr.arrayBuffer());
+       if(v.length===b-a&&await sha(v)===proof)buf=v;
+     }else if(rr.status===200){
+       const all=new Uint8Array(await rr.arrayBuffer());
+       if(await valid(all)){bytes=all;full=true;buf=all.subarray(a,b)}
+     }
+    }catch{}finally{clearTimeout(timer);cancel.signal.removeEventListener("abort",abort)}
+    if(!buf&&!cancel.signal.aborted&&t!==4)await new Promise(r=>setTimeout(r,250*(t+1)));
+    if(buf&&disk&&!full)try{await disk.put(id,new Response(buf))}catch{disk=null}
+   }
+   if(!buf)throw Error("partial");
+   data.set(buf,a);done+=buf.length;
+   text.textContent="离线词典 · "+(done/1e6).toFixed(1)+" / 17.9 MB ";
  }
- label.textContent='按需查词 · 离线词库未保存';
+ async function lane(){
+  while(at<dictionaryParts.length&&!cancel.signal.aborted){
+    try{await piece(at++)}catch{failed=true;cancel.abort()}
+  }
+ }
+ await Promise.all(Array.from({length:4},lane));
+ const retry=message=>{label.textContent=message+" ";button(label,"继续保存",prepareOffline,"txt")};
+ if(paused||failed||done!==totalBytes)return retry(paused?"保存已暂停":"网络中断，仍可按需查词");
+ pause.remove();
+ if(!await valid(data))return retry("文件校验未通过");
+ bytes=data;full=true;
+ if(!("caches" in window&&"serviceWorker" in navigator)){label.textContent="本次可查 · 未启用离线缓存";return}
+ try{
+  const ready=await Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(()=>r(null),12000))]);
+  if(!ready)return retry("本次可查 · 离线缓存未开启");
+  const cache=await caches.open("slovo-study-0151-site6");
+  await cache.put(dbURL,new Response(data,{headers:{"Content-Type":"application/octet-stream"}}));
+  if(!await cache.match(new URL("dictionary.html",location.href).href)){
+   const shell=await fetch(new URL("dictionary.html",location.href).href,{signal:AbortSignal.timeout?.(30000)});
+   if(!shell.ok||shell.redirected)throw Error("no-shell");
+   await cache.put(new URL("dictionary.html",location.href).href,shell);
+  }
+  label.textContent="离线词典已就绪 · 17.9 MB";
+  await caches.delete(vault).catch(()=>{});
+ }catch{return retry("本次可查 · 未保存，请检查剩余空间和网络")}
 }
 function block(j){
  if(!pending.has(j))pending.set(j,decodeBlock(j).finally(()=>pending.delete(j)));
@@ -336,7 +392,7 @@ document.addEventListener("keydown",e=>{if(e.key==="/"&&!e.ctrlKey&&!e.altKey&&!
      requested=true;
      label.textContent='按需查词 · 正在准备离线词库';void prepareOffline();
     }
-    if(!navigator.connection?.saveData)setTimeout(()=>{if(!document.hidden)start()},5500);
+    // Leave the full download to an explicit action, especially on metered networks.
   }
   if(drill.open)exercise();
   await search(field.value||"занимает");

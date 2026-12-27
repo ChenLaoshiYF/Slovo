@@ -1,6 +1,7 @@
-const name9="slovo-study-0151-site5";
+const name9="slovo-study-0151-site6";
 const base=new URL(self.registration.scope);
-const local=["updates.html","dictionary.html","dictionary.css","dictionary.js","index.html","guide.html","learn.html","practice.html","stories.html","feedback.html","site.css","site.js","study-state.js","study-state.css","guide.js","practice.js","stories.js","feedback.js","readings.json","install.js"];
+const pocketName="slovo-pocket-v1-b600b4320c";
+const local=["pocket.html","pocket.css","pocket-data.js","pocket.js","slovo.webmanifest","updates.html","dictionary.html","dictionary.css","dictionary.js","index.html","guide.html","learn.html","practice.html","stories.html","feedback.html","site.css","site.js","study-state.js","study-state.css","guide.js","practice.js","stories.js","feedback.js","readings.json","install.js"];
 const urlFor=file=>new URL(file,base).href;
 self.addEventListener("install",event=>event.waitUntil((async()=>{
  const cache=await caches.open(name9);
@@ -8,12 +9,12 @@ self.addEventListener("install",event=>event.waitUntil((async()=>{
  // Other pages are saved after their first successful visit.
  const shell=['index.html','dictionary.html','updates.html','guide.html'];
  await Promise.allSettled(shell.map(async file=>{
-   const res=await fetch(urlFor(file),{cache:"default",signal:AbortSignal.timeout?.(12000)});
+   const res=await fetch(urlFor(file),{cache:"reload",signal:AbortSignal.timeout?.(12000)});
    if(res.ok&&!res.redirected)await cache.put(urlFor(file),res);
  }));
  // The offline database did not change in this patch. Preserve a complete previous copy.
  const key=urlFor("media/ru-reference.bin");
- for(const oldName of ["slovo-study-0151-site4","slovo-study-0151-site3","slovo-study-0151-site2"]){
+ for(const oldName of ["slovo-study-0151-site5","slovo-study-0151-site4","slovo-study-0151-site3","slovo-study-0151-site2"]){
    if(!await caches.has(oldName))continue;
    try{
      const prev=await (await caches.open(oldName)).match(key);
@@ -43,8 +44,10 @@ self.addEventListener("fetch",event=>{
  const key=urlFor(file);
  event.respondWith((async()=>{
    const cache=await caches.open(name9);
-   const saved=await cache.match(key);
-   if(saved&&(media||dictionary))return saved;
+   let saved=await cache.match(key);
+   if(!saved&&["pocket.html","slovo.webmanifest","media/pocket-192.png","media/pocket-512.png"].includes(file)&&await caches.has(pocketName))
+      saved=await (await caches.open(pocketName)).match(key);
+   if(saved&&(media||dictionary||file==="pocket.html"||file==="slovo.webmanifest")&&req.cache!=="reload")return saved;
    try{
      const fresh=await fetch(req,saved?{signal:AbortSignal.timeout?.(4500)}:{});
      if(!fresh.ok)return saved||fresh;

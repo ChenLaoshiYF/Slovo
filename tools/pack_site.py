@@ -2,7 +2,7 @@
 import hashlib, pathlib, json, sys, shutil, urllib.request, re
 def inline_entrypoints(web):
     """One critical request. Images and the full reference can finish independently."""
-    for name in ('index.html','dictionary.html','guide.html','updates.html'):
+    for name in ('index.html','dictionary.html','guide.html','updates.html','pocket.html'):
         path = web/name
         raw = path.read_text(encoding='utf-8')
         scripts = []

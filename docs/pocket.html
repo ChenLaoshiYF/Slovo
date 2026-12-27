@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f3f5f6">
+<meta name="description" content="词汐随身版，36 关中文学俄语，256 句生活口语。保存读音后，地铁里也能练。">
+<title>词汐随身版 · 中文学俄语</title>
+<link rel="manifest" href="slovo.webmanifest">
+<link rel="apple-touch-icon" href="media/pocket-192.png">
+<link rel="stylesheet" href="pocket.css">
+</head>
+<body>
+<a class="skip" href="#work">直接进入练习</a>
+<header><div class="bar line">
+ <a class="brand" href="index.html" aria-label="返回词汐首页">词汐 <span>随身版</span></a>
+ <div class="links"><a href="dictionary.html">查词</a><a href="guide.html#install">下载安卓版</a></div>
+</div>
+<nav aria-label="学习栏目" class="line">
+ <a href="#course">闯关</a><a href="#phrases">生活口语</a><a href="#review" id="miss">错题</a><a href="#offline">离线</a>
+</nav></header>
+<main id="work" class="line" tabindex="-1">
+ <p id="warning" role="status" hidden></p>
+ <section id="course" hidden>
+  <div class="heading">
+   <h1>中文学俄语</h1><span id="count" class="num"></span>
+   <button type="button" id="showMap" aria-controls="map" aria-expanded="false">选关</button>
+  </div>
+  <div id="meter" role="progressbar" aria-label="课程进度" aria-valuemin="0" aria-valuemax="36"><div></div></div>
+  <div class="columns">
+   <aside id="map" aria-label="课程目录"></aside>
+   <article id="round" aria-label="练习"></article>
+  </div>
+ </section>
+ <section id="phrases" hidden>
+  <div class="heading"><h1>生活口语</h1><span class="num" id="size"></span><button type="button" id="hideZh" aria-pressed="false">遮住中文</button></div>
+  <div class="finder">
+   <select id="theme" aria-label="场景"></select>
+   <input type="search" id="filter" maxlength="100" aria-label="筛选口语" placeholder="搜中文或俄语" autocomplete="off">
+  </div>
+  <div id="lines"></div>
+ </section>
+ <section id="review" hidden>
+  <div class="heading"><h1>错题</h1><span id="mistakes" class="num"></span></div>
+  <div id="again"></div>
+ </section>
+ <section id="offline" hidden>
+  <div class="heading"><h1>离线使用</h1></div>
+  <article>
+   <h2>把课和读音放进这台设备</h2>
+   <p>36 关、256 句生活口语和 382 段俄语合成读音。下载约 4 MB，保存后可离线打开随身版。</p>
+   <div class="buttons"><button type="button" class="primary" id="save">保存课程和读音</button><button type="button" id="install" hidden>添加到主屏幕</button></div>
+   <progress id="savedProgress" max="100" value="0" hidden></progress>
+   <p id="savedState" role="status"></p>
+   <h2>下次从哪里打开</h2>
+   <p>在浏览器菜单里选“添加到主屏幕”。iPhone 和 iPad 可用 Safari 的分享菜单添加。在主屏幕打开后，请在本页确认离线状态。</p>
+   <h2>查词和安装</h2>
+   <p><a href="dictionary.html">完整离线词典</a> 需要在查词页另存约 18 MB。拍照识别和本机大模型请用<a href="guide.html#install">安卓版</a>。</p>
+   <h2>学习记录</h2>
+   <p>进度和错题仅保存在当前浏览器，清理网站数据会移除记录和离线文件。导入时保留已完成关卡，合并错题。</p>
+   <div class="buttons"><button type="button" id="export">导出记录</button><button type="button" id="import">导入记录</button></div>
+   <input id="file" type="file" accept=".json,application/json" hidden>
+   <p role="status" id="io"></p>
+   <details><summary>读音来源</summary><p>读音由 Piper 俄语 Denis 模型在本地合成。可能出现重音偏差。<a href="https://huggingface.co/rhasspy/piper-voices/blob/v1.0.0/ru/ru_RU/denis/medium/MODEL_CARD" rel="noreferrer">模型说明</a></p></details>
+  </article>
+ </section>
+ <noscript>请启用 JavaScript 打开课程，或<a href="guide.html#install">下载安卓版</a>。</noscript>
+</main>
+<div id="notice" class="line" role="status" aria-live="polite"></div>
+<footer class="line"><span id="connection"></span><a href="#offline" id="offlineLabel">保存离线课程</a></footer>
+<script src="pocket-data.js"></script>
+<script src="pocket.js"></script>
+</body>
+</html>
