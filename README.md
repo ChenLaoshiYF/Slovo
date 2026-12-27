@@ -1,12 +1,16 @@
 # 词汐 · 安卓俄语学习
 
-[**安卓版 0.15.0**](https://github.com/ChenLaoshiYF/Slovo/releases/tag/v0.15.0) · [在线学习索引](https://chenlaoshiyf.github.io/Slovo/learn.html) · [安卓 8 手表试用版和 Apple、鸿蒙源码](https://github.com/ChenLaoshiYF/Slovo/releases/tag/v0.14.0)
+[**安卓版 0.15.1**](https://github.com/ChenLaoshiYF/Slovo/releases/tag/v0.15.1) · [在线学习索引](https://chenlaoshiyf.github.io/Slovo/learn.html) · [安卓 8 手表试用版](https://github.com/ChenLaoshiYF/Slovo/releases/tag/v0.14.0)
 
 用中文学俄语，从问候、点单、坐火车一路练到讲原因和商量计划。**[中文网站与安卓下载](https://chenlaoshiyf.github.io/Slovo/)**。
 
 **[安卓版 ARM64](https://github.com/ChenLaoshiYF/Slovo/releases/latest/download/Slovo-ARM64.apk)** · **[下载安卓安装包](https://github.com/ChenLaoshiYF/Slovo/releases/latest)** · [提交使用反馈](https://github.com/ChenLaoshiYF/Slovo/issues/new)
 
-**0.15.0**　导入俄语 TXT 或分享原句，逐句查原形、听读、摘句和填空。默认毛玻璃，可在设置中打开工程灰阶。
+**0.15.1**　截屏取词时减少状态栏和图标附近的误识别，原文仍能长按查询或手动校对。默认毛玻璃，可在设置中打开工程灰阶。
+
+[iPhone 与 iPad 工程](apple) · [HarmonyOS 工程](harmony) · [模拟器测试说明](qa/0.15.1.md)
+
+iPad 竖屏新增待学词和六阶段进度。苹果端保留答错后中途退出的首次成绩。OpenHarmony 开发版调整了系统栏避让、答题提示和通关记录。两端目前供开发测试，尚未提供面向公众的真机安装包。
 
 [网页版随身词典](https://chenlaoshiyf.github.io/Slovo/dictionary.html) · [版本与更新清单](https://chenlaoshiyf.github.io/Slovo/updates.html)
 

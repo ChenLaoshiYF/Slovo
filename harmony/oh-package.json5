@@ -1,0 +1,8 @@
+{
+  "modelVersion": "5.0.0",
+  "name": "slovo",
+  "version": "0.15.0",
+  "description": "词汐 · 俄语学习",
+  "dependencies": {},
+  "devDependencies": {}
+}

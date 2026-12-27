@@ -131,7 +131,7 @@ public final class WordActivity extends PaperActivity {
       detailFrom = state.getString("detailFrom", "search");
       listBook = state.getString("listBook", "mine");
       listLimit = state.getInt("listLimit", 30);
-      photoText = new PhotoText(state.getString("photoText", ""));
+      photoText = new PhotoText(state.getString("photoText", ""), state.getBoolean("photoFromImage", false));
       photoNotice = state.getString("photoNotice", "");
       scanned = photoText.russianWords;
       photoWordLimit = state.getInt("photoWordLimit", 32);
@@ -202,6 +202,7 @@ public final class WordActivity extends PaperActivity {
     b.putString("q", query);
     b.putString("attach", attachKey);
     b.putString("photoText", photoText.text);
+    b.putBoolean("photoFromImage", photoText.fromImage);
     b.putString("photoNotice", photoNotice);
     b.putInt("photoWordLimit", photoWordLimit);
     b.putStringArrayList("ticks", new ArrayList<>(checked));

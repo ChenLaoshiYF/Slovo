@@ -89,11 +89,11 @@ final class PhotoWords {
       if (!api.init(folder.getParent(), "rus+eng+chi_sim")) throw new IOException("文字识别初始化失败");
       api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO);
       api.setImage(b);
-      PhotoText result = new PhotoText(api.getUTF8Text());
+      PhotoText result = new PhotoText(api.getUTF8Text(), true);
       if (result.text.isEmpty()) {
         api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_SPARSE_TEXT);
         api.setImage(b);
-        result = new PhotoText(api.getUTF8Text());
+        result = new PhotoText(api.getUTF8Text(), true);
       }
       return result;
     } finally {

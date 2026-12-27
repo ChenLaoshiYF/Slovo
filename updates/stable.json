@@ -1,23 +1,23 @@
 {
   "package": "studio.tingye.reader",
-  "versionCode": 29,
-  "versionName": "0.15.0",
+  "versionCode": 30,
+  "versionName": "0.15.1",
   "minSdk": 26,
-  "notes": "查词支持更多变格、变位和语境例句。可分享俄文或导入 TXT 逐句精读，存进摘句本做填空。改进离线查询、角色追问和横屏布局。默认毛玻璃，可切换工程灰阶。",
+  "notes": "改善截图取词，减少图标和状态栏附近的误识别，保留原文、短词和手动校对。建议使用同架构安装包覆盖旧版。",
   "assets": {
     "arm64-v8a": {
-      "sha256": "eb7c234e588fd58d397c1e2441e795bd3f2f9690ef80ac17be2c04524d24b772",
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.15.0/Slovo-ARM64.apk",
-      "size": 642047084
+      "sha256": "23ebe1f6dbc1fe63cec2183304ee8dbc7a2bb4014797cea61e19979cbacb146d",
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.15.1/Slovo-ARM64.apk",
+      "size": 642051180
     },
     "armeabi-v7a": {
-      "sha256": "fa713cb92268149d29edf626d84784db6b7b5278f0e58fce1e310ed9b9159dc8",
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.15.0/Slovo-ARM32.apk",
+      "sha256": "473cbedb63e9976fd6dac7dc0af339af34984f342bc5ea2e4e6247f879a99bdd",
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.15.1/Slovo-ARM32.apk",
       "size": 630733952
     },
     "x86_64": {
-      "sha256": "0100d3c186c936508036881d983a5689cda46ac5c2e9f373c6fe5c49da2f2eea",
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.15.0/Slovo-x86_64.apk",
+      "sha256": "80f2a96cf065fb7711e5b84c649ae1b8c28fb19611b8904890059ca01b2b76cc",
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.15.1/Slovo-x86_64.apk",
       "size": 645680206
     }
   }

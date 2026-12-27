@@ -25,6 +25,7 @@ public final class SlovoChecks extends Instrumentation {
       else if(java.util.Arrays.asList("states9","offline9","bars9","pages10","glass10","themeReset10","themeFirst10","themeReturn10","themeOn10").contains(suite)){new StateChecks(this).run(suite);require(true,suite);}
       else if(suite.equals("classroom")){new WorkbenchChecks(this).classroom();require(true,"classroom");}
       else if(suite.equals("screens")){new WorkbenchChecks(this).run();require(true,"screens");}
+      else if(suite.equals("updateRoutes")){evidence=UpdateRouteChecks.run(this);require(true,suite);}
       else if(suite.equals("trail")){TrailChecks trail=new TrailChecks(this);trail.run();evidence=trail.results.toString();require(true,"trail");}
       else if(suite.equals("life")){new LifeChecks(this).run();require(true,"life");}
       else if(suite.equals("speech"))speech();
@@ -326,6 +327,14 @@ public final class SlovoChecks extends Instrumentation {
     require(page.englishPhrases.stream().anyMatch(v->v.toLowerCase(Locale.ROOT).contains("good morning")),"English phrase");
     require(page.text.replace(" ","").contains("学习俄语"),"Chinese phrase");
     require(screen.russianWords.contains("занимает"),"real screen target");
+    require(java.util.Collections.disjoint(screen.russianWords, java.util.Arrays.asList("х","ям","ия"))
+        && screen.russianWords.containsAll(java.util.Arrays.asList("занимать","он","она","оно","место","дорога","час")),
+        "ignore icon fragments and retain short pronouns");
+    String input="Я в РФ и он. Да. 我 俄语\nУ ям есть края.\nх 42 UI";
+    PhotoText sample=new PhotoText(input,true);
+    require(sample.text.equals(input) && sample.russianWords.containsAll(java.util.Arrays.asList("я","в","рф","и","он","да","у","ям"))
+        && !sample.russianWords.contains("х") && new PhotoText(input).russianWords.contains("х"),
+        "preserve transcription, manual correction and context");
     String word=screen.russianWords.get(screen.russianWords.indexOf("занимает"));
     OfflineSpeech synth=new OfflineSpeech(c);
     Method prepare=OfflineSpeech.class.getDeclaredMethod("prepare");prepare.setAccessible(true);
