@@ -97,6 +97,7 @@ struct Desk: View {
     @State private var expanded = false
     @State private var query = ""
     @State private var results = [Definition]()
+    @State private var everyday: [DailyLine] = []
     @State private var searchState = ""
     @State private var showAnswer = false
     @FocusState private var focus: Bool
@@ -148,15 +149,17 @@ struct Desk: View {
         .onChange(of: store.queue.first) { _, _ in showAnswer = false }
         .task(id: expanded ? query : "") {
             results = []
+            everyday = []
             searchState = ""
             guard expanded, !Resource.key(query).isEmpty else { return }
             do {
                 try await Task.sleep(for: .milliseconds(180))
+                everyday = Array(DailyLine.matches(query).prefix(3))
                 searchState = "正在查本地词典…"
                 let items = try await store.dictionary.search(query, library: store.library)
                 try Task.checkCancellation()
                 results = items
-                searchState = items.isEmpty ? "暂时没查到，试试原形或中文释义。" : ""
+                searchState = items.isEmpty && everyday.isEmpty ? "暂时没查到，试试原形或中文释义。" : ""
             } catch is CancellationError {
                 return
             } catch { searchState = "词典暂时无法读取，请检查剩余空间。" }
@@ -249,11 +252,14 @@ struct Desk: View {
                     }
                 }
             }.fixedSize(horizontal: false, vertical: true)
-        } else if !searchState.isEmpty {
+        } else if !searchState.isEmpty && everyday.isEmpty {
             Text(searchState).font(.footnote).foregroundStyle(.secondary)
         } else {
             ScrollView {
                 LazyVStack(spacing: 0) {
+                    if !everyday.isEmpty && (results.isEmpty || query.count >= 5) {
+                        ForEach(everyday) { row in DailyRow(item: row, hide: false); Divider() }
+                    }
                     ForEach(results) { item in
                         Button { store.details = item } label: {
                             HStack(spacing: 10) {
@@ -263,9 +269,12 @@ struct Desk: View {
                             }.frame(minHeight: 44).contentShape(Rectangle())
                         }.buttonStyle(.plain)
                     }
+                    if !results.isEmpty && query.count < 5 {
+                        ForEach(everyday) { row in DailyRow(item: row, hide: false); Divider() }
+                    }
                 }
             }
-            .frame(maxHeight: CGFloat(results.count) * 44)
+            .frame(maxHeight: everyday.isEmpty ? CGFloat(results.count) * 44 : .infinity)
             .scrollDismissesKeyboard(.never)
         }
     }
@@ -388,6 +397,13 @@ struct Desk: View {
                 Spacer()
                 Image(systemName: "chevron.right").font(.caption)
             }.frame(minHeight: 44)
+            Divider()
+            NavigationLink { DailyPage() } label: {
+                Label("生活口语", systemImage: "quote.bubble")
+                Spacer()
+                Text("256 句").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").font(.caption)
+            }.accessibilityIdentifier("daily-open").frame(minHeight: 44)
             Divider()
             NavigationLink { LifeGuideView() } label: {
                 Label("在俄生活", systemImage: "map")
