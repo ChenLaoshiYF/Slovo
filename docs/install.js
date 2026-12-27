@@ -139,8 +139,10 @@
       }
       function embedded(){
         const file=document.getElementById("slovo-release");
-        if(!file)return null;
-        const release=JSON.parse(file.textContent),meta=release.packages[name];
+        if(!file || !file.textContent.trimEnd().endsWith('}'))return null;
+        let release;
+        try{release=JSON.parse(file.textContent)}catch{return null}
+        const meta=release.packages?.[name];
         if(!meta||release.version!==version||!meta.list||!release.hashes)throw Error("stale page");
         const table=atob(release.hashes),indices=atob(meta.list);
         if(table.length%32||indices.length%2)throw Error("format");
@@ -154,17 +156,37 @@
         for(let i=0;i<indices.length;i+=2)meta.ids.push(hashes[indices.charCodeAt(i)+256*indices.charCodeAt(i+1)]);
         return [meta,release];
       }
-      if(document.readyState==="loading"&&!document.getElementById("slovo-release")){
+      // While HTML is streaming the <script> element itself may be present
+      // many seconds before its JSON text arrives. Avoid parsing a prefix.
+      if(document.readyState==="loading"){
         note.textContent="已选 "+name+"，正在接收校验清单…";
         await new Promise(done=>{
-          const ready=()=>{document.removeEventListener("DOMContentLoaded",ready);signal.removeEventListener("abort",ready);done()};
+          const ready=()=>{
+            clearTimeout(timer);
+            document.removeEventListener("DOMContentLoaded",ready);
+            signal.removeEventListener("abort",ready);
+            done();
+          };
+          const timer=setTimeout(ready,15000);
           document.addEventListener("DOMContentLoaded",ready);
           signal.addEventListener("abort",ready,{once:true});
         });
         if(signal.aborted)throw Error("cancelled");
       }
-      const [spec,stable]=embedded()||await Promise.all([load('packages/'+version+'-'+name+'.json'),load('updates/stable.json')]);
+      let manifest=embedded();
+      if(!manifest){
+        note.textContent="正在获取 "+name+" 的校验清单…";
+        try {
+          manifest=await Promise.all([load('packages/'+version+'-'+name+'.json'),load('updates/stable.json')]);
+        }catch(error){
+          manifest=embedded();
+          if(!manifest)throw error;
+        }
+      }
+      if(signal.aborted)throw Error("cancelled");
+      const [spec,stable]=manifest;
       const reference=Object.values(stable.assets).find(a=>a.url===url.href);
+      if(stable.versionName && stable.versionName!==version)throw Error('version');
       if(!reference || !spec || reference.sha256!==spec.sha256 || reference.size!==spec.size ||
          spec.block<65536 || spec.block>2097152 || spec.ids.length!==Math.ceil(spec.size/spec.block) ||
          !spec.ids.every(id=>/^[0-9a-f]{64}$/.test(id)))throw Error('manifest');
@@ -444,7 +466,7 @@
       manual.click();
       try{if(cache)await caches.delete('slovo-apk-'+version)}catch{}
     }catch(error){
-      note.textContent=signal.aborted&&error.message!=='network'?'已暂停，继续时会复用已缓存的部分。':'网络中断或文件未通过校验，可继续下载或使用备用链接。';
+      note.textContent=error.message==='version'?'已发布新版本，请刷新页面。':signal.aborted&&error.message!=='network'?'已暂停，继续时会复用已缓存的部分。':'网络中断或文件未通过校验，可继续下载或使用备用链接。';
       controller.abort();
       control.textContent='继续下载';
       control.onclick=()=>start(link);

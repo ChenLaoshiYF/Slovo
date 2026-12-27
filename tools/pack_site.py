@@ -23,9 +23,14 @@ def inline_entrypoints(web):
             assert any("const box = document.querySelector('#install .downloads')" in s for s in scripts)
         raw=re.sub(r'<img(?![^>]+\bloading=)',r'<img loading="lazy"',raw)
         if name in ("index.html","guide.html","updates.html"):
+            if name=="index.html":
+                preview=base64.b64encode((web/'media/tram-small.webp').read_bytes()).decode()
+                raw=raw.replace('</head>','<style>#picture::before{content:"";position:absolute;inset:0;background:url(data:image/webp;base64,'+preview+') center 55%/cover;filter:grayscale(1)}</style></head>')
             def defer(m):
                 img=m[0]
-                if 'site-qr.png' in img:return img
+                if 'src="media/site-qr.png"' in img:
+                    png=base64.b64encode((web/'media/site-qr.png').read_bytes()).decode()
+                    return img.replace('src="media/site-qr.png"','src="data:image/png;base64,'+png+'"')
                 if 'id="hero-img"' in img:return img.replace('fetchpriority="high"','fetchpriority="low"')
                 # The page is functional without JS. Keep one visible image for each element.
                 return img.replace(' src="',' data-pending-src="',1).replace('<img ','<img fetchpriority="low" ',1)+'<noscript>'+img+'</noscript>'
