@@ -1,0 +1,69 @@
+name: Slovo 0.15.2 native Apple validation
+on:
+  push:
+    branches: [ios-0152-fit]
+    paths:
+      - 'apple/**'
+      - '.github/workflows/apple-0152.yml'
+permissions:
+  contents: read
+jobs:
+  interface:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: iPhone
+            host: macos-15
+          - device: iPad
+            host: macos-15-intel
+    env:
+      SLOVO_DEVICE_KIND: ${{ matrix.device }}
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: apple
+          persist-credentials: false
+      - name: Portrait and all 36 lessons via XCTest taps
+        run: bash apple/Tools/ui-walk.sh
+      - name: Preserve individual screens and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Screens-${{ matrix.device }}
+          path: evidence/
+          retention-days: 7
+  package:
+    runs-on: macos-15-intel
+    timeout-minutes: 26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            apple
+            qa/apple
+          persist-credentials: false
+      - name: Offline audio and signing readiness (no accounts needed)
+        run: |
+          bash -n apple/Tools/device-check.sh
+          bash apple/Tools/device-check.sh --check
+          swift apple/Tools/check-audio.swift apple/Slovo/Content
+      - name: Native course engine
+        run: bash qa/apple/check-course.sh
+      - name: Compile both targets
+        run: |
+          bash apple/Tools/build-unsigned.sh device
+          bash apple/Tools/build-unsigned.sh simulator
+      - name: Launch on iPhone
+        run: bash apple/Tools/build-unsigned.sh iPhone
+        timeout-minutes: 12
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Slovo-Apple-0.15.2
+          path: |
+            dist/
+            course-check.log
+          retention-days: 5
