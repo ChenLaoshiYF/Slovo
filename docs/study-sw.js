@@ -1,4 +1,4 @@
-const name9="slovo-study-0151-site2";
+const name9="slovo-study-0151-site3";
 const base=new URL(self.registration.scope);
 const local=["updates.html","dictionary.html","dictionary.css","dictionary.js","index.html","guide.html","learn.html","practice.html","stories.html","feedback.html","site.css","site.js","study-state.js","study-state.css","guide.js","practice.js","stories.js","feedback.js","readings.json"];
 const urlFor=file=>new URL(file,base).href;
@@ -10,7 +10,7 @@ self.addEventListener("install",event=>event.waitUntil((async()=>{
    await cache.put(urlFor(file),res);
  }));
  // The offline database did not change in this patch. Preserve a complete previous copy.
- const oldName="slovo-study-0151-site1";
+ const oldName="slovo-study-0151-site2";
  if(await caches.has(oldName)){
    const key=urlFor("media/ru-reference.bin");
    const previous=await (await caches.open(oldName)).match(key);
