@@ -25,6 +25,50 @@ final class SlovoUITests: XCTestCase {
     }
 
     @MainActor
+    func testDailyAudio() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages","(zh-Hans)","-AppleLocale","zh_CN"]
+        app.launch()
+        addTeardownBlock { @MainActor in self.capture("last-daily") }
+        XCTAssertTrue(app.buttons["open-course"].firstMatch.waitForExistence(timeout: 55))
+        let daily = app.descendants(matching: .any)["daily-open"].firstMatch
+        for _ in 0..<5 {
+            if daily.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(daily.isHittable)
+        daily.tap()
+        let first = app.staticTexts["Как пройти к вокзалу?"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        capture("39-phrases")
+        let listen = app.buttons["朗读 Как пройти к вокзалу?"].firstMatch
+        XCTAssertTrue(listen.isHittable)
+        listen.tap()
+        capture("39-listening")
+        let mask = app.buttons["daily-mask"].firstMatch
+        XCTAssertTrue(mask.isHittable)
+        XCTAssertGreaterThanOrEqual(mask.frame.height, 44)
+        XCTAssertEqual(mask.label, "遮住译文")
+        mask.tap()
+        XCTAssertFalse(app.staticTexts["去火车站怎么走？"].firstMatch.exists)
+        let reveal = app.buttons["answer-Как пройти к вокзалу?"].firstMatch
+        XCTAssertTrue(reveal.isHittable)
+        XCTAssertEqual(reveal.label, "看中文")
+        reveal.tap()
+        XCTAssertTrue(app.staticTexts["去火车站怎么走？"].firstMatch.waitForExistence(timeout: 5))
+        capture("40-recall")
+        let field = app.textFields["daily-search"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("123456\n")
+        XCTAssertTrue(app.staticTexts["没有找到这句话"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["查看全部场景"].firstMatch.tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        capture("41-find-phrase")
+    }
+
+    @MainActor
     func testAllLessons() throws {
         continueAfterFailure = false
         addTeardownBlock { @MainActor in self.capture("last-state") }

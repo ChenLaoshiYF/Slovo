@@ -4,10 +4,11 @@ export LC_ALL=en_US.UTF-8 NSUnbufferedIO=YES
 mkdir -p evidence
 xcodebuild -version
 plutil -lint apple/Slovo.xcodeproj/project.pbxproj
+export SLOVO_DEVICE_KIND="${SLOVO_DEVICE_KIND:-iPad}"
 device=$(xcrun simctl list devices available -j | python3 -c '
-import json,sys
+import json,sys,os
 pool=json.load(sys.stdin)["devices"]
-candidates=[(120*("iOS-18-5" in r)+60*("iOS-18-" in r)+30*("11-inch" in d["name"])+10*("M4" in d["name"]),d["udid"]) for r,ds in pool.items() if "SimRuntime.iOS" in r for d in ds if d["name"].startswith("iPad")]
+candidates=[(120*("iOS-18-5" in r)+60*("iOS-18-" in r)+30*("11-inch" in d["name"])+10*("M4" in d["name"])+30*(d["name"]=="iPhone 16"),d["udid"]) for r,ds in pool.items() if "SimRuntime.iOS" in r for d in ds if d["name"].startswith(os.environ["SLOVO_DEVICE_KIND"])]
 print(max(candidates)[1])')
 echo "$device"
 xcrun simctl boot "$device" || true
