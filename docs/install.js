@@ -3,7 +3,7 @@
   const box = document.querySelector('#install .downloads');
   if (!box || !crypto.subtle || !window.AbortController || !location.protocol.startsWith('http')) return;
   const info = document.createElement("div");
-  info.className = "small";
+  info.className = "small download-state";
   const note = document.createElement('span');
   note.setAttribute('role','status');
   const control = document.createElement('button');
@@ -17,8 +17,35 @@
   alt.hidden=true;
   const manual=document.createElement('a');
   manual.hidden=true;
-  info.append(progress,document.createElement('br'),note,'　',control,'　',manual,'　',alt);
-  box.after(info);
+  info.append(progress,note,control,manual,alt);
+  progress.setAttribute('aria-label','安装包下载进度');
+  const patch=document.createElement('div');
+  patch.className='upgrade-source';
+  const pick=document.createElement('input');
+  pick.type='file';
+  pick.accept='.apk,application/vnd.android.package-archive';
+  pick.hidden=true;
+  const browse=document.createElement('button');
+  browse.type='button';
+  browse.textContent='选旧安装包';
+  const clear=document.createElement('button');
+  clear.type='button';
+  clear.textContent='移除';
+  clear.hidden=true;
+  const explain=document.createElement('span');
+  explain.setAttribute('aria-live','polite');
+  const resetText='可选。升级时在本机比对，只下载有变化的部分。文件不会上传。';
+  explain.textContent=resetText;
+  browse.onclick=()=>pick.click();
+  function picked(){
+    const file=pick.files[0];
+    explain.textContent=file?'已选 '+mb(file.size)+' MB。请点上方对应的架构。':resetText;
+    clear.hidden=!file;
+  }
+  pick.onchange=picked;
+  clear.onclick=()=>{pick.value='';picked()};
+  patch.append(pick,browse,clear,explain);
+  box.after(info,patch);
   note.textContent="选好架构后请保持本页打开。公开模型可从魔搭获取，校验失败会从本站补齐。";
   const hex=async b=> Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
   let active=false, objectURL;
@@ -26,6 +53,13 @@
   async function start(link){
     if(active)return;
     active=true;
+    browse.disabled=clear.disabled=true;
+    const previous=pick.files[0];
+    const links=box.querySelectorAll('a[href$=".apk"]');
+    for(const target of links){
+      target.classList.toggle('chosen-arch',target===link);
+      target.setAttribute('aria-disabled','true');
+    }
     const url=new URL(link.href);
     const name=url.pathname.split('/').pop();
     const version=url.pathname.split('/').at(-2).slice(1);
@@ -120,6 +154,15 @@
         for(let i=0;i<indices.length;i+=2)meta.ids.push(hashes[indices.charCodeAt(i)+256*indices.charCodeAt(i+1)]);
         return [meta,release];
       }
+      if(document.readyState==="loading"&&!document.getElementById("slovo-release")){
+        note.textContent="已选 "+name+"，正在接收校验清单…";
+        await new Promise(done=>{
+          const ready=()=>{document.removeEventListener("DOMContentLoaded",ready);signal.removeEventListener("abort",ready);done()};
+          document.addEventListener("DOMContentLoaded",ready);
+          signal.addEventListener("abort",ready,{once:true});
+        });
+        if(signal.aborted)throw Error("cancelled");
+      }
       const [spec,stable]=embedded()||await Promise.all([load('packages/'+version+'-'+name+'.json'),load('updates/stable.json')]);
       const reference=Object.values(stable.assets).find(a=>a.url===url.href);
       if(!reference || !spec || reference.sha256!==spec.sha256 || reference.size!==spec.size ||
@@ -128,7 +171,42 @@
       try{cache=await caches.open('slovo-apk-'+version)}catch{}
       const chunks=new Array(spec.ids.length);
       progress.max=spec.size;
-      let next=0,bytes=0,started=performance.now(),received=0,lastPaint=0;
+      let next=0,bytes=0,received=0,lastPaint=0,reused=0;
+      const recent=[];
+      const sources=new Map(),packed=new Map();
+      if(previous){
+        explain.textContent='正在本机比对…';
+        try{
+          const tag=await hex(await previous.slice(-4096).arrayBuffer());
+          const found=spec.reuse?.find(old=>old.size===previous.size&&old.tail===tag);
+          if(found){
+            for(const [first,count,at] of found.runs){
+              if(![first,count,at].every(Number.isSafeInteger)||first<0||count<1||at<0||
+                first+count>chunks.length || at+count*spec.block>previous.size)continue;
+              for(let j=0;j<count;j++)sources.set(first+j,at+j*spec.block);
+            }
+            explain.textContent='已识别 '+found.version+'，正在逐段校验。';
+          }else explain.textContent='没有匹配这份旧文件，将正常下载。';
+        }catch{explain.textContent='文件无法读取，将正常下载。'}
+      }
+      if(typeof DecompressionStream==='function'&&Array.isArray(spec.compressed)){
+        for(const [i,n] of spec.compressed){
+          if(Number.isSafeInteger(i)&&Number.isSafeInteger(n)&&n>0&&n<spec.block)packed.set(i,n);
+        }
+      }
+      async function expand(raw,expected){
+        const reader=new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+        const output=new Uint8Array(expected);
+        let pos=0;
+        for(;;){
+          const {value,done}=await reader.read();
+          if(done)break;
+          if(pos+value.length>expected){await reader.cancel();throw Error('oversized stream')}
+          output.set(value,pos);pos+=value.length;
+        }
+        if(pos!==expected)throw Error('compressed length');
+        return output.buffer;
+      }
       const inflight=new Map();
       function paint(force=false){
         const now=performance.now();
@@ -136,9 +214,13 @@
         lastPaint=now;
         const partial=[...inflight.values()].reduce((a,b)=>a+b,0);
         progress.value=Math.min(spec.size,bytes+partial);
-        const rate=(received+partial)/Math.max(1,(now-started)/1000);
-        const speed=rate>0&&now-started>1500?' · '+(rate>1e6?mb(rate)+' MB/s':Math.ceil(rate/1000)+' KB/s'):'';
+        recent.push([now,received]);
+        while(recent.length>1&&recent[1][0]<now-8000)recent.shift();
+        const dt=now-recent[0][0];
+        const rate=(received-recent[0][1])/Math.max(1,dt/1000);
+        const speed=rate>0&&dt>1800?' · '+(rate>1e6?mb(rate)+' MB/s':Math.ceil(rate/1000)+' KB/s'):'';
         note.textContent=name+' · '+mb(progress.value)+' / '+mb(spec.size)+' MB'+speed;
+        progress.setAttribute('aria-valuetext',mb(progress.value)+' / '+mb(spec.size)+' MB');
       }
       // Public GGUF bytes are used only when they exactly match a verified APK block.
       // Never send a user's queries, account, cache state, or file contents.
@@ -161,14 +243,24 @@
         }
       }
       for(let i=0;i<chunks.length;i++)if(!special.has(i))general.push(i);
-      function commit(i,data,network){
+      function commit(i,data){
         if(chunks[i])return;
         chunks[i]=new Blob([data]);
         bytes+=data.byteLength;
-        if(network)received+=data.byteLength;
         paint(bytes===spec.size);
       }
       async function cached(i,expected){
+        if(sources.has(i)){
+          const start=sources.get(i);
+          try{
+            const bytes=await previous.slice(start,start+expected).arrayBuffer();
+            if(bytes.byteLength===expected&&await hex(bytes)===spec.ids[i]){
+              reused+=bytes.byteLength;
+              if(!signal.aborted&&(reused===bytes.byteLength||i%20===0))explain.textContent='已复用 '+mb(reused)+' MB · 本地校验通过';
+              return bytes;
+            }
+          }catch{}
+        }
         try{
           const hit=await cache?.match("packages/"+spec.ids[i]+".bin");
           if(!hit)return;
@@ -185,7 +277,7 @@
           for(const i of items){
             if(signal.aborted)return;
             const local=await cached(i,spec.block);
-            if(local)commit(i,local,false);
+            if(local)commit(i,local);
             else absent.push(i);
           }
           while(!signal.aborted&&absent.length){
@@ -209,7 +301,7 @@
                 if(done)break;
                 if(pos+value.length>size)throw Error("oversize");
                 clearTimeout(timer);timer=setTimeout(cancel,28000);
-                buf.set(value,pos);pos+=value.length;
+                buf.set(value,pos);pos+=value.length;received+=value.length;
                 inflight.set(first,pos);paint();
               }
               if(pos!==size)throw Error("short");
@@ -221,7 +313,7 @@
                 const id=spec.ids[i];
                 if(await hex(data)!==id)throw Error("checksum");
                 if(cache)try{await cache.put("packages/"+id+".bin",new Response(data))}catch{}
-                commit(i,data,true);errors=0;
+                commit(i,data);errors=0;
               }
             }catch{
               errors++;
@@ -238,6 +330,44 @@
           const i=general[next++], id=spec.ids[i], path='packages/'+id+'.bin';
           const expected=Math.min(spec.block,spec.size-i*spec.block);
           let data=await cached(i,expected);
+          // For modern browsers use a smaller transfer, then verify the original
+          // APK block. Corrupt, unavailable or unsupported streams take the raw path.
+          if(!signal.aborted&&!data&&packed.has(i)){
+            const packedSize=packed.get(i);
+            const packedPath='packages/'+id+'.z.bin',resume=packedPath+'?bytes='+packedSize;
+            const block={offset:0,data:new Uint8Array(packedSize)};
+            try{
+              const saved=await cache?.match(resume);
+              if(saved){
+                const b=new Uint8Array(await saved.arrayBuffer());
+                if(b.length<packedSize){block.data.set(b);block.offset=b.length}
+              }
+            }catch{}
+            let retries=0, attempts=0;
+            while(!signal.aborted&&!data&&retries<2&&attempts++<12){
+              const before=block.offset;
+              let transferred=before;
+              try{
+                const z=await fetchData(packedPath,24000+retries*12000,sz=>{
+                  received+=Math.max(0,sz-transferred);transferred=sz;
+                  inflight.set(i,Math.floor(sz*expected/packedSize));paint()
+                },block);
+                const bytes=await expand(z,expected);
+                if(await hex(bytes)===id)data=bytes;
+                break;
+              }catch{
+                if(block.offset<=before||block.offset===packedSize)retries++;
+                if(block.offset===packedSize)break;
+              }
+            }
+            inflight.delete(i);
+            try{
+              if(data)await cache?.put(path,new Response(data));
+              if(signal.aborted&&block.offset>0&&block.offset<packedSize)await cache?.put(resume,new Response(block.data.slice(0,block.offset)));
+              else await cache?.delete(resume);
+            }catch{}
+          }
+          if(signal.aborted)return;
           if(!data){
             const block={offset:0,data:new Uint8Array(expected)},resume=path+'?partial=1';
             try{
@@ -252,8 +382,12 @@
               while(stalls<6&&!signal.aborted){
                 const before=block.offset;
                 try{
-                  const buf=await fetchData(path,25000+stalls*10000,sz=>{inflight.set(i,sz);paint()},block);
-                  if(await hex(buf)===id){data=buf;received+=expected;break}
+                  let transferred=before;
+                  const buf=await fetchData(path,25000+stalls*10000,sz=>{
+                    received+=Math.max(0,sz-transferred);transferred=sz;
+                    inflight.set(i,sz);paint()
+                  },block);
+                  if(await hex(buf)===id){data=buf;break}
                   block.offset=0;
                 }catch{
                   if(block.offset===expected)block.offset=0;
@@ -275,7 +409,7 @@
             }
           }
           if(signal.aborted)return;
-          commit(i,data,false);
+          commit(i,data);
         }
       }
       let failed=false;
@@ -305,6 +439,7 @@
       manual.textContent='重新保存';
       manual.hidden=false;
       control.hidden=true;
+      if(previous)explain.textContent='旧包复用了 '+mb(reused)+' MB。原文件保留在本机。';
       note.textContent='所有分段已校验。若未弹出保存提示，请点重新保存。';
       manual.click();
       try{if(cache)await caches.delete('slovo-apk-'+version)}catch{}
@@ -313,7 +448,14 @@
       controller.abort();
       control.textContent='继续下载';
       control.onclick=()=>start(link);
-    }finally{active=false}
+    }finally{
+      active=false;
+      browse.disabled=clear.disabled=false;
+      for(const target of links)target.removeAttribute('aria-disabled');
+    }
+  }
+  if(location.hash==="#install"&&document.readyState==="loading"){
+    requestAnimationFrame(()=>document.getElementById("install").scrollIntoView({block:"start",behavior:"instant"}));
   }
   for(const link of box.querySelectorAll('a[href$=".apk"]')){
     link.addEventListener('click',e=>{

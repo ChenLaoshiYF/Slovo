@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['docs/**', 'tools/pack_site.py', '.github/workflows/site.yml']
+    paths: ['docs/**', 'tools/pack_site.py', 'tools/apk_reuse.py', 'tools/reuse-sources.json', '.github/workflows/site.yml']
   release:
     types: [published]
 permissions:

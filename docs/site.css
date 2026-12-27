@@ -368,3 +368,18 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
  .feedback-page form{grid-area:1/2/3/3;max-width:none;margin:0;border-left:1px solid #c3c7cc;padding-left:32px}
 }
 @media(pointer:coarse){.scene-set button,.work-panel button,.feedback-page .btn,.nav-dl{min-height:44px}}
+.upgrade-source{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:10px 0 0;font-size:13px;line-height:1.55}
+.upgrade-source button{font:inherit;color:inherit;cursor:pointer;min-height:40px;padding:6px 12px;background:transparent;border:1px solid currentColor;border-radius:4px}
+.upgrade-source button:disabled{opacity:.65;cursor:wait}
+.upgrade-source button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.upgrade-source span{flex:1 1 14em;overflow-wrap:anywhere}
+.download-state{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;line-height:1.55;margin:10px 0}
+.download-state [hidden],.upgrade-source [hidden]{display:none!important}
+.download-state [role=status],.download-state progress{flex:1 0 100%}
+.download-state a,.download-state button{display:inline-flex;align-items:center;white-space:nowrap;min-height:40px}
+.download-state button{padding-inline:16px}
+.downloads a[aria-disabled=true]{cursor:wait}
+.downloads:has(.chosen-arch) a:not(.chosen-arch){color:var(--ink);border-color:var(--line)}
+.downloads a.chosen-arch{border-color:var(--blue);color:var(--blue);background:white}
+.downloads a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media(max-width:400px){.upgrade-source span{flex-basis:100%}.downloads a{min-width:0;font-size:13px}.downloads span{font-size:12px}.download-state{gap:4px 12px}}

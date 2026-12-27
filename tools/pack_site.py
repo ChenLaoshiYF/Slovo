@@ -1,5 +1,5 @@
 """Build an immutable, deduplicated APK pool from the public release only."""
-import base64, hashlib, pathlib, json, sys, shutil, urllib.request, re, struct, zipfile
+import gzip, base64, hashlib, pathlib, json, sys, shutil, urllib.request, re, struct, zipfile
 def inline_entrypoints(web):
     """One critical request. Images and the full reference can finish independently."""
     for name in ('index.html','dictionary.html','guide.html','updates.html','pocket.html'):
@@ -68,6 +68,35 @@ def shared_model(apk,block):
             offset+=size
     return runs if h.hexdigest()==PUBLIC_Q4 and offset==396705472 else []
 
+def optional_packs(web,index):
+    """Spend remaining storage on the most useful compressed copies.
+    The complete plain SHA pool remains an independent, compatible fallback.
+    """
+    pool=web/'packages'
+    direct=set()
+    sizes={}
+    for spec in index.values():
+        direct.update(spec['ids'][i] for start,count,_ in spec['q4'] for i in range(start,start+count))
+        sizes.update({h:0 for h in spec['ids']})
+    spare=min(128000000,943000000-sum(f.stat().st_size for f in web.rglob('*') if f.is_file()))
+    # Avoid recompressing the already quantized GGUF.
+    if spare<=0:return
+    todo=[]
+    for h in sorted(set(sizes)-direct):
+        raw=(pool/(h+'.bin')).read_bytes()
+        z=gzip.compress(raw,compresslevel=5,mtime=0)
+        if len(z)<=len(raw)*.82:
+            todo.append((len(z)/len(raw),h,z))
+    for _,h,z in sorted(todo):
+        if len(z)>spare:continue
+        (pool/(h+'.z.bin')).write_bytes(z)
+        spare-=len(z)
+        sizes[h]=len(z)
+    for name,spec in index.items():
+        spec['compressed']=[[i,sizes[h]] for i,h in enumerate(spec['ids']) if sizes[h]]
+        print(name,'compressed savings',sum(spec['block']-n for i,n in spec['compressed'] if i+1<len(spec['ids'])),
+              'reuse',[(m['version'],sum(c*spec['block'] for _,c,_ in m['runs'])) for m in spec.get('reuse',[])])
+
 def inline_manifests(web,manifest,index):
     """A single shared hash list saves two blocking requests for each installer.
     Keep the normal files as independently checkable records and a fallback."""
@@ -85,7 +114,7 @@ def inline_manifests(web,manifest,index):
         target=web/name
         text=target.read_text(encoding='utf-8')
         assert '<body' in text and 'id="slovo-release"' not in text
-        target.write_text(text.replace('</head>','<script type="application/json" id="slovo-release">'+raw+'</script></head>'),encoding='utf-8')
+        target.write_text(text.replace('</body>','<script type="application/json" id="slovo-release">'+raw+'</script></body>'),encoding='utf-8')
 
 def build(web, folder):
     inline_entrypoints(web)
@@ -114,6 +143,13 @@ def build(web, folder):
                 (pool/(key+'.bin')).write_bytes(data)
         assert sha.hexdigest() == item['sha256'] and apk.stat().st_size == item['size']
         index[name] = dict(sha256=sha.hexdigest(), size=apk.stat().st_size, ids=ids, block=512*1024, q4=shared_model(apk,512*1024))
+    from apk_reuse import compile_sources
+    path=pathlib.Path(__file__).with_name('reuse-sources.json')
+    sources=json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+    for name,spec in index.items():
+        older={k:v for k,v in sources.get(name,{}).items() if k!=ver}
+        spec['reuse']=compile_sources(folder/name,spec['block'],older)
+    optional_packs(web,index)
     inline_manifests(web,manifest,index)
     total = sum(p.stat().st_size for p in web.rglob('*') if p.is_file())
     print(len(list(pool.glob('*.bin'))),total)

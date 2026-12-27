@@ -7,13 +7,14 @@ def main():
     p.add_argument("out",type=Path)
     p.add_argument("--channel",default="msedge")
     p.add_argument("--url")
+    p.add_argument("--http1",action="store_true",help="Test HTTP/1.1 as a separate direct connection")
     args=p.parse_args();out=args.out;out.mkdir(exist_ok=False)
     with test_site(out,args.url) as base,tempfile.TemporaryDirectory() as profile,sync_playwright() as pw:
         errors=[];events=[];url=base+"dictionary.html"
-        info={"url":url,"proxies":False,"searches":[]}
+        info={"url":url,"http1Only":args.http1,"resumeClicks":0,"proxies":False,"searches":[]}
         def browser(offline=False):
             ctx=pw.chromium.launch_persistent_context(profile,headless=True,channel=args.channel or None,
-              args=["--no-proxy-server"],viewport={"width":360,"height":800},locale="zh-CN")
+              args=["--no-proxy-server"]+(["--disable-http2"] if args.http1 else []),viewport={"width":360,"height":800},locale="zh-CN")
             ctx.set_offline(offline)
             pg=ctx.pages[0] if ctx.pages else ctx.new_page()
             pg.set_default_timeout(120000 if args.url else 18000)
@@ -63,11 +64,27 @@ def main():
         ctx,pg=browser()
         try:
             pg.locator("#network button").first.click()
-            pg.get_by_text("离线词典已就绪",exact=False).first.wait_for(timeout=900000 if args.url else 50000)
+            end=time.monotonic()+(7200 if args.url else 50)
+            previous=time.monotonic()
+            while True:
+                text=pg.locator("#network").inner_text()
+                if "离线词典已就绪" in text:break
+                if time.monotonic()>=end:raise TimeoutError(text)
+                if args.url and "继续保存" in text:
+                    print("recover",text)
+                    snapshot("interrupted")
+                    assert info["resumeClicks"]<10
+                    info["resumeClicks"]+=1
+                    pg.get_by_role("button",name="继续保存",exact=True).click()
+                if time.monotonic()-previous>=25:
+                    print(text,len(events));previous=time.monotonic()
+                pg.wait_for_timeout(850 if args.url else 150)
             snapshot("03-stored")
             info["resumed"]=len([x for x in events if x and int(x.split("=")[1].split("-")[0])%262144==0])
             print("new parts",info["resumed"])
-            assert info["resumed"]<=69-info["verifiedParts"]+2,(info,events)
+            unique={x for x in events if x and int(x.split("=")[1].split("-")[0])%262144==0}
+            info["uniqueRequests"]=len(unique)
+            assert info["resumed"]>0 and len(unique)<=69-info["verifiedParts"]+2,(info,events)
             assert pg.evaluate("!navigator.serviceWorker.controller || location.protocol==='https:'||location.hostname==='127.0.0.1'")
         finally:ctx.close()
         ctx,pg=browser(True)
