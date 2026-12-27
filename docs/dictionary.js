@@ -46,8 +46,9 @@ async function prepareOffline(){
    if(!await valid(all))continue;
    bytes=all;full=true;
    if('caches' in window && 'serviceWorker' in navigator){
-    await navigator.serviceWorker.ready;
-    const cache=await caches.open('slovo-study-0151-site3');
+    const ready=await Promise.race([navigator.serviceWorker.ready,new Promise(resolve=>setTimeout(()=>resolve(null),12000))]);
+    if(!ready){label.textContent='本次可查 · 离线缓存未开启';return}
+    const cache=await caches.open('slovo-study-0151-site4');
     await cache.put(dbURL,new Response(all,{headers:{'Content-Type':'application/octet-stream'}}));
     label.textContent='离线词典已就绪 · 17.9 MB';
    }else label.textContent='本机检索 · 17.9 MB';
@@ -165,7 +166,7 @@ async function search(raw,move=false){
   if(cyr){
     if((await read("D"+q)).length)lemmas.set(q,"");
     for(const [k,label] of await read("F"+q))if(!lemmas.has(k))lemmas.set(k,label);
-  }else{
+  }else if(han||/^[a-z\x27 -]+$/i.test(q)){
     for(const k of await read((han?"Z":"L")+q)){
      if(han){const w=await read("D"+k);if(w[1]&&!w[1].split(/[，；,;、。/]/).some(phrase=>phrase.trim()===q))continue}
      lemmas.set(k,han?"中文反查":"拼读检索");
@@ -288,7 +289,7 @@ qs('#transfer').onclick=()=>{
  const link=document.createElement('a');link.href=url;link.download='词汐-'+lessons[unit.selectedIndex][0]+'.txt';link.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
 };
 
-qs('#search').onsubmit=e=>{e.preventDefault();search(field.value.trim(),true)};
+qs('#search').onsubmit=e=>{e.preventDefault();clearTimeout(wait);search(field.value.trim(),true)};
 let wait;field.addEventListener("input",e=>{clearTimeout(wait);++clock;if(!e.isComposing)wait=setTimeout(()=>search(field.value),190)});
 document.addEventListener("keydown",e=>{if(e.key==="/"&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.target.closest("input,select,textarea")){e.preventDefault();field.focus();field.select()}});
 (async()=>{
@@ -325,7 +326,18 @@ document.addEventListener("keydown",e=>{if(e.key==="/"&&!e.ctrlKey&&!e.altKey&&!
   for(const a of header)a[1]+=p;
   header.push(["\uffff",full?bytes.length:totalBytes]);
   qs('#network').textContent=(portable?"离线文件":"本机检索")+" · "+(bytes.length/1e6).toFixed(1)+" MB";
-  if(!full){qs('#network').textContent='按需查词 · 正在准备离线词库';void prepareOffline()}
+  if(!full){
+    const label=qs('#network');
+    label.textContent='按需查词 · ';
+    const offline=button(label,'保存离线词典（17.9 MB）',start,'txt');
+    let requested=false;
+    function start(){
+     if(requested||full)return;
+     requested=true;
+     label.textContent='按需查词 · 正在准备离线词库';void prepareOffline();
+    }
+    if(!navigator.connection?.saveData)setTimeout(()=>{if(!document.hidden)start()},5500);
+  }
   if(drill.open)exercise();
   await search(field.value||"занимает");
  }catch(e){console.warn("Dictionary unavailable",e.name,e.message);bytes=null;state.textContent=e.message==='upgrade'?"请用支持解压的新版浏览器打开。":"未能读取离线词库，重新联网后刷新或打开完整版 HTML。"}

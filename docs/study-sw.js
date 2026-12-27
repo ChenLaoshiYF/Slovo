@@ -1,16 +1,18 @@
-const name9="slovo-study-0151-site3";
+const name9="slovo-study-0151-site4";
 const base=new URL(self.registration.scope);
-const local=["updates.html","dictionary.html","dictionary.css","dictionary.js","index.html","guide.html","learn.html","practice.html","stories.html","feedback.html","site.css","site.js","study-state.js","study-state.css","guide.js","practice.js","stories.js","feedback.js","readings.json"];
+const local=["updates.html","dictionary.html","dictionary.css","dictionary.js","index.html","guide.html","learn.html","practice.html","stories.html","feedback.html","site.css","site.js","study-state.js","study-state.css","guide.js","practice.js","stories.js","feedback.js","readings.json","install.js"];
 const urlFor=file=>new URL(file,base).href;
 self.addEventListener("install",event=>event.waitUntil((async()=>{
  const cache=await caches.open(name9);
- await Promise.all(local.map(async file=>{
-   const res=await fetch(urlFor(file),{cache:"reload"});
-   if(!res.ok)throw Error(file);
-   await cache.put(urlFor(file),res);
+ // The critical entry points include their CSS and JS in the Pages build.
+ // Other pages are saved after their first successful visit.
+ const shell=['index.html','dictionary.html','updates.html','guide.html'];
+ await Promise.allSettled(shell.map(async file=>{
+   const res=await fetch(urlFor(file),{cache:"default",signal:AbortSignal.timeout?.(12000)});
+   if(res.ok&&!res.redirected)await cache.put(urlFor(file),res);
  }));
  // The offline database did not change in this patch. Preserve a complete previous copy.
- const oldName="slovo-study-0151-site2";
+ const oldName="slovo-study-0151-site3";
  if(await caches.has(oldName)){
    const key=urlFor("media/ru-reference.bin");
    const previous=await (await caches.open(oldName)).match(key);
@@ -41,9 +43,9 @@ self.addEventListener("fetch",event=>{
  event.respondWith((async()=>{
    const cache=await caches.open(name9);
    const saved=await cache.match(key);
-   if((media||dictionary)&&saved)return saved;
+   if(saved&&(media||dictionary))return saved;
    try{
-     const fresh=await fetch(req);
+     const fresh=await fetch(req,saved?{signal:AbortSignal.timeout?.(4500)}:{});
      if(!fresh.ok)return saved||fresh;
      if(!fresh.redirected&&fresh.type==="basic")await cache.put(key,fresh.clone()).catch(()=>{});
      return fresh;

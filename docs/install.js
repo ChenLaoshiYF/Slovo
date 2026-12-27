@@ -32,6 +32,7 @@
     const controller=new AbortController();
     const signal=controller.signal;
     let cache;
+    if(objectURL){URL.revokeObjectURL(objectURL);objectURL=null;manual.removeAttribute('download');manual.removeAttribute('href')}
     alt.href=url.href;
     alt.hidden=false;
     manual.hidden=true;
@@ -41,55 +42,89 @@
     control.textContent="暂停";
     control.onclick=()=>controller.abort();
     note.textContent="正在准备 "+name;
-    const fetchData=async (path,ms)=>{
+    const fetchData=async (path,ms,change=()=>{})=>{
+      if(signal.aborted)throw Error('cancelled');
       const ac=new AbortController(), stop=()=>ac.abort();
-      const timer=setTimeout(stop,ms);
+      let timer;
+      const activity=()=>{clearTimeout(timer);timer=setTimeout(stop,ms)};
       signal.addEventListener('abort',stop,{once:true});
+      activity();
       try{
-        const r=await fetch(path,{signal:ac.signal,cache:'no-store'});
+        const r=await fetch(path,{signal:ac.signal,cache:'no-store',priority:'high'});
         if(!r.ok)throw Error('HTTP '+r.status);
-        return await r.arrayBuffer();
+        if(!r.body)return await r.arrayBuffer();
+        const reader=r.body.getReader(),parts=[];
+        let size=0;
+        while(true){
+          const {done,value}=await reader.read();
+          if(done)break;
+          activity();
+          size+=value.byteLength;
+          if(size>2097152){stop();throw Error('oversize')}
+          change(size);
+          parts.push(value);
+        }
+        return await new Blob(parts).arrayBuffer();
       }finally{clearTimeout(timer);signal.removeEventListener('abort',stop)}
     };
     try {
-      const load=async path=>JSON.parse(new TextDecoder().decode(await fetchData(path,25000)));
-      const [index,stable]=await Promise.all([load('packages/'+version+'.json'),load('updates/stable.json')]);
-      const spec=index[name];
+      async function load(path){
+        for(let i=0;i<3;i++){
+          try{return JSON.parse(new TextDecoder().decode(await fetchData(path,15000+i*6500)))}
+          catch(e){if(signal.aborted||i===2)throw e}
+        }
+      }
+      const [spec,stable]=await Promise.all([load('packages/'+version+'-'+name+'.json'),load('updates/stable.json')]);
       const reference=Object.values(stable.assets).find(a=>a.url===url.href);
-      if(!reference || !spec || reference.sha256!==spec.sha256 || reference.size!==spec.size || !spec.ids.every(id=>/^[0-9a-f]{64}$/.test(id)))throw Error('manifest');
+      if(!reference || !spec || reference.sha256!==spec.sha256 || reference.size!==spec.size ||
+         spec.block<65536 || spec.block>2097152 || spec.ids.length!==Math.ceil(spec.size/spec.block) ||
+         !spec.ids.every(id=>/^[0-9a-f]{64}$/.test(id)))throw Error('manifest');
       try{cache=await caches.open('slovo-apk-'+version)}catch{}
       const chunks=new Array(spec.ids.length);
       progress.max=spec.size;
-      let next=0,bytes=0;
+      let next=0,bytes=0,started=performance.now(),received=0,lastPaint=0;
+      const inflight=new Map();
+      function paint(force=false){
+        const now=performance.now();
+        if(signal.aborted || (!force&&now-lastPaint<250))return;
+        lastPaint=now;
+        const partial=[...inflight.values()].reduce((a,b)=>a+b,0);
+        progress.value=Math.min(spec.size,bytes+partial);
+        const rate=(received+partial)/Math.max(1,(now-started)/1000);
+        const speed=rate>0&&now-started>1500?' · '+(rate>1e6?mb(rate)+' MB/s':Math.ceil(rate/1000)+' KB/s'):'';
+        note.textContent=name+' · '+mb(progress.value)+' / '+mb(spec.size)+' MB'+speed;
+      }
       async function worker(){
         while(!signal.aborted && next<chunks.length){
           const i=next++, id=spec.ids[i], path='packages/'+id+'.bin';
+          const expected=Math.min(spec.block,spec.size-i*spec.block);
           let data;
           try{
             const stored=await cache?.match(path);
             if(stored){
               const buf=await stored.arrayBuffer();
-              if(await hex(buf)===id)data=buf;
+              if(buf.byteLength===expected && await hex(buf)===id)data=buf;
             }
           }catch{}
           if(!data){
-            for(let n=0;n<5&&!signal.aborted;n++){
+            for(let n=0;n<6&&!signal.aborted;n++){
               try{
-                const buf=await fetchData(path,30000+n*12000);
-                if(await hex(buf)===id){data=buf;break}
+                const buf=await fetchData(path,18000+n*4500,sz=>{inflight.set(i,sz);paint()});
+                if(buf.byteLength===expected && await hex(buf)===id){data=buf;received+=buf.byteLength;break}
               }catch{}
+              finally{inflight.delete(i)}
             }
             if(!data)throw Error('part');
+            if(signal.aborted)return;
             try{await cache?.put(path,new Response(data))}catch{}
           }
           if(signal.aborted)return;
           chunks[i]=new Blob([data]);
           bytes+=data.byteLength;
-          progress.value=bytes;
-          note.textContent=name+' · '+mb(bytes)+' / '+mb(spec.size)+' MB';
+          paint(bytes===spec.size);
         }
       }
-      await Promise.all(Array.from({length:6},worker));
+      await Promise.all(Array.from({length:navigator.connection?.saveData?3:6},worker));
       if(signal.aborted || bytes!==spec.size)throw Error('interrupted');
       const file=new Blob(chunks,{type:'application/vnd.android.package-archive'});
       if(objectURL)URL.revokeObjectURL(objectURL);
@@ -101,7 +136,7 @@
       control.hidden=true;
       note.textContent='所有分段已校验。若未弹出保存提示，请点重新保存。';
       manual.click();
-      try{await caches.delete('slovo-apk-'+version)}catch{}
+      try{if(cache)await caches.delete('slovo-apk-'+version)}catch{}
     }catch{
       note.textContent=signal.aborted?'已暂停，继续时会复用已缓存的部分。':'网络中断或文件未通过校验，可继续下载或使用备用链接。';
       controller.abort();
