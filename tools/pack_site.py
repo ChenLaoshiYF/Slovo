@@ -1,5 +1,5 @@
 """Build an immutable, deduplicated APK pool from the public release only."""
-import hashlib, pathlib, json, sys, shutil, urllib.request, re
+import hashlib, pathlib, json, sys, shutil, urllib.request, re, struct, zipfile
 def inline_entrypoints(web):
     """One critical request. Images and the full reference can finish independently."""
     for name in ('index.html','dictionary.html','guide.html','updates.html','pocket.html'):
@@ -24,6 +24,39 @@ def inline_entrypoints(web):
         raw=re.sub(r'<img(?![^>]+\bloading=)',r'<img loading="lazy"',raw)
         path.write_text(raw.replace('</body>','\n'.join(scripts)+'\n</body>'),encoding='utf-8')
 
+
+# The same model in every ABI is an original, uncompressed public artifact.
+# Only whole, byte-identical APK blocks can be reused. All blocks always remain
+# available from Pages too. Unknown/new quantizations take the basic path.
+PUBLIC_Q4 = 'ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a'
+def stored_region(zip_file, plain, entry):
+    a = zip_file.getinfo(entry)
+    if a.compress_type != zipfile.ZIP_STORED or a.flag_bits & 1:
+        return None
+    plain.seek(a.header_offset)
+    assert plain.read(4) == b'PK\x03\x04'
+    plain.seek(a.header_offset+26)
+    start = a.header_offset+30+sum(struct.unpack('<HH',plain.read(4)))
+    return start,a.file_size
+
+def shared_model(apk,block):
+    runs=[]
+    h=hashlib.sha256()
+    with zipfile.ZipFile(apk) as z, apk.open('rb') as fp:
+        offset=0
+        for i in range(8):
+            entry=f'assets/ai/qwen-q4.part{i}'
+            if entry not in z.namelist():return []
+            region=stored_region(z,fp,entry)
+            if region is None:return []
+            start,size=region
+            fp.seek(start)
+            h.update(fp.read(size))
+            first=(start+block-1)//block
+            count=(start+size)//block-first
+            if count>0:runs.append([first,count,offset+first*block-start])
+            offset+=size
+    return runs if h.hexdigest()==PUBLIC_Q4 and offset==396705472 else []
 
 def build(web, folder):
     inline_entrypoints(web)
@@ -51,7 +84,7 @@ def build(web, folder):
                 sha.update(data)
                 (pool/(key+'.bin')).write_bytes(data)
         assert sha.hexdigest() == item['sha256'] and apk.stat().st_size == item['size']
-        index[name] = dict(sha256=sha.hexdigest(), size=apk.stat().st_size, ids=ids, block=512*1024)
+        index[name] = dict(sha256=sha.hexdigest(), size=apk.stat().st_size, ids=ids, block=512*1024, q4=shared_model(apk,512*1024))
     total = sum(p.stat().st_size for p in web.rglob('*') if p.is_file())
     print(len(list(pool.glob('*.bin'))),total)
     if total > 950000000:

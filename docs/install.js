@@ -19,7 +19,7 @@
   manual.hidden=true;
   info.append(progress,document.createElement('br'),note,'　',control,'　',manual,'　',alt);
   box.after(info);
-  note.textContent="点击架构从本站下载，完成校验后保存。下载期间请保持本页打开。";
+  note.textContent="选好架构后请保持本页打开。公开模型可从魔搭获取，校验失败会从本站补齐。";
   const hex=async b=> Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
   let active=false, objectURL;
   const mb=n=>(n/1000000).toFixed(1);
@@ -123,18 +123,103 @@
         const speed=rate>0&&now-started>1500?' · '+(rate>1e6?mb(rate)+' MB/s':Math.ceil(rate/1000)+' KB/s'):'';
         note.textContent=name+' · '+mb(progress.value)+' / '+mb(spec.size)+' MB'+speed;
       }
-      async function worker(){
-        while(!signal.aborted && next<chunks.length){
-          const i=next++, id=spec.ids[i], path='packages/'+id+'.bin';
-          const expected=Math.min(spec.block,spec.size-i*spec.block);
-          let data;
-          try{
-            const stored=await cache?.match(path);
-            if(stored){
-              const buf=await stored.arrayBuffer();
-              if(buf.byteLength===expected && await hex(buf)===id)data=buf;
+      // Public GGUF bytes are used only when they exactly match a verified APK block.
+      // Never send a user's queries, account, cache state, or file contents.
+      const weights="https://www.modelscope.cn/models/unsloth/Qwen3-0.6B-GGUF/resolve/master/Qwen3-0.6B-Q4_K_M.gguf";
+      const general=[],modelGroups=[],special=new Set();
+      if(Array.isArray(spec.q4)&&spec.block===524288){
+        for(const row of spec.q4){
+          if(!Array.isArray(row)||row.length!==3||!row.every(Number.isSafeInteger))continue;
+          const [first,count,offset]=row;
+          if(first<0||count<=0||offset<0||offset+count*spec.block>396705472||(first+count)*spec.block>spec.size)continue;
+          const batch=navigator.connection?.saveData?3:8;
+          for(let k=0;k<count;k+=batch){
+            const items=[];
+            for(let j=k;j<Math.min(count,k+batch);j++){
+              const i=first+j;
+              if(!special.has(i)){special.add(i);items.push(i)}
             }
-          }catch{}
+            if(items.length)modelGroups.push([items,offset+(items[0]-first)*spec.block]);
+          }
+        }
+      }
+      for(let i=0;i<chunks.length;i++)if(!special.has(i))general.push(i);
+      function commit(i,data,network){
+        if(chunks[i])return;
+        chunks[i]=new Blob([data]);
+        bytes+=data.byteLength;
+        if(network)received+=data.byteLength;
+        paint(bytes===spec.size);
+      }
+      async function cached(i,expected){
+        try{
+          const hit=await cache?.match("packages/"+spec.ids[i]+".bin");
+          if(!hit)return;
+          const data=await hit.arrayBuffer();
+          if(data.byteLength===expected&&await hex(data)===spec.ids[i])return data;
+        }catch{}
+      }
+      let group=0,errors=0;
+      async function modelWorker(){
+        while(!signal.aborted&&group<modelGroups.length){
+          const [items,start]=modelGroups[group++];
+          if(errors>=3){general.push(...items);continue}
+          const absent=[];
+          for(const i of items){
+            if(signal.aborted)return;
+            const local=await cached(i,spec.block);
+            if(local)commit(i,local,false);
+            else absent.push(i);
+          }
+          while(!signal.aborted&&absent.length){
+            const first=absent.shift();
+            let last=first;
+            while(absent[0]===last+1)last=absent.shift();
+            const from=start+(first-items[0])*spec.block;
+            const size=spec.block*(last-first+1);
+            const stop=new AbortController(),cancel=()=>stop.abort();
+            const timer=setTimeout(cancel,22000);
+            signal.addEventListener("abort",cancel,{once:true});
+            try{
+              if(errors>=3)throw Error("source");
+              const response=await fetch(weights,{headers:{Range:"bytes="+from+"-"+(from+size-1)},
+                 referrerPolicy:"no-referrer",credentials:"omit",signal:stop.signal,cache:"no-store"});
+              if(response.status!==206||!response.body)throw Error("range");
+              const reader=response.body.getReader(),buf=new Uint8Array(size);
+              let pos=0;
+              for(;;){
+                const {done,value}=await reader.read();
+                if(done)break;
+                if(pos+value.length>size)throw Error("oversize");
+                buf.set(value,pos);pos+=value.length;
+                inflight.set(first,pos);paint();
+              }
+              if(pos!==size)throw Error("short");
+              inflight.delete(first);
+              for(let i=first;i<=last;i++){
+                if(signal.aborted)return;
+                const begin=(i-first)*spec.block;
+                const data=buf.subarray(begin,begin+spec.block);
+                const id=spec.ids[i];
+                if(await hex(data)!==id)throw Error("checksum");
+                if(cache)try{await cache.put("packages/"+id+".bin",new Response(data))}catch{}
+                commit(i,data,true);
+              }
+            }catch{
+              errors++;
+              for(let i=first;i<=last;i++)if(!chunks[i])general.push(i);
+            }finally{
+              clearTimeout(timer);cancel();inflight.delete(first);
+              signal.removeEventListener("abort",cancel);
+            }
+          }
+        }
+      }
+      async function worker(){
+        while(!signal.aborted && next<general.length){
+          const i=general[next++], id=spec.ids[i], path='packages/'+id+'.bin';
+          const expected=Math.min(spec.block,spec.size-i*spec.block);
+          let data=await cached(i,expected);
           if(!data){
             const block={offset:0,data:new Uint8Array(expected)},resume=path+'?partial=1';
             try{
@@ -172,9 +257,7 @@
             }
           }
           if(signal.aborted)return;
-          chunks[i]=new Blob([data]);
-          bytes+=data.byteLength;
-          paint(bytes===spec.size);
+          commit(i,data,false);
         }
       }
       let failed=false;
@@ -182,7 +265,18 @@
         try{await worker()}
         catch(err){if(!signal.aborted){failed=true;controller.abort()}}
       });
-      await Promise.all(jobs);
+      // The generic queue is authoritative, even if the model host declines ranges.
+      const modelJobs=Array.from({length:navigator.connection?.saveData?1:3},async()=>{
+        try{await modelWorker()}catch{errors=3}
+      });
+      await Promise.all([...jobs,...modelJobs]);
+      if(!signal.aborted){
+        general.length=0;next=0;
+        for(let i=0;i<chunks.length;i++)if(!chunks[i])general.push(i);
+        await Promise.all(Array.from({length:navigator.connection?.saveData?2:5},async()=>{
+          try{await worker()}catch{if(!signal.aborted){failed=true;controller.abort()}}
+        }));
+      }
       if(failed)throw Error('network');
       if(signal.aborted || bytes!==spec.size)throw Error('interrupted');
       const file=new Blob(chunks,{type:'application/vnd.android.package-archive'});
