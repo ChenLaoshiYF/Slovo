@@ -17,8 +17,27 @@ jobs:
           sparse-checkout: |
             apple
           persist-credentials: false
-      - name: Compile and launch the app
-        run: bash apple/Tools/build-unsigned.sh
+      - name: Compile and inspect device build
+        timeout-minutes: 9
+        run: bash apple/Tools/build-unsigned.sh device
+      - name: Compile simulator build
+        timeout-minutes: 7
+        run: bash apple/Tools/build-unsigned.sh simulator
+      - name: Preserve packages before launch tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Slovo-Apple-0.15.0-packages
+          path: dist/
+          retention-days: 3
+          if-no-files-found: error
+      - name: Install and launch iPhone
+        timeout-minutes: 6
+        run: bash apple/Tools/build-unsigned.sh iPhone
+      - name: Install and launch iPad
+        if: always() && hashFiles('dist/Slovo-0.15.0-simulator.zip') != ''
+        timeout-minutes: 6
+        run: bash apple/Tools/build-unsigned.sh iPad
       - name: Save unsigned builds and inspection evidence
         if: always()
         uses: actions/upload-artifact@v4
