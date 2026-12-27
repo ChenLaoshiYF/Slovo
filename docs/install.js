@@ -103,7 +103,24 @@
           catch(e){if(signal.aborted||i===2)throw e}
         }
       }
-      const [spec,stable]=await Promise.all([load('packages/'+version+'-'+name+'.json'),load('updates/stable.json')]);
+      function embedded(){
+        const file=document.getElementById("slovo-release");
+        if(!file)return null;
+        const release=JSON.parse(file.textContent),meta=release.packages[name];
+        if(!meta||release.version!==version||!meta.list||!release.hashes)throw Error("stale page");
+        const table=atob(release.hashes),indices=atob(meta.list);
+        if(table.length%32||indices.length%2)throw Error("format");
+        const hashes=[];
+        for(let i=0;i<table.length;i+=32){
+          let id="";
+          for(let x=0;x<32;x++)id+=table.charCodeAt(i+x).toString(16).padStart(2,"0");
+          hashes.push(id);
+        }
+        meta.ids=[];
+        for(let i=0;i<indices.length;i+=2)meta.ids.push(hashes[indices.charCodeAt(i)+256*indices.charCodeAt(i+1)]);
+        return [meta,release];
+      }
+      const [spec,stable]=embedded()||await Promise.all([load('packages/'+version+'-'+name+'.json'),load('updates/stable.json')]);
       const reference=Object.values(stable.assets).find(a=>a.url===url.href);
       if(!reference || !spec || reference.sha256!==spec.sha256 || reference.size!==spec.size ||
          spec.block<65536 || spec.block>2097152 || spec.ids.length!==Math.ceil(spec.size/spec.block) ||
@@ -178,7 +195,7 @@
             const from=start+(first-items[0])*spec.block;
             const size=spec.block*(last-first+1);
             const stop=new AbortController(),cancel=()=>stop.abort();
-            const timer=setTimeout(cancel,22000);
+            let timer=setTimeout(cancel,28000);
             signal.addEventListener("abort",cancel,{once:true});
             try{
               if(errors>=3)throw Error("source");
@@ -191,6 +208,7 @@
                 const {done,value}=await reader.read();
                 if(done)break;
                 if(pos+value.length>size)throw Error("oversize");
+                clearTimeout(timer);timer=setTimeout(cancel,28000);
                 buf.set(value,pos);pos+=value.length;
                 inflight.set(first,pos);paint();
               }
@@ -203,7 +221,7 @@
                 const id=spec.ids[i];
                 if(await hex(data)!==id)throw Error("checksum");
                 if(cache)try{await cache.put("packages/"+id+".bin",new Response(data))}catch{}
-                commit(i,data,true);
+                commit(i,data,true);errors=0;
               }
             }catch{
               errors++;

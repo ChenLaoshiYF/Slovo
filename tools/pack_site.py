@@ -1,5 +1,5 @@
 """Build an immutable, deduplicated APK pool from the public release only."""
-import hashlib, pathlib, json, sys, shutil, urllib.request, re, struct, zipfile
+import base64, hashlib, pathlib, json, sys, shutil, urllib.request, re, struct, zipfile
 def inline_entrypoints(web):
     """One critical request. Images and the full reference can finish independently."""
     for name in ('index.html','dictionary.html','guide.html','updates.html','pocket.html'):
@@ -22,6 +22,16 @@ def inline_entrypoints(web):
             # Retain the official release link if JS is unavailable.
             assert any("const box = document.querySelector('#install .downloads')" in s for s in scripts)
         raw=re.sub(r'<img(?![^>]+\bloading=)',r'<img loading="lazy"',raw)
+        if name in ("index.html","guide.html","updates.html"):
+            def defer(m):
+                img=m[0]
+                if 'site-qr.png' in img:return img
+                if 'id="hero-img"' in img:return img.replace('fetchpriority="high"','fetchpriority="low"')
+                # The page is functional without JS. Keep one visible image for each element.
+                return img.replace(' src="',' data-pending-src="',1).replace('<img ','<img fetchpriority="low" ',1)+'<noscript>'+img+'</noscript>'
+            raw=re.sub(r'<img\b[^>]+ src="media/[^"]+"[^>]*>',defer,raw)
+            raw=raw.replace('</head>','<style>img[data-pending-src]:not([src]){visibility:hidden}</style><noscript><style>img[data-pending-src]{display:none!important}</style></noscript></head>')
+            scripts.append('<script>\n'+(web/'previews.js').read_text(encoding='utf8')+'\n</script>')
         path.write_text(raw.replace('</body>','\n'.join(scripts)+'\n</body>'),encoding='utf-8')
 
 
@@ -58,6 +68,25 @@ def shared_model(apk,block):
             offset+=size
     return runs if h.hexdigest()==PUBLIC_Q4 and offset==396705472 else []
 
+def inline_manifests(web,manifest,index):
+    """A single shared hash list saves two blocking requests for each installer.
+    Keep the normal files as independently checkable records and a fallback."""
+    ids={}
+    variants={}
+    for name,spec in index.items():
+        numbers=[ids.setdefault(k,len(ids)) for k in spec['ids']]
+        deltas=base64.b64encode(struct.pack('<'+'H'*len(numbers),*numbers)).decode()
+        variants[name]={k:v for k,v in spec.items() if k!='ids'}|{'list':deltas}
+    payload={'version':manifest['versionName'],'assets':manifest['assets'],
+             'hashes':base64.b64encode(bytes.fromhex(''.join(ids))).decode(),'packages':variants}
+    raw=json.dumps(payload,separators=(',',':'),ensure_ascii=True)
+    assert '<' not in raw and len(raw)<180000
+    for name in ('guide.html','updates.html'):
+        target=web/name
+        text=target.read_text(encoding='utf-8')
+        assert '<body' in text and 'id="slovo-release"' not in text
+        target.write_text(text.replace('</head>','<script type="application/json" id="slovo-release">'+raw+'</script></head>'),encoding='utf-8')
+
 def build(web, folder):
     inline_entrypoints(web)
     manifest = json.loads((web/'updates/stable.json').read_text())
@@ -85,6 +114,7 @@ def build(web, folder):
                 (pool/(key+'.bin')).write_bytes(data)
         assert sha.hexdigest() == item['sha256'] and apk.stat().st_size == item['size']
         index[name] = dict(sha256=sha.hexdigest(), size=apk.stat().st_size, ids=ids, block=512*1024, q4=shared_model(apk,512*1024))
+    inline_manifests(web,manifest,index)
     total = sum(p.stat().st_size for p in web.rglob('*') if p.is_file())
     print(len(list(pool.glob('*.bin'))),total)
     if total > 950000000:

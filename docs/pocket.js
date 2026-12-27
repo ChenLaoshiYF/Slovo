@@ -49,12 +49,23 @@
     Promise.resolve(task).then(resolve,reject).finally(()=>clearTimeout(id));
  });
  async function fetchOK(file,options={},ms=20000){
-    const ctrl=new AbortController(),id=setTimeout(()=>ctrl.abort(),ms);
+    const ctrl=new AbortController();let timer;
+    const alive=()=>{clearTimeout(timer);timer=setTimeout(()=>ctrl.abort(),ms)};
+    alive();
     try{
       const resp=await fetch(address(file),{...options,signal:ctrl.signal});
       if(!resp.ok||resp.redirected||new URL(resp.url).origin!==location.origin)throw Error("response");
-      return {resp,buf:await resp.arrayBuffer()};
-    }finally{clearTimeout(id)}
+      if(!resp.body)return {resp,buf:await resp.arrayBuffer()};
+      const parts=[],reader=resp.body.getReader();let bytes=0;
+      for(;;){
+        const {done,value}=await reader.read();
+        if(done)break;
+        alive();
+        if((bytes+=value.byteLength)>Math.max(5000000,speech.size)){ctrl.abort();throw Error("size")}
+        parts.push(value);
+      }
+      return {resp,buf:await new Blob(parts).arrayBuffer()};
+    }finally{clearTimeout(timer)}
  }
  async function validAudio(buf){
     return buf&&buf.byteLength===speech.size&&await sha(buf)===speech.sha256;
@@ -315,14 +326,18 @@
     if(saving||!cacheable())return;
     const state=$("#savedState"),progress=$("#savedProgress");
     saving=true;progress.hidden=false;progress.value=0;$("#save").disabled=true;
-    const path=address(voicePath),block=262144,parts=[];
+    const path=address(voicePath),block=98304,parts=[];
     try{
        state.textContent="正在保存课文…";
        if(!await raceTimeout(workerReady,35000))throw Error("offline service");
        const storage=await caches.open(version);
        let count=0;
        await Promise.all(savedFiles.map(async f=>{
-          const {buf,resp}=await fetchOK(f,{cache:"reload"},25000);
+          let entry;
+          for(let tries=0;tries<3&&!entry;tries++){
+             try{entry=await fetchOK(f,{cache:"force-cache"},35000)}catch(e){if(tries===2)throw e}
+          }
+          const {buf,resp}=entry;
           if(!buf.byteLength)throw Error("empty");
           if(f==="pocket.html"){
              const s=new TextDecoder().decode(buf);
@@ -341,18 +356,18 @@
          async function lane(){
            while(head<allParts&&!blob){
              const i=head++,from=i*block,to=Math.min(speech.size-1,from+block-1);
-             const id=path+"?piece="+i;
+             const id=path+"?v=2&piece="+i;
              let part=await (await storage.match(id))?.arrayBuffer();
              if(!part||part.byteLength!==to-from+1){
                part=null;
-               for(let attempt=0;attempt<3;attempt++){
+               for(let attempt=0;attempt<5;attempt++){
                  try{
                    const {resp,buf}=await fetchOK(voicePath,{headers:{Range:"bytes="+from+"-"+to}},35000);
                    if(resp.status===200&&await validAudio(buf)){blob=buf;break}
                    if(resp.status!==206||resp.headers.get("Content-Range")!=="bytes "+from+"-"+to+"/"+speech.size||
                       buf.byteLength!==to-from+1)throw Error("voice range");
                    part=buf;await storage.put(id,new Response(part));break;
-                 }catch(e){if(!navigator.onLine||attempt===2)throw e}
+                 }catch(e){if(!navigator.onLine||attempt===4)throw e;await new Promise(r=>setTimeout(r,300*(attempt+1)))}
                }
              }
              if(blob)break;
@@ -365,12 +380,12 @@
          if(!blob&&tasks.some(r=>r.status==="rejected"))throw Error("network");
          const all=blob||await new Blob(parts).arrayBuffer();
          if(!await validAudio(all)){
-           await Promise.all(Array.from({length:allParts},(_,i)=>storage.delete(path+"?piece="+i)));
+           await Promise.all(Array.from({length:allParts},(_,i)=>storage.delete(path+"?v=2&piece="+i)));
            throw Error("integrity");
          }
          await storage.put(path,new Response(all,{headers:{"Content-Type":"application/octet-stream"}}));
          voiceBytes=all;
-         await Promise.all(Array.from({length:allParts},(_,i)=>storage.delete(path+"?piece="+i)));
+         await Promise.all(Array.from({length:allParts},(_,i)=>storage.delete(path+"?v=2&piece="+i)));
        }
        progress.value=100;saving=false;
        await offlineState();

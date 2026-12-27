@@ -69,11 +69,22 @@ async function prepareOffline(){
     if(full){buf=bytes.subarray(a,b);break}
     const ctl=new AbortController(),abort=()=>ctl.abort();
     cancel.signal.addEventListener("abort",abort,{once:true});
-    const timer=setTimeout(abort,40000);
+    let timer=setTimeout(abort,40000);
     try{
      const rr=await fetch(dbURL,{headers:{Range:"bytes="+a+"-"+(b-1)},cache:t?"reload":"default",signal:ctl.signal});
      if(rr.status===206&&rr.headers.get("Content-Range")==="bytes "+a+"-"+(b-1)+"/"+totalBytes){
-       const v=new Uint8Array(await rr.arrayBuffer());
+       const reader=rr.body?.getReader();
+       let v;
+       if(reader){
+         v=new Uint8Array(b-a);let n=0;
+         for(;;){
+           const {value,done}=await reader.read();if(done)break;
+           clearTimeout(timer);timer=setTimeout(abort,40000);
+           if(n+value.byteLength>v.length){abort();throw Error("oversize")}
+           v.set(value,n);n+=value.byteLength;
+         }
+         if(n!==v.length)throw Error("short");
+       }else v=new Uint8Array(await rr.arrayBuffer());
        if(v.length===b-a&&await sha(v)===proof)buf=v;
      }else if(rr.status===200){
        const all=new Uint8Array(await rr.arrayBuffer());
@@ -102,7 +113,7 @@ async function prepareOffline(){
  try{
   const ready=await Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(()=>r(null),12000))]);
   if(!ready)return retry("本次可查 · 离线缓存未开启");
-  const cache=await caches.open("slovo-study-0151-site6");
+  const cache=await caches.open("slovo-study-0151-site7");
   await cache.put(dbURL,new Response(data,{headers:{"Content-Type":"application/octet-stream"}}));
   if(!await cache.match(new URL("dictionary.html",location.href).href)){
    const shell=await fetch(new URL("dictionary.html",location.href).href,{signal:AbortSignal.timeout?.(30000)});
