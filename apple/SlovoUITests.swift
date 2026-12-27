@@ -27,6 +27,7 @@ final class SlovoUITests: XCTestCase {
     @MainActor
     func testAllLessons() throws {
         continueAfterFailure = false
+        addTeardownBlock { @MainActor in self.capture("last-state") }
         let lessons = try book("course-desk").units + book("trail-lessons").units
         XCTAssertEqual(lessons.count, 36)
         let app = XCUIApplication()
@@ -34,6 +35,7 @@ final class SlovoUITests: XCTestCase {
         app.launch()
         let open = app.buttons["open-course"].firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 55), "Desk did not open")
+        XCTAssertTrue(app.buttons["stage-0"].firstMatch.waitForExistence(timeout: 15))
         capture("00-desk")
         open.tap()
         let resume = app.buttons["resume-course"].firstMatch
@@ -50,7 +52,7 @@ final class SlovoUITests: XCTestCase {
                 let expected = i == 3 ? try XCTUnwrap(lesson.gap?.answers.first) : lesson.items[i][i == 1 ? 0 : 1]
                 let id = n*10 + i
                 let choice = app.buttons["choice-\(id)-\(expected)"].firstMatch
-                XCTAssertTrue(choice.waitForExistence(timeout: 14), "Choice not shown for \(level).\(i)")
+                XCTAssertTrue(choice.exists || choice.waitForExistence(timeout: 14), "Choice not shown for \(level).\(i)")
                 if i == 0 {
                     capture("level-\(level)")
                     if n == 0 {
@@ -66,13 +68,17 @@ final class SlovoUITests: XCTestCase {
                 }
                 choice.tap()
                 let next = app.buttons["advance-\(id)"].firstMatch
-                XCTAssertTrue(next.waitForExistence(timeout: 10))
+                XCTAssertTrue(next.exists || next.waitForExistence(timeout: 10))
                 if n == 35 && i == 3 { capture("36-feedback") }
                 next.tap()
+                if next.exists && next.isHittable && next.exists {
+                    capture("retry-advance-\(id)")
+                    next.tap()
+                }
                 total += 1
             }
             let score = app.staticTexts["score"].firstMatch
-            XCTAssertTrue(score.waitForExistence(timeout: 12))
+            XCTAssertTrue(score.exists || score.waitForExistence(timeout: 12))
             XCTAssertTrue(score.label.contains("\(n == 0 ? count-1 : count) / \(count)"), "Unexpected \(score.label)")
             if n == 0 || n == 35 { capture("score-\(level)") }
             print("LEVEL \(n+1) \(lesson.title) \(count) PASS")

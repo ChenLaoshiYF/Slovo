@@ -357,10 +357,10 @@ private struct RoundView: View {
 /// Progress is derived from saved attempts. A stage opens the first unfinished lesson in it.
 struct CourseShelf: View {
     @AppStorage("slovo.course.v1") private var raw = Data()
-    @State private var material: LearningSet?
+    private static let material = try? LearningSet()
     var body: some View {
         Group {
-            if let book = material {
+            if let book = Self.material {
                 let report = (try? JSONDecoder().decode(Report.self, from: raw)) ?? Report()
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
@@ -398,7 +398,7 @@ struct CourseShelf: View {
                     }
                 }.paperPanel()
             }
-        }.task { material = try? LearningSet() }
+        }
     }
 }
 
