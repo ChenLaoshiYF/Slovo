@@ -273,8 +273,11 @@ private struct RoundView: View {
     }
 
     var body: some View {
+        GeometryReader { geo in
+        let tall = geo.size.width >= 720 && geo.size.height > geo.size.width
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: tall ? 20 : 14) {
+                if tall { Spacer(minLength: 8) }
                 if questions.indices.contains(index) {
                     let problem = questions[index]
                     HStack {
@@ -324,7 +327,36 @@ private struct RoundView: View {
                     if lesson != nil { Text(String(repeating: "★", count: max(1, 3 - errors))).foregroundStyle(Color.rust) }
                     Button("返回目录") { dismiss() }.buttonStyle(.borderedProminent).controlSize(.large).accessibilityIdentifier("back-catalog")
                 }
-            }.padding(20).frame(maxWidth: 610).frame(maxWidth: .infinity)
+                if tall {
+                    Spacer(minLength: 12)
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Text("本关回顾").font(.headline)
+                            Spacer()
+                            Text("已答 \(min(index + (correct ? 1 : 0),questions.count)) / \(questions.count)").monospacedDigit()
+                        }
+                        ForEach(Array(questions.enumerated()), id: \.element.id) { pos, q in
+                            Divider()
+                            HStack(spacing: 12) {
+                                Text(String(format: "%02d",pos+1)).font(.body.monospacedDigit()).foregroundStyle(.secondary)
+                                if pos < index || (pos == index && correct) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(q.text)
+                                        Text(q.correct).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Listen(text: q.audio)
+                                } else {
+                                    Text(q.title)
+                                    Spacer()
+                                    Text(pos == index ? "正在练习" : "待练习").foregroundStyle(.secondary)
+                                }
+                            }.font(.subheadline).frame(minHeight: 44)
+                        }
+                    }.paperPanel()
+                }
+            }.padding(20).frame(maxWidth: tall ? 740 : 610, minHeight: tall ? geo.size.height : 0).frame(maxWidth: .infinity)
+        }
         }.background(Color.paper).navigationTitle(name).navigationBarTitleDisplayMode(.inline)
             .onAppear { if options.isEmpty { start() } }
     }
