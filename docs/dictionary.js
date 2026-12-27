@@ -48,7 +48,7 @@ async function prepareOffline(){
    if('caches' in window && 'serviceWorker' in navigator){
     const ready=await Promise.race([navigator.serviceWorker.ready,new Promise(resolve=>setTimeout(()=>resolve(null),12000))]);
     if(!ready){label.textContent='本次可查 · 离线缓存未开启';return}
-    const cache=await caches.open('slovo-study-0151-site4');
+    const cache=await caches.open('slovo-study-0151-site5');
     await cache.put(dbURL,new Response(all,{headers:{'Content-Type':'application/octet-stream'}}));
     label.textContent='离线词典已就绪 · 17.9 MB';
    }else label.textContent='本机检索 · 17.9 MB';

@@ -1,4 +1,4 @@
-const name9="slovo-study-0151-site4";
+const name9="slovo-study-0151-site5";
 const base=new URL(self.registration.scope);
 const local=["updates.html","dictionary.html","dictionary.css","dictionary.js","index.html","guide.html","learn.html","practice.html","stories.html","feedback.html","site.css","site.js","study-state.js","study-state.css","guide.js","practice.js","stories.js","feedback.js","readings.json","install.js"];
 const urlFor=file=>new URL(file,base).href;
@@ -12,16 +12,17 @@ self.addEventListener("install",event=>event.waitUntil((async()=>{
    if(res.ok&&!res.redirected)await cache.put(urlFor(file),res);
  }));
  // The offline database did not change in this patch. Preserve a complete previous copy.
- const oldName="slovo-study-0151-site3";
- if(await caches.has(oldName)){
-   const key=urlFor("media/ru-reference.bin");
-   const previous=await (await caches.open(oldName)).match(key);
-   if(previous?.ok && !previous.redirected && ["default","basic"].includes(previous.type)){
-     const data=await previous.clone().arrayBuffer();
-     if(data.byteLength===17936704 && new DataView(data).getUint32(0)===0x534c5631){
-       await cache.put(key,previous);
-     }
-   }
+ const key=urlFor("media/ru-reference.bin");
+ for(const oldName of ["slovo-study-0151-site4","slovo-study-0151-site3","slovo-study-0151-site2"]){
+   if(!await caches.has(oldName))continue;
+   try{
+     const prev=await (await caches.open(oldName)).match(key);
+     if(!prev?.ok || prev.redirected || !["default","basic"].includes(prev.type))continue;
+     const data=await prev.clone().arrayBuffer();
+     if(data.byteLength!==17936704)continue;
+     const id=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),n=>n.toString(16).padStart(2,"0")).join("");
+     if(id==="9d5710788309c9c2eb610ab26ef472e8a8eb99382fc75175eafb6dd2edb7b669"){await cache.put(key,prev);break}
+   }catch{}
  }
  await self.skipWaiting();
 })()));

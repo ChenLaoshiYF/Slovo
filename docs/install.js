@@ -42,7 +42,7 @@
     control.textContent="暂停";
     control.onclick=()=>controller.abort();
     note.textContent="正在准备 "+name;
-    const fetchData=async (path,ms,change=()=>{})=>{
+    const fetchData=async (path,ms,change=()=>{},block=null)=>{
       if(signal.aborted)throw Error('cancelled');
       const ac=new AbortController(), stop=()=>ac.abort();
       let timer;
@@ -50,19 +50,48 @@
       signal.addEventListener('abort',stop,{once:true});
       activity();
       try{
-        const r=await fetch(path,{signal:ac.signal,cache:'no-store',priority:'high'});
+        const opts={signal:ac.signal,cache:'no-store',priority:'high'};
+        // Request identity bytes. Compressed HTTP representations cannot safely
+        // be resumed by their decoded offsets.
+        if(block)opts.headers={Range:'bytes='+block.offset+'-'+(block.data.length-1)};
+        const r=await fetch(path,opts);
         if(!r.ok)throw Error('HTTP '+r.status);
-        if(!r.body)return await r.arrayBuffer();
-        const reader=r.body.getReader(),parts=[];
+        if(block){
+          const total=block.data.length;
+          if(r.status===206){
+            const expected='bytes '+block.offset+'-'+(total-1)+'/'+total;
+            if(r.headers.get('Content-Range')!==expected){
+              stop();throw Error('unexpected range');
+            }
+          }else if(r.status===200){block.offset=0}
+          else throw Error('partial response');
+        }
+        const parts=[];
         let size=0;
-        while(true){
-          const {done,value}=await reader.read();
-          if(done)break;
+        const add=value=>{
           activity();
-          size+=value.byteLength;
-          if(size>2097152){stop();throw Error('oversize')}
-          change(size);
-          parts.push(value);
+          if(block){
+            if(block.offset+value.byteLength>block.data.length){stop();throw Error('oversize')}
+            block.data.set(value,block.offset);
+            block.offset+=value.byteLength;
+            change(block.offset);
+          }else{
+            size+=value.byteLength;
+            if(size>2097152){stop();throw Error('oversize')}
+            parts.push(value);
+          }
+        };
+        if(r.body){
+          const reader=r.body.getReader();
+          while(true){
+            const {done,value}=await reader.read();
+            if(done)break;
+            add(value);
+          }
+        }else add(new Uint8Array(await r.arrayBuffer()));
+        if(block){
+          if(block.offset!==block.data.length)throw Error('truncated');
+          return block.data.buffer;
         }
         return await new Blob(parts).arrayBuffer();
       }finally{clearTimeout(timer);signal.removeEventListener('abort',stop)}
@@ -107,16 +136,40 @@
             }
           }catch{}
           if(!data){
-            for(let n=0;n<6&&!signal.aborted;n++){
+            const block={offset:0,data:new Uint8Array(expected)},resume=path+'?partial=1';
+            try{
+              const saved=await cache?.match(resume);
+              if(saved){
+                const b=new Uint8Array(await saved.arrayBuffer());
+                if(b.length<expected){block.data.set(b);block.offset=b.length}
+              }
+            }catch{}
+            let stalls=0;
+            try{
+              while(stalls<6&&!signal.aborted){
+                const before=block.offset;
+                try{
+                  const buf=await fetchData(path,25000+stalls*10000,sz=>{inflight.set(i,sz);paint()},block);
+                  if(await hex(buf)===id){data=buf;received+=expected;break}
+                  block.offset=0;
+                }catch{
+                  if(block.offset===expected)block.offset=0;
+                }
+                if(block.offset<=before)stalls++;
+                inflight.set(i,block.offset);
+                if(!signal.aborted&&stalls)await new Promise(ok=>setTimeout(ok,Math.min(4000,300*2**stalls)));
+              }
+              if(!data)throw Error('part');
               try{
-                const buf=await fetchData(path,18000+n*4500,sz=>{inflight.set(i,sz);paint()});
-                if(buf.byteLength===expected && await hex(buf)===id){data=buf;received+=buf.byteLength;break}
+                await cache?.put(path,new Response(data));
+                await cache?.delete(resume);
               }catch{}
-              finally{inflight.delete(i)}
+            }finally{
+              inflight.delete(i);
+              if(!data&&block.offset&&block.offset<expected){
+                try{await cache?.put(resume,new Response(block.data.slice(0,block.offset)))}catch{}
+              }
             }
-            if(!data)throw Error('part');
-            if(signal.aborted)return;
-            try{await cache?.put(path,new Response(data))}catch{}
           }
           if(signal.aborted)return;
           chunks[i]=new Blob([data]);
@@ -124,7 +177,13 @@
           paint(bytes===spec.size);
         }
       }
-      await Promise.all(Array.from({length:navigator.connection?.saveData?3:6},worker));
+      let failed=false;
+      const jobs=Array.from({length:navigator.connection?.saveData?2:5},async()=>{
+        try{await worker()}
+        catch(err){if(!signal.aborted){failed=true;controller.abort()}}
+      });
+      await Promise.all(jobs);
+      if(failed)throw Error('network');
       if(signal.aborted || bytes!==spec.size)throw Error('interrupted');
       const file=new Blob(chunks,{type:'application/vnd.android.package-archive'});
       if(objectURL)URL.revokeObjectURL(objectURL);
@@ -137,8 +196,8 @@
       note.textContent='所有分段已校验。若未弹出保存提示，请点重新保存。';
       manual.click();
       try{if(cache)await caches.delete('slovo-apk-'+version)}catch{}
-    }catch{
-      note.textContent=signal.aborted?'已暂停，继续时会复用已缓存的部分。':'网络中断或文件未通过校验，可继续下载或使用备用链接。';
+    }catch(error){
+      note.textContent=signal.aborted&&error.message!=='network'?'已暂停，继续时会复用已缓存的部分。':'网络中断或文件未通过校验，可继续下载或使用备用链接。';
       controller.abort();
       control.textContent='继续下载';
       control.onclick=()=>start(link);
