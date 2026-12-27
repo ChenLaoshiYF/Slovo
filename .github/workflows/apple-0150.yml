@@ -1,0 +1,29 @@
+name: Slovo iPhone and iPad verification
+on:
+  push:
+    branches: [ios-0150]
+    paths:
+      - 'apple/**'
+      - '.github/workflows/apple-0150.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            apple
+          persist-credentials: false
+      - name: Compile and launch the app
+        run: bash apple/Tools/build-unsigned.sh
+      - name: Save unsigned builds and inspection evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Slovo-Apple-0.15.0
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
