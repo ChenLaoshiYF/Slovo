@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+export LC_ALL=en_US.UTF-8
 cd apple
 dist="$GITHUB_WORKSPACE/dist"
 mkdir -p "$dist"
@@ -42,9 +43,10 @@ PY
   xcrun simctl install "$device" "$app"
   log="$dist/$kind.log"
   xcrun simctl launch --terminate-running-process "$device" studio.tingye.slovo -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN | tee "$log"
-  sleep 10
+  sleep 14
   xcrun simctl io "$device" screenshot "$dist/$kind.png"
   xcrun simctl spawn "$device" launchctl list | grep 'studio.tingye.slovo' | tee -a "$log"
-  grep -Eq '^[0-9]+[[:space:]]' "$log"
+  grep -Eq '^[[:space:]]*[0-9]+[[:space:]]' "$log"
   xcrun simctl shutdown "$device"
 done
+

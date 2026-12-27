@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -27,3 +27,4 @@ jobs:
           path: dist/
           retention-days: 7
           if-no-files-found: error
+
