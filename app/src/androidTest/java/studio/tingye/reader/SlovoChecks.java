@@ -25,7 +25,22 @@ public final class SlovoChecks extends Instrumentation {
       else if(java.util.Arrays.asList("states9","offline9","bars9","pages10","glass10","themeReset10","themeFirst10","themeReturn10","themeOn10").contains(suite)){new StateChecks(this).run(suite);require(true,suite);}
       else if(suite.equals("classroom")){new WorkbenchChecks(this).classroom();require(true,"classroom");}
       else if(suite.equals("screens")){new WorkbenchChecks(this).run();require(true,"screens");}
+      else if(suite.equals("engines")){evidence=EngineChecks.run(this);require(true,suite);}
+      else if(suite.equals("gpu-q17")||suite.equals("gpu-q4")){
+        evidence=LargeModelChecks.run(getTargetContext(),suite.equals("gpu-q17")?CourseModels.Pack.Q17:CourseModels.Pack.Q4);
+        require(true,suite);
+      }
+      else if(suite.equals("gpu-calibration")){
+        android.content.Context target=getTargetContext();
+        StringBuilder events=new StringBuilder();
+        String result=EnginePerformance.calibrate(target,EnginePerformance.ticket(),step->events.append(step).append(" / "));
+        evidence=events.toString()+result;
+        require(EnginePolicy.calibrated(target)&&result.contains(" ms")&&result.contains(" 层")&&result.contains("GPU "),evidence);
+      }
+      else if(suite.equals("examples")){evidence=ExampleChecks.run(this);require(true,suite);}
+      else if(suite.equals("engine-ui")){evidence=new EngineUiChecks(this).run();require(true,suite);}
       else if(suite.equals("updateRoutes")){evidence=UpdateRouteChecks.run(this);require(true,suite);}
+      else if(suite.startsWith("art16")){evidence=new ArtChecks(this).run(suite);require(true,suite);}
       else if(suite.equals("trail")){TrailChecks trail=new TrailChecks(this);trail.run();evidence=trail.results.toString();require(true,"trail");}
       else if(suite.equals("life")){new LifeChecks(this).run();require(true,"life");}
       else if(suite.equals("speech"))speech();

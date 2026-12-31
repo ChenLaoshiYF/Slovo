@@ -130,8 +130,8 @@ struct EntrySheet: View {
                     Text("例句").font(.headline)
                     ForEach(entry.examples.indices, id: \.self) { i in Bilingual(line: entry.examples[i]) }
                 }
-            }.padding(20).frame(maxWidth: 690)
-        }.navigationTitle("词条").navigationBarTitleDisplayMode(.inline)
+            }.paperPanel().padding(14).frame(maxWidth: 690)
+        }.background(SlovoSurface()).navigationTitle("词条").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("完成") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
@@ -313,7 +313,7 @@ struct SoundLesson: View {
                             Text(String(chars[i])).font(.system(.headline, design: .default))
                                 .foregroundStyle(vowel ? Color.pine : Color.primary)
                                 .frame(minWidth: vowel ? 44 : 16, minHeight: 50)
-                                .background(vowel ? Color.pine.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 3))
+                                .background(vowel ? Color.pine.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                         }.disabled(!vowel).padding(.horizontal, 2)
                     }
                 }.frame(maxWidth: .infinity)
@@ -324,7 +324,7 @@ struct SoundLesson: View {
                         Button(index + 1 == lessons.count ? "再练一轮" : "下一个") {
                             self.selection = nil
                             index = (index + 1) % lessons.count
-                        }.buttonStyle(.borderedProminent)
+                        }.lakeKey(primary: true)
                     } else { Text("再听一遍，找最清楚的元音。").foregroundStyle(Color.rust) }
                 }
             }.paperPanel().padding().frame(maxWidth: 560).frame(maxWidth: .infinity)
@@ -343,7 +343,7 @@ struct History: View {
                         value: Binding(get: { store.record.goal }, set: store.setGoal), in: 1...500)
                 HStack {
                     ForEach([10, 20, 50, 100], id: \.self) { n in
-                        Button("\(n)") { store.setGoal(n) }.buttonStyle(.bordered)
+                        Button("\(n)") { store.setGoal(n) }.lakeKey(primary: store.record.goal == n)
                     }
                 }
                 LabeledContent("今日已练", value: "\(store.today) 词")
@@ -374,7 +374,7 @@ struct History: View {
                         }
                     }
                 }.navigationTitle("最近练过").safeAreaInset(edge: .bottom) {
-                    Text("百分比为根据复习记录估算的当前回忆率。").font(.caption).padding(8).background(Color.paper)
+                    Text("百分比为根据复习记录估算的当前回忆率。").font(.caption).padding(8).lakePanel(14)
                 }
             }
             NavigationLink("陪练模型") { TutorSettings() }

@@ -36,8 +36,8 @@ final class CourseModels {
         File ready(Context c){return new File(c.getNoBackupFilesDir(),"base-"+hash+".gguf");}
         boolean installed(Context c){File f=ready(c);return f.isFile()&&f.length()==bytes;}
         String source(){
-            if(this==Q17)return "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q8_0.gguf";
-            if(this==Q4)return "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf";
+            if(this==Q17)return "https://www.modelscope.cn/models/Qwen/Qwen3-1.7B-GGUF/resolve/master/Qwen3-1.7B-Q8_0.gguf";
+            if(this==Q4)return "https://www.modelscope.cn/models/Qwen/Qwen3-4B-GGUF/resolve/master/Qwen3-4B-Q4_K_M.gguf";
             return "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.11.0/Slovo-"+id+"-base.gguf";}
     }
     private static final ExecutorService CHECK=Executors.newSingleThreadExecutor();
@@ -138,16 +138,16 @@ final class CourseModels {
         String state=status(a,p);
         if(prefs(a).getLong(key(p),-1)>=0){a.tip(state);return;}
         new FeedbackDialog(a).setTitle("下载"+p.label+"？")
-            .setMessage("需要 "+p.size+"。下载完成后会校验文件，以后可以离线使用。准备期间仍可用标准模型。")
-            .setPositiveButton("下载",(d,i)->download(a,p,false))
+            .setMessage((p.qwen3()?"从魔搭社区千问官方仓库下载，":"从词汐发行页下载，")+"需要 "+p.size+"。下载后自动校验，准备期间可继续用内置模型。")
+            .setPositiveButton("下载",(d,i)->download(a,p))
             .setNeutralButton("打开官网",(d,i)->a.openSite("guide.html#install")).setNegativeButton("稍后",null).show();
     }
-    private static void download(WordActivity a,Pack p,boolean relay){
+    private static void download(WordActivity a,Pack p){
         try{
             if(a.getExternalFilesDir("models")==null||a.getNoBackupFilesDir().getUsableSpace()<2*p.bytes+67108864L)
                 throw new IOException("空间不足，请预留 "+String.format(Locale.ROOT,"%.1f GB",2*p.bytes/1e9+0.15));
             File file=temp(a,p);if(file.exists()&&!file.delete())throw new IOException("上次下载仍在使用");
-            DownloadManager.Request request=new DownloadManager.Request(Uri.parse((relay?"https://gh-proxy.org/":"")+p.source()));
+            DownloadManager.Request request=new DownloadManager.Request(Uri.parse(p.source()));
             request.setTitle("词汐 · "+p.label);request.setDestinationInExternalFilesDir(a,"models",file.getName());
             request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE);
             long id=dm(a).enqueue(request);

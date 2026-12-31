@@ -1,5 +1,10 @@
 #include <jni.h>
 #include <llama.h>
+#ifdef SLOVO_GPU
+#include <ggml-backend.h>
+#include <cstring>
+#include <cstdio>
+#endif
 #include <android/log.h>
 #include <algorithm>
 #include <atomic>
@@ -14,12 +19,30 @@ std::atomic<bool> interrupted{false};
 llama_model *model = nullptr;
 llama_adapter_lora *loaded_adapter = nullptr;
 std::string adapter_path;
+#ifdef SLOVO_GPU
+std::atomic<int> active_layers{0};
+ggml_backend_dev_t devices[] = { nullptr, nullptr };
+ggml_backend_dev_t slovo_gpu() {
+    auto d=ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_GPU);
+    // Mobile SoCs typically expose an integrated, shared-memory GPU.
+    return d ? d : ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_IGPU);
+}
+#endif
 
 bool stop_requested(void *) {
     return interrupted.load(std::memory_order_relaxed);
 }
 
 void log_message(enum ggml_log_level level, const char *message, void *) {
+#ifdef SLOVO_GPU
+    // b7371 emits the final count after buffer placement. Never infer success
+    // merely from a driver string or a requested layer count.
+    if (const auto *line = std::strstr(message, "offloaded ")) {
+        int done=0,total=0;
+        if (std::sscanf(line, "offloaded %d/%d layers to GPU", &done, &total)==2 && done>0 && total>=done)
+            active_layers.store(done);
+    }
+#endif
     if (level == GGML_LOG_LEVEL_ERROR || level == GGML_LOG_LEVEL_WARN) {
         __android_log_write(ANDROID_LOG_WARN, "SlovoLocal", message);
     }
@@ -45,11 +68,24 @@ Java_studio_tingye_reader_LocalLanguageModel_infer(JNIEnv *env, jclass, jbyteArr
     });
     if (!model) {
         llama_model_params params = llama_model_default_params();
+#ifdef SLOVO_GPU
+        active_layers.store(0);
+        devices[0]=slovo_gpu();
+        if (!devices[0] || !llama_supports_gpu_offload()) return nullptr;
+        params.devices = devices;
+        params.n_gpu_layers = 999;
+        params.split_mode = LLAMA_SPLIT_MODE_NONE;
+        params.main_gpu = 0;
+#else
         params.n_gpu_layers = 0;
+#endif
         params.use_mmap = true;
         model = llama_model_load_from_file(bytes_from(env, asset).c_str(), params);
     }
     if (!model) return nullptr;
+#ifdef SLOVO_GPU
+    if (active_layers.load() <= 0) return nullptr;
+#endif
     std::string prompt = bytes_from(env, input);
     const llama_vocab *vocab = llama_model_get_vocab(model);
     std::vector<llama_token> tokens(1536);
@@ -60,7 +96,11 @@ Java_studio_tingye_reader_LocalLanguageModel_infer(JNIEnv *env, jclass, jbyteArr
     if (count + limit + 8 > 1536) return nullptr;
     parameters.n_ctx = 1536;
     parameters.n_batch = 1536;
+#ifdef SLOVO_GPU
+    parameters.n_ubatch = 192;
+#else
     parameters.n_ubatch = 96;
+#endif
     parameters.n_threads = threads;
     parameters.n_threads_batch = threads;
     parameters.abort_callback = stop_requested;

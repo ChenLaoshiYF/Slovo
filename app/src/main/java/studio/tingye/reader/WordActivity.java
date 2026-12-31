@@ -32,6 +32,8 @@ public final class WordActivity extends PaperActivity {
   private boolean translateReturn;
   private final java.util.ArrayDeque<Lexicon.Word> nested=new java.util.ArrayDeque<>();
   final StudyDesk desk=new StudyDesk(this);
+  final Journey journey=new Journey();
+  final EchoRound echo=new EchoRound(this);
   final LifeGuide life=new LifeGuide(this);
   final CommonErrors contrasts=new CommonErrors(this);
   String screen = "desk", query = "", detailFrom = "search", attachKey = "";
@@ -113,6 +115,7 @@ public final class WordActivity extends PaperActivity {
   private void startStudy(Bundle state) {
     feedback.replace("loading","正在打开本机词库和学习记录。",null);
     if (state != null) {
+      journey.load(state);echo.restore(state);
       texts.restore(state);translateReturn=state.getBoolean("txTranslate");desk.restore(state);life.restore(state);contrasts.restore(state);
       topics.restore(state);
       roleChat.restore(state);
@@ -153,7 +156,7 @@ public final class WordActivity extends PaperActivity {
                   lex = l;
                   data = s;
                   voice = new Voice(this, l, io);
-                  if (screen.equals("detail") && state != null) {
+                  if (state!=null && (screen.equals("detail")||state.containsKey("word"))) {
                     shown = data.word(state.getString("word", ""));
                     if (shown == null && state.containsKey("ru"))
                       shown =
@@ -162,7 +165,7 @@ public final class WordActivity extends PaperActivity {
                               state.getString("ru"),
                               state.getString("zh", ""),
                               state.getString("pos", ""));
-                    if (shown == null) screen = "search";
+                    if (shown == null && screen.equals("detail")) screen = "search";
                   }
                   if (screen.equals("quiz") && !data.resumable()) screen = "home";
                   show(screen);
@@ -186,6 +189,7 @@ public final class WordActivity extends PaperActivity {
   @Override
   public void onSaveInstanceState(Bundle b) {
     super.onSaveInstanceState(b);
+    journey.save(b);echo.save(b);
     texts.save(b);b.putBoolean("txTranslate",translateReturn);desk.save(b);life.save(b);contrasts.save(b);
     topics.save(b);
     roleChat.save(b);
@@ -258,11 +262,17 @@ public final class WordActivity extends PaperActivity {
     if(screen.equals("ai_translate")&&translateReturn){show(StudyText.PAGE);return;}
     if(screen.equals("detail")&&!nested.isEmpty()){shown=nested.pop();show("detail");return;}
     if(screen.equals("library")){topics.back();return;}
-    if(screen.equals("life")){if(!life.back())show("desk");return;}
-    if(screen.equals("errors")){if(!contrasts.back())show("desk");return;}
+    if(screen.equals("life")){if(!life.back())show(frosted?journey.back(screen):"desk");return;}
+    if(screen.equals("errors")){if(!contrasts.back())show(frosted?journey.back(screen):"desk");return;}
     if(desk.back())return;
+    if(frosted && !screen.equals("desk")&&!screen.equals("detail")&&!screen.equals("lab")
+        &&!screen.equals("memory")&&!screen.equals("ai_settings")&&!screen.equals("quotes")
+        &&!screen.equals("assistant")){
+      show(journey.back(screen));return;
+    }
     if(StudyDesk.module(screen)>=0 || screen.equals("role_chat")){show("desk");return;}
     if(screen.equals("desk")){super.onBackPressed();return;}
+    if(screen.equals("echo")){show(echo.origin());return;}
     if (screen.equals("detail")) {
       int y = detailScroll;
       show(detailFrom);
@@ -278,7 +288,7 @@ public final class WordActivity extends PaperActivity {
     else if (screen.equals("ai_translate")) show("assistant");
     else if (screen.equals("search")) show("desk");
     else if (screen.equals("ai_settings")) ai.back();
-    else if (screen.equals("memory")) { if (!memory.back()) show("atlas"); }
+    else if (screen.equals("memory")) { if (!memory.back()) show(frosted?journey.back(screen):"atlas"); }
     else if (screen.equals("settings") || screen.equals("portrait") || screen.equals("recent")) show("atlas");
     else if (screen.equals("quotes")) show(quoteFrom);
     else if (screen.equals("credits")) show("settings");
@@ -297,7 +307,8 @@ public final class WordActivity extends PaperActivity {
   void show(String next) {
     if (data == null) return;
     feedback.reset();
-    if(next.equals("appearance"))next="settings";
+    next=Journey.normalize(next);
+    journey.enter(this,screen,next,switchingTab);
     String from = screen;
     if(from.equals(StudyText.PAGE)&&!next.equals(from))texts.leave();
     if(!next.equals(from))translateReturn=next.equals("ai_translate")&&from.equals(StudyText.PAGE);
@@ -314,52 +325,13 @@ public final class WordActivity extends PaperActivity {
     }
     if (voice != null) voice.stop();
     searchGeneration++;
-    if (next.equals("quiz") || next.equals("done")) next = "home";
+
     pageDrawnAt = SystemClock.elapsedRealtime();
     screen = next;
     place = Math.floorMod(Calendar.getInstance().get(Calendar.DAY_OF_YEAR), 6);
     if (screen.equals("portrait") || screen.equals("atlas")) place = 4;
-    boolean sub = next.equals(StudyText.PAGE) ||
-        (StudyDesk.module(next)>=0 || next.equals("role_chat")) || next.equals("detail")
-            || next.equals("settings")
-            || next.equals("errors") || next.equals("life") || next.equals("library") || next.equals("bookwords")
-            || next.equals("portrait")
-            || next.equals("quotes")
-            || next.equals("lab") || next.equals("memory") || next.equals("keepsakes")
-            || next.equals("credits") || next.equals("assistant") || next.equals("reminder_settings")
-            || next.equals("updates") || next.equals("recent")
-            || next.startsWith("ai_");
-    String name =
-        next.equals("home")
-            ? "今日斩词"
-            : next.equals("shelf")
-                ? "词库"
-                : next.equals("search")
-                    ? "搜词"
-                    : next.equals("atlas")
-                        ? "我的"
-                        : next.equals("settings")
-                            ? "设置"
-                            : next.equals("bookwords") ? lex.book(listBook).title : "词条";
-    if(next.equals(StudyText.PAGE))name=texts.title();
-    if(next.equals("library"))name=topics.title();
-    if(next.equals("desk")) name="学习";
-    if(next.equals("life"))name="在俄生活";
-    if(next.equals("errors"))name="易错辨析";
-    if(StudyDesk.module(next)>=0)name=StudyDesk.TITLES[StudyDesk.module(next)];
-    if (next.equals("portrait")) name = "我的粒子像";
-    if (next.equals("quotes")) name = "俄语明信片";
-    if (next.equals("credits")) name = "摄影与书目";
-    if (next.equals("lab")) name = "专项练习";
-    if (next.equals("assistant")) name = "学习助手";
-    if (next.equals("reminder_settings")) name="学习提醒";
-    if (next.equals("ai_settings")) name="AI 与翻译";
-    if (next.equals("ai_translate")) name="AI 译句";
-    if (next.equals("role_chat")) name="俄语对话";
-    if (next.equals("updates")) name="应用更新";
-    if (next.equals("recent")) name="最近练过";
-    if (next.equals("memory")) name = "记忆曲线";
-    if (next.equals("keepsakes")) name = "收藏的明信片";
+    boolean sub=!Journey.routes.get(next).root();
+    String name=journey.title(this,next);
     photoFooter = null;
     answerPanel = answerDock = null; wordFace = null;
     layout(name, sub, this::onBackPressed, next.equals("search") ? this::photoMenu : null);
@@ -370,16 +342,17 @@ public final class WordActivity extends PaperActivity {
       daily.setContentDescription("调整每日新词");
       click(daily,paper,9,0,this::openGoal);
       pad(daily,9,0,9,0);
-      bar.addView(daily,-2,dp(32));gap(bar,8);
+      bar.addView(daily,-2,dp(frosted?46:32));gap(bar,8);
       TextView change = txt("换词库", 14, blue, true);
       change.setGravity(Gravity.CENTER);
       click(change, paper, 9, 0, () -> show("shelf"));
       pad(change, 10, 0, 10, 0);
-      bar.addView(change, -2, dp(32));
+      bar.addView(change, -2, dp(frosted?46:32));
     }
     switch (next) {
       case StudyText.PAGE: texts.render();break;
       case "desk": desk.home(); break;
+      case "echo": echo.show();break;
       case "life": life.render();break;
       case "errors": contrasts.render();break;
       case "course": case "radio": case "puzzle": case "cases": case "readings": desk.render(StudyDesk.module(next)); break;
@@ -432,6 +405,7 @@ public final class WordActivity extends PaperActivity {
     finishTheme(next);
     feedback.refresh();
     if (next.equals("desk")) desk.resumeSearch();
+    journey.restorePosition(this,next);
     LinearLayout owner=body;
     owner.post(()->{
       if(body==owner && owner.getChildCount()==0 && shell.findViewWithTag("state.page")==null
@@ -515,30 +489,31 @@ public final class WordActivity extends PaperActivity {
 
   private void reviewHistory(StudyStore.PreviousReview review) {
     LinearLayout top=box(false);
-    top.addView(previousButton(),dp(36),dp(36));
+    top.addView(previousButton(),dp(frosted?46:36),dp(frosted?46:36));
     gap(top,10);
     wide(top,txt("刚才练过的词",16,muted,true));
-    add(body,top,-2);
-    gap(body,8);
+    LinearLayout page=frosted?Journal.page(this,body):body;
+    add(page,top,-2);
+    gap(page,8);
     JSONObject hint=lex.usage.optJSONObject(review.word.k);
-    add(body,serif(hint==null?review.word.ru:hint.optString("stress",review.word.ru),34,ink),-2);
-    phonetics(body,review.word.k,muted);
-    gap(body,10);
-    add(body,txt(review.word.zh,22,ink,true),-2);
-    gap(body,10);
+    add(page,serif(hint==null?review.word.ru:hint.optString("stress",review.word.ru),34,ink),-2);
+    phonetics(page,review.word.k,muted);
+    gap(page,10);
+    add(page,txt(review.word.zh,22,ink,true),-2);
+    gap(page,10);
     String[] grades={"忘记","模糊","我认识"};
     if(review.grade>=0 && review.grade<grades.length)
-      add(body,txt("这次作答 · "+grades[review.grade],15,muted,false),-2);
-    gap(body,14);
-    add(body,action("听发音",R.drawable.s_audio,false,()->voice.play(review.word.ru)),-2);
+      add(page,txt("这次作答 · "+grades[review.grade],15,muted,false),-2);
+    gap(page,14);
+    add(page,action("听发音",R.drawable.s_audio,false,()->voice.play(review.word.ru)),-2);
     if(docked()){
-      LinearLayout info=secondary();
+      LinearLayout info=frosted?Journal.page(this,secondary()):secondary();
       Workbench.band(this,info,"回看记录","第 "+(historyOffset+1)+" 个");
       StudyStore.Card card=data.cards.get(review.word.k);
       if(card!=null)Workbench.lineItem(this,info,0,"预计熟练度",
-          MemoryForecast.percent(MemoryForecast.probability(card,System.currentTimeMillis())),null);
+          MemoryForecast.familiarity(card,System.currentTimeMillis()),null);
       usage(info,review.word,hint);
-    }else usage(body,review.word,hint);
+    }else usage(page,review.word,hint);
     gap(body,14);
     add(body,action("返回当前词",R.drawable.s_arrow,true,this::backToCurrent),-2);
   }
@@ -546,12 +521,15 @@ public final class WordActivity extends PaperActivity {
   void settings() {
     LinearLayout product=box(false);
     product.setMinimumHeight(dp(48));pad(product,4,4,8,4);
-    product.setBackgroundColor(frosted?chrome():panel);
+    if(frosted){product.setBackground(Atelier.paper(this,Atelier.GLAZE,0xc8ffffff,22));pad(product,12,10,12,10);}else product.setBackgroundColor(panel);
     ImageView mark=new ImageView(this);
-    mark.setImageResource(R.drawable.slovo_letter);
+    mark.setImageResource(R.drawable.slovo_icon);
+    mark.setOutlineProvider(new ViewOutlineProvider(){
+      public void getOutline(View view,Outline outline){outline.setRoundRect(0,0,view.getWidth(),view.getHeight(),dp(12));}
+    });mark.setClipToOutline(true);
     mark.setTag("settings.logo");
     mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-    product.addView(mark,dp(40),dp(40));gap(product,8);
+    product.addView(mark,dp(frosted?48:40),dp(frosted?48:40));gap(product,8);
     wide(product,txt("词汐  /  俄语学习",14,ink,true));
     product.addView(Workbench.cell(this,BuildConfig.VERSION_NAME,12,muted,false));
     add(body,product,-2);rule(body);
@@ -564,11 +542,17 @@ public final class WordActivity extends PaperActivity {
         this::openGoal);
     row(body,"学习提醒",assistant.sourceLabel(),R.drawable.s_orb,()->show("reminder_settings"));
     section("学习记录与显示","");
-    settingSwitch("工程灰阶","打开后改用纯色面板，关闭恢复毛玻璃",FrostPane.KEY);
+    settingSwitch("工程灰阶","切换到紧凑工具布局，关闭后恢复插画与毛玻璃",FrostPane.KEY);
+    if(frosted)settingSwitch("轻量玻璃","保留透明底栏，关闭实时折射，适合省电时使用","glass.simple");
+    settingSwitch("减少动态效果","固定风景，停用透镜滑动与粒子流动",Atelier.STILL);
     settingSwitch("暂停对话学习记录","只在本机保留每轮练习的词和任务，用来调整荐词和粒子像","pauseChatLearning");
     row(body,"清空对话学习记录","保留原有背词进度",R.drawable.s_book,()->new FeedbackDialog(this).setTitle("清空对话学习记录？")
       .setNegativeButton("取消",null).setPositiveButton("清空",(d,i)->{io.execute(()->{data.clearChat();ui.post(()->tip("已清空"));});}).show());
-    settingSwitch("粒子高画质","提高学习分布图的采样密度与清晰度",ParticlePortrait.HIGH_QUALITY);
+    settingSwitch("暂停学习画像","暂停后不绘制画像，期间的答题不会补记到画像。斩词和间隔复习照常使用。",RecallLens.PAUSE);
+    row(body,"重新积累画像","保留词库、复习、闯关和对话记录",R.drawable.s_orb,()->
+        new FeedbackDialog(this).setTitle("让粒子像重新开始？").setMessage("删除本机的回想小测记录，从下一次练习开始绘制。已有词卡和闯关进度都会保留。")
+        .setNegativeButton("取消",null).setPositiveButton("重新积累",(d,i)->{RecallLens.reset(this);tip("已从本次练习重新开始。");}).show());
+    settingSwitch("粒子高画质","支持时绘制 10.8 万个粒子，省电时自动静止",ParticlePortrait.HIGH_QUALITY);
     section("扩展", "");
     row(body,"AI 与翻译",BuildConfig.OPPO_OFFLINE?"手机模型与本地翻译":"手机模型与自带密钥",R.drawable.s_gear,()->openAiSettings("settings"));
     row(
@@ -743,19 +727,24 @@ public final class WordActivity extends PaperActivity {
     toggle.setChecked(grayscale ? !FrostPane.enabled(this) : getPreferences(0).getBoolean(key,false));
     toggle.setOnCheckedChangeListener((button, checked)->{
       getPreferences(0).edit().putBoolean(key,grayscale ? !checked : checked).apply();
+      if(key.equals(RecallLens.PAUSE))RecallLens.pause(this,checked);
       if(key.equals(LocalLanguageModel.ENABLED) && !checked) LocalLanguageModel.stop();
-      if(key.equals(FrostPane.KEY)){
+      if(key.equals(FrostPane.KEY)||key.equals("glass.simple")){
         int offset=scroll.getScrollY();
         show("settings");
         ScrollView active=scroll;
         active.post(()->{if(active==scroll)active.scrollTo(0,offset);});
       }
-      button.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+      if(button.isPressed())button.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
     });
-    gap(row,8);row.addView(toggle,dp(48),dp(40));
+    gap(row,8);row.addView(toggle,dp(48),dp(frosted?48:40));
     touchAction(row,toggle::toggle);
+    if(frosted){
+      row.setBackground(Atelier.button(this,false,false));
+      pad(row,13,10,9,10);gap(body,6);
+    }
     add(body,row,-2);
-    rule(body);
+    if(!frosted)rule(body);
   }
 
   void bookWords() {
@@ -857,9 +846,20 @@ public final class WordActivity extends PaperActivity {
         "大学俄语四级", "大学俄语六级", "我的生词本", "中高考与俄语专八专项"};
     Spinner picker = new Spinner(this);
     picker.setContentDescription("按系列找书");
-    picker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, labels));
+    if(frosted){
+      ArrayAdapter<String> adapter=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,labels){
+        @Override public View getView(int pos,View old,ViewGroup parent){
+          TextView title=(TextView)super.getView(pos,old,parent);
+          title.setTextSize(14);title.setTextColor(Atelier.INK);title.setGravity(Gravity.CENTER_VERTICAL);
+          android.graphics.drawable.Drawable arrow=Atelier.image(WordActivity.this,Atelier.MENU).getDrawable();
+          if(arrow!=null){arrow.setBounds(0,0,dp(21),dp(21));title.setCompoundDrawablesRelative(null,null,arrow,null);}
+          pad(title,15,2,15,2);return title;
+        }
+      };
+      picker.setAdapter(adapter);
+    }else picker.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, labels));
     picker.setSelection(shelfSeries);
-    add(booksPane, picker, 36);
+    add(booksPane, picker, frosted?48:36);
     LinearLayout catalog = box(true);
     if(docked())row(categories,"继续斩词",lex.book(data.plan).title,R.drawable.s_book,()->show("home"));
     add(booksPane,catalog,-2);
@@ -899,6 +899,9 @@ public final class WordActivity extends PaperActivity {
         if (c != null && c.seen > 0) learned++;
       }
       boolean current=data.plan.equals(b.k);
+      if(frosted){
+        Journal.book(this,catalog,b,current,learned);continue;
+      }
       LinearLayout item=Workbench.lineItem(this,catalog,current?R.drawable.s_arrow:R.drawable.s_book,
           b.title,(current?"在学   ":"")+learned+" / "+b.words.size()+" 词",()->choose(b));
       item.setSelected(current);item.setBackground(TideControls.navigation(this,true));item.setTooltipText(b.sub);
@@ -994,7 +997,12 @@ public final class WordActivity extends PaperActivity {
     int index = data.session.index, total = data.session.queue.size();
     boolean compactHeight = getResources().getConfiguration().screenHeightDp < 640;
     LinearLayout meta = box(false);
-    meta.addView(previousButton(),dp(36),dp(36));
+    if(frosted){
+      meta.setBackground(Atelier.paper(this,0x99fffdf7,0x66ffffff,21));
+      pad(meta,0,0,12,0);
+      meta.setGravity(Gravity.CENTER_VERTICAL);
+    }
+    meta.addView(previousButton(),dp(frosted?48:36),dp(frosted?48:36));
     gap(meta,8);
     wide(meta, txt(lex.book(data.plan).title, 14, muted, true));
     meta.addView(txt((index + 1) + " / " + total, 14, blue, true));
@@ -1005,7 +1013,7 @@ public final class WordActivity extends PaperActivity {
     progress.setMax(total);
     progress.setProgress(advance ? index : index + 1);
     if (advance) progress.setProgress(index+1);
-    progress.setProgressTintList(android.content.res.ColorStateList.valueOf(blue));
+    progress.setProgressTintList(android.content.res.ColorStateList.valueOf(frosted?Atelier.PINE:blue));
     add(body, progress, 5);
     gap(body, compactHeight ? 10 : 16);
     StudyStore.Card rec = data.cards.get(w.k);
@@ -1013,7 +1021,8 @@ public final class WordActivity extends PaperActivity {
     String stressed = hint == null ? w.ru : hint.optString("stress", w.ru);
     LinearLayout card = box(true);
     scenicCard(card);
-    pad(card,12,4,12,8);
+    boolean folio=Journal.tallPage(this);
+    pad(card,folio?18:12,folio?17:frosted?10:4,folio?18:12,folio?29:frosted?16:8);
     LinearLayout head = box(false);
     String kind=rec==null||rec.seen==0?"新词":"复习";
     TextView part=txt(w.pos.isEmpty()?kind:kind+"  ·  "+w.pos,14,white,true);
@@ -1023,24 +1032,30 @@ public final class WordActivity extends PaperActivity {
     sound.setImageResource(R.drawable.s_audio);
     sound.setContentDescription("听发音");
     pad(sound,8,8,8,8);
-    sound.setColorFilter(ink);
+    if(frosted)Atelier.set(sound,Atelier.SOUND);else sound.setColorFilter(ink);
     glass(sound, true, () -> voice.play(w.ru));
-    head.addView(sound, dp(36), dp(36));
+    if(frosted)sound.setBackground(Atelier.round(this,true));
+    head.addView(sound, dp(frosted?48:36), dp(frosted?48:36));
+    head.setTag("review.head");sound.setTag("review.sound");
     add(card, head, -2);
-    rule(card);gap(card,8);
+    rule(card);gap(card,folio?34:8);
     TextView word = serif(stressed, w.ru.length() > 14 ? 30 : w.ru.length() > 10 ? 36 : 46, white);
-    word.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+    word.setGravity((frosted?Gravity.CENTER:Gravity.START)|Gravity.CENTER_VERTICAL);
     word.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
-    word.setContentDescription(w.ru);
+    if(folio && w.ru.length()<=9 && getResources().getConfiguration().fontScale<=1.12f)word.setTextSize(42);
+    word.setContentDescription(w.ru);word.setTag("review.word");
     add(card,word,-2);
     phonetics(card,w.k,white);
-    gap(card,compactHeight?9:16);
-    TextView cue=txt("点词卡看释义",13,white,false);cue.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+    card.getChildAt(card.getChildCount()-1).setTag("review.ipa");
+    gap(card,folio?42:frosted?(compactHeight?15:26):compactHeight?9:16);
+    card.getChildAt(card.getChildCount()-1).setTag("review.breath");
+    TextView cue=txt("点词卡看释义",13,white,false);cue.setGravity((frosted?Gravity.CENTER:Gravity.START)|Gravity.CENTER_VERTICAL);
     cue.setTag("review.revealHint");add(card,cue,-2);
     
     add(body, card, -2);
     if (advance) arrive(card, 160);
     answerPanel = box(true);
+    if(frosted&&!docked())gap(body,9);
     add(secondary(), answerPanel, -2);
     answerDock = box(false);
     dock(answerDock);
@@ -1052,44 +1067,97 @@ public final class WordActivity extends PaperActivity {
 
   private void reviewLedger(Lexicon.Word current) {
     gap(body,12);
+    LinearLayout log=body;
+    if(frosted){
+      log=Journal.page(this,body);
+      pad(log,11,8,11,8);
+      LinearLayout counts=box(false);
+      pad(counts,3,4,3,4);
+      metric(counts,"今日新词",data.todayNew());
+      metric(counts,"待复习",data.due());
+      metric(counts,"待学新词",data.newRemaining());
+      add(log,counts,-2);
+    }else{
     Workbench.band(this,body,"今日进度","新词 "+data.todayNew()+" / "+data.goal);
     Workbench.lineItem(this,body,0,"待复习",data.due()+" 词",null);
     Workbench.lineItem(this,body,0,"待学新词",data.newRemaining()+" 词",null);
+    }
     List<StudyStore.PreviousReview> history=data.reviewRows(0,5);
     boolean available=false;
     for(StudyStore.PreviousReview item:history)if(item!=null && !item.word.k.equals(current.k)){available=true;break;}
     if(!available)return;
-    gap(body,12);
-    Workbench.band(this,body,"刚才练过的词","作答    /    预计熟练度");
+    if(!frosted)gap(body,12);
+    Workbench.band(this,log,"刚才练过的词","作答    /    隔天预估");
     long now=System.currentTimeMillis();
     String[] ratings={"忘记","模糊","认识"};
     for(int i=0;i<history.size();i++){
       StudyStore.PreviousReview item=history.get(i);
       if(item==null || item.word.k.equals(current.k))continue;
       StudyStore.Card card=data.cards.get(item.word.k);
-      String score=card==null?"—":MemoryForecast.percent(MemoryForecast.probability(card,now));
+      String score=card==null?"—":MemoryForecast.familiarity(card,now);
       int offset=i;
       String last=item.grade>=0&&item.grade<3?ratings[item.grade]:"—";
-      Workbench.lineItem(this,body,R.drawable.s_clock,item.word.ru,last+"    /    "+score,
+      Workbench.lineItem(this,log,R.drawable.s_clock,item.word.ru,last+"    /    "+score,
           ()->{historyOffset=offset;show("home");}).setTag("review.previous."+offset);
     }
   }
 
+  private boolean compactReview(){
+    android.content.res.Configuration c=getResources().getConfiguration();
+    return !docked()&&(c.screenHeightDp<640||c.screenHeightDp<740&&c.fontScale>1.16f);
+  }
+
+  // Keep the word, its transcription and the working speaker together above the answers.
+  private void condenseReview(){
+    LinearLayout card=(LinearLayout)wordFace;
+    if(card.findViewWithTag("review.compact")!=null)return;
+    TextView word=card.findViewWithTag("review.word");
+    TextView ipa=card.findViewWithTag("review.ipa");
+    ImageButton sound=card.findViewWithTag("review.sound");
+    ((ViewGroup)sound.getParent()).removeView(sound);
+    card.removeAllViews();
+    pad(card,14,6,9,6);
+    LinearLayout lane=box(false);lane.setGravity(Gravity.CENTER_VERTICAL);lane.setTag("review.compact");
+    LinearLayout text=box(true);
+    word.setTextSize(word.length()>13?19:23);
+    word.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+    ipa.setTextSize(13);ipa.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);pad(ipa,0,1,0,0);
+    add(text,word,-2);add(text,ipa,-2);
+    wide(lane,text);gap(lane,6);lane.addView(sound,dp(48),dp(48));add(card,lane,-2);
+  }
+
   private void renderAnswer(Lexicon.Word w, StudyStore.Card rec, JSONObject hint) {
     LinearLayout buttons = answerDock;
+    if(frosted&&(answer!=-1||docked())){
+      answerPanel.setBackground(Atelier.paper(this,0xc5fffef8,0xc8ffffff,24));
+      pad(answerPanel,14,compactReview()?8:12,14,compactReview()?8:12);
+    }
     wordFace.setClickable(answer == -1);
-    wordFace.findViewWithTag("review.revealHint").setVisibility(answer==-1?View.VISIBLE:View.GONE);
+    if(answer!=-1&&frosted&&compactReview()){
+      condenseReview();
+    }else{
+      wordFace.findViewWithTag("review.revealHint").setVisibility(answer==-1?View.VISIBLE:View.GONE);
+      if(frosted)wordFace.findViewWithTag("review.breath").setVisibility(answer==-1?View.VISIBLE:View.GONE);
+    }
     if (answer == -1) {
       if(getResources().getConfiguration().screenWidthDp>=840){
         Workbench.band(this,answerPanel,"练习工具","已练 "+data.todayCount()+" 词");
         row(answerPanel, "学习助手", "按可用时间安排今天的词", R.drawable.s_orb, () -> openAssistant("home"));
         row(answerPanel, "专项练习", "听音、拼写与词形", R.drawable.s_book, () -> openLab("home"));
+        if(frosted){
+          RecallLens lens=data.portrait();
+          Workbench.band(this,answerPanel,"回想三题",RecallLens.MODES[lens.recommend()]);
+          add(answerPanel,txt(lens.advice(),15,Atelier.FADE,false),-2);
+          gap(answerPanel,12);
+          View start=action("练三题",R.drawable.desk_puzzle,true,()->echo.open(null));
+          start.setTag("review.echo");add(answerPanel,start,-2);
+        }
       } else {
         LinearLayout shortcuts = box(false);
         wide(shortcuts, action("学习助手", R.drawable.s_orb, false, () -> openAssistant("home")));
         gap(shortcuts, 8);
         wide(shortcuts, action("专项练习", R.drawable.s_book, false, () -> openLab("home")));
-        gap(answerPanel, 8);
+        if(!frosted)gap(answerPanel, 8);
         add(answerPanel, shortcuts, -2);
       }
       wide(buttons, answerAction("看选项", false, () -> reveal(-2)));
@@ -1106,14 +1174,28 @@ public final class WordActivity extends PaperActivity {
       section(answerPanel, "选词义", "");
       for (int i = 0; i < choices.size(); i++) {
         final int n = i;
-        add(answerPanel, action(choices.get(i), 0, false, () -> reveal(n)), -2);
+        if(!frosted)add(answerPanel, action(choices.get(i), 0, false, () -> reveal(n)), -2);
+        else{
+          LinearLayout option=box(false);option.setGravity(Gravity.CENTER_VERTICAL);
+          option.setMinimumHeight(dp(48));option.setTag("review.choice."+n);
+          option.setContentDescription(choices.get(i));glass(option,false,()->reveal(n));
+          pad(option,10,6,14,6);
+          TextView rank=txt(Character.toString((char)('A'+n)),15,Atelier.PINE,true);
+          rank.setGravity(Gravity.CENTER);rank.setBackground(Atelier.paper(this,0xb5dbefea,0x74ffffff,15));
+          option.addView(rank,dp(31),dp(31));gap(option,10);
+          wide(option,txt(choices.get(i),16,Atelier.INK,false));
+          gap(option,8);option.addView(Atelier.image(this,Atelier.NEXT),dp(15),dp(15));
+          add(answerPanel,option,-2);
+        }
         gap(answerPanel, 6);
       }
       wide(buttons, answerAction("看释义", false, () -> reveal(5)));
     } else {
       boolean tried = answer >= 0 && answer < 3;
       boolean correct = tried && choices.get(answer).equals(w.zh);
-      section(answerPanel, tried ? (correct ? "答对了" : "选错了") : "词义",
+      if(frosted&&compactReview()){
+        if(tried||answer==4)add(answerPanel,txt(tried?(correct?"答对了":"选错了"):"翻卡前想起来了吗？",13,Atelier.FADE,true),-2);
+      }else section(answerPanel, tried ? (correct ? "答对了" : "选错了") : "词义",
           answer == 4 ? "翻卡前想起来了吗？" : "");
       add(answerPanel, txt(w.zh, 23, ink, true), -2);
       if (tried && !correct) {
@@ -1134,6 +1216,7 @@ public final class WordActivity extends PaperActivity {
         wide(buttons, rating("记住了", w.k, 2));
       }
     }
+    GlassKey.dress(this,buttons);
   }
 
   private View answerAction(String label, boolean primary, Runnable onTap) {
@@ -1160,14 +1243,21 @@ public final class WordActivity extends PaperActivity {
         : minutes < 1440 ? "约 " + Math.round(minutes / 60d) + " 小时后"
         : "约 " + Math.round(minutes / 1440d) + " 天后";
     LinearLayout button=box(true); button.setGravity(Gravity.CENTER);
-    button.setMinimumHeight(dp(40)); pad(button,4,4,4,4);
+    button.setMinimumHeight(dp(frosted?60:40)); pad(button,4,4,4,4);
     glass(button,grade==2,()->grade(key,grade));
     joinedGlass(button,grade==2);
     button.setContentDescription(label); button.setTooltipText(later);
     if(Build.VERSION.SDK_INT>=30) button.setStateDescription(later);
     TextView name=txt(label,16,grade==2?white:ink,true), time=txt(later,12,grade==2?white:muted,false);
     name.setGravity(Gravity.CENTER); time.setGravity(Gravity.CENTER);
-    add(button,name,-2); add(button,time,-2);
+    if(frosted){
+      LinearLayout cap=box(false);cap.setGravity(Gravity.CENTER);
+      if(getResources().getConfiguration().screenWidthDp>=360){
+        cap.addView(Atelier.image(this,new int[]{Atelier.UNDO,Atelier.LAMP,Atelier.YES}[grade]),dp(17),dp(17));gap(cap,4);
+      }
+      name.setTextSize(14);cap.addView(name);add(button,cap,-2);gap(button,3);
+    }else add(button,name,-2);
+    add(button,time,-2);
     return button;
   }
 
@@ -1176,17 +1266,22 @@ public final class WordActivity extends PaperActivity {
     pad(controls, edge, 8, edge, 8);
     scenicDock(controls);
     LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(-1,-2);
-    if(screen.equals("role_chat") && docked()){
+    if(!frosted && screen.equals("role_chat") && docked()){
       // The dock spans the full window. Inset its content, never its backing.
       controls.setPadding(dp(168+edge)+1,dp(8),dp(edge),dp(8));
     }
-    if(controls==answerDock&&tablet()){
-      int gutter=dp(edge)+Math.max(dp(12),(getResources().getDisplayMetrics().widthPixels-dp(520))/2);
+    if((controls==answerDock&&tablet())||(frosted&&docked())){
+      int target=controls==answerDock?520:screen.equals("role_chat")?760:610;
+      int gutter=dp(edge)+Math.max(dp(12),(getResources().getDisplayMetrics().widthPixels-dp(target))/2);
       controls.setPadding(gutter,dp(8),gutter,dp(8));
     }
-    if(frosted)controls.setBackgroundColor(chrome());
+    if(frosted){
+      controls.setBackgroundColor(Color.TRANSPARENT);
+      GlassKey.dress(this,controls);
+    }
     View status=shell.findViewWithTag("workbench.status");
     int at=status==null?shell.getChildCount():shell.indexOfChild((View)status.getParent())-1;
+    if(frosted && nav!=null && nav.getParent()==shell)at=shell.indexOfChild(nav);
     shell.addView(controls,at,size);
   }
 
@@ -1196,7 +1291,7 @@ public final class WordActivity extends PaperActivity {
     boolean derived=entry!=null && entry.optBoolean("derived");
     if(reading.isEmpty() && "detail".equals(screen))return; // Full dictionary draws its own IPA.
     TextView ipa=txt(reading.isEmpty()?"":"IPA  "+reading+(derived?"  ·  按重音推导":""),16,color,false);
-    if(color==white){ipa.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);}
+    if(color==white){ipa.setGravity((frosted?Gravity.CENTER:Gravity.START)|Gravity.CENTER_VERTICAL);if(frosted)ipa.setTextColor(Atelier.FADE);}
     pad(ipa,0,4,0,0);add(host,ipa,-2);
     if(!reading.isEmpty())return;
     ipa.setVisibility(View.GONE);
@@ -1216,12 +1311,14 @@ public final class WordActivity extends PaperActivity {
   }
 
   private void reviewSentence(LinearLayout host,String ru,String zh,boolean machine) {
-    section(host,"例句","");
+    boolean concise=frosted&&compactReview();
+    if(concise){gap(host,4);rule(host);gap(host,4);}
+    else section(host,"例句","");
     LinearLayout row=box(false);
-    TextView words=serif(ru,19,ink);
+    TextView words=serif(ru,concise?17:19,ink);
     selectableWords(words,screen);
     wide(row,words);
-    row.addView(iconButton(R.drawable.s_audio,"朗读例句",()->voice.playExtracted(ru)),dp(36),dp(36));
+    row.addView(iconButton(R.drawable.s_audio,"朗读例句",()->voice.playExtracted(ru)),dp(frosted?46:36),dp(frosted?46:36));
     add(host,row,-2);
     if(!zh.isEmpty()){
       TextView translation=txt((machine?"参考机译 · ":"")+zh,15,muted,false);
@@ -1295,7 +1392,7 @@ public final class WordActivity extends PaperActivity {
   }
 
   void reveal(int n) {
-    if (answer >= 0) return;
+    if (answer >= 0 || (answer==-2 && n==-2)) return;
     answer = n;
     answerPanel.removeAllViews();
     answerDock.removeAllViews();
@@ -1303,12 +1400,32 @@ public final class WordActivity extends PaperActivity {
     renderAnswer(w, data.cards.get(w.k), lex.usage.optJSONObject(w.k));
     finishTheme(screen);
     arrive(answerPanel,150);
+    if(frosted&&compactReview()){
+      final View anchor=wordFace;
+      anchor.post(()->{
+        if(anchor!=wordFace||!anchor.isShown()||answer!=n)return;
+        Rect bounds = new Rect(0,0,anchor.getWidth(),anchor.getHeight());
+        scroll.offsetDescendantRectToMyCoords(anchor,bounds);
+        int y=Math.max(0,bounds.top-dp(6));
+        if(Atelier.motion(this))scroll.smoothScrollTo(0,y);else scroll.scrollTo(0,y);
+      });
+      return;
+    }
+    if(n==-2&&frosted&&!docked()){
+      final LinearLayout shown=answerPanel;
+      shown.post(()->{
+        if(shown.isShown()&&answer==-2){
+          int usable=scroll.getHeight()-dp(5);
+          shown.requestRectangleOnScreen(new Rect(0,0,shown.getWidth(),Math.min(usable,shown.getHeight()+dp(4))),!Atelier.motion(this));
+        }
+      });
+    }
     if(n>=0){
       TextView translation=answerPanel.findViewWithTag("review.translation");
       if(translation!=null)translation.post(()->{
         if(!translation.isAttachedToWindow())return;
         Rect bounds=new Rect(0,0,translation.getWidth(),translation.getHeight()+dp(8));
-        translation.requestRectangleOnScreen(bounds,!android.animation.ValueAnimator.areAnimatorsEnabled());
+        translation.requestRectangleOnScreen(bounds,!Atelier.motion(this));
       });
     }
   }
@@ -1399,13 +1516,21 @@ public final class WordActivity extends PaperActivity {
     searchBox.setHint("俄语、中文或拼读");
     searchBox.setBackground(null);
     searchBox.setSingleLine();
-    searchBox.setMinimumHeight(dp(36));
+    searchBox.setMinimumHeight(dp(frosted?48:36));
     searchBox.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
     searchBox.setText(query);
     searchBox.setSelection(query.length());
     wide(field, searchBox);
-    field.addView(
-        iconButton(R.drawable.s_close, "清空搜索", () -> searchBox.setText("")), dp(36), dp(36));
+    if(frosted){searchBox.setBackground(null);searchBox.setPadding(0,0,0,0);}
+    EditText currentField=searchBox;
+    ImageButton clear=iconButton(R.drawable.s_close,"清空搜索",()->{
+      currentField.setText("");
+      currentField.requestFocus();
+    });
+    clear.setTag("lookup.clear");
+    clear.setVisibility(currentField.length()==0?View.GONE:View.VISIBLE);
+    if(frosted)pad(clear,13,13,13,13);
+    field.addView(clear,dp(frosted?48:36),dp(frosted?48:36));
     add(body, field, -2);
     gap(body, 10);
     photoTools = box(false);
@@ -1414,19 +1539,24 @@ public final class WordActivity extends PaperActivity {
     wide(photoTools, action("从相册选", R.drawable.s_image, false, () -> pick(PHOTO)));
     add(body, photoTools, -2);
     if(getResources().getConfiguration().screenWidthDp>=840){
-      gap(body,16);section(body,"按词形查","");
+      gap(body,16);
+      LinearLayout formsPanel=frosted?Journal.page(this,body):body;
+      section(formsPanel,"按词形查","");
       String[][] forms={{"иду","我走 · 动词变位"},{"книгу","书 · 第四格"},{"друзья","朋友们 · 复数"}};
-      for(String[] form:forms)row(body,form[0],form[1],R.drawable.s_search,()->{
+      for(String[] form:forms)row(formsPanel,form[0],form[1],R.drawable.s_search,()->{
         searchBox.setText(form[0]);searchBox.setSelection(searchBox.length());hideKeys();
       });
     }
     matches = box(true);
+    if(frosted&&!docked())gap(body,8);
     add(secondary(), matches, -2);
     searchBox.addTextChangedListener(
         new TextWatcher() {
           public void beforeTextChanged(CharSequence s, int st, int n, int a) {}
 
           public void onTextChanged(CharSequence s, int st, int b, int c) {
+            if(currentField!=searchBox||!"search".equals(screen))return;
+            clear.setVisibility(s.length()==0?View.GONE:View.VISIBLE);
             query = s.toString();
             lookup();
           }
@@ -1455,9 +1585,15 @@ public final class WordActivity extends PaperActivity {
   }
 
   void lookup() {
+    referencePanel.cancel();
     int seq = ++searchGeneration;
     String q = query.trim();
     matches.removeAllViews();
+    if(frosted){
+      boolean reading=!q.isEmpty()||!photoText.text.isEmpty();
+      matches.setBackground(reading?Atelier.paper(this,0xc1fffdf6,0xc6ffffff,23):null);
+      int pad=reading?12:0;pad(matches,pad,pad,pad,pad);
+    }
     if (photoFooter != null) {
       shell.removeView(photoFooter);
       photoFooter = null;
@@ -1478,10 +1614,12 @@ public final class WordActivity extends PaperActivity {
         referencePanel.links(matches,"search");
         notebook.recent(matches);
         subhead(matches, "词库里的词");
+        LinearLayout suggestions=frosted?Journal.page(this,matches):matches;
+        if(frosted)pad(suggestions,10,4,10,4);
         Lexicon.Book b = lex.book(data.plan);
         for (int i = 0; i < Math.min(3, b.words.size()); i++) {
           Lexicon.Word v = data.word(b.words.get(i));
-          row(matches, v.ru, v.zh, R.drawable.s_book, () -> open(v, "search"));
+          row(suggestions, v.ru, v.zh, R.drawable.s_book, () -> open(v, "search"));
         }
       }
       return;
@@ -1525,7 +1663,8 @@ public final class WordActivity extends PaperActivity {
                         matches.removeAllViews();
                         referencePanel.heading(matches,info);
                         if(!found.isEmpty())subhead(matches,"搜索结果");
-                        else if(!info.phrase&&info.samples.isEmpty())feedback.inline(matches,"empty","没有查到释义。试试原形或更短的关键词。",null,null);
+                        boolean unmatched=found.isEmpty()&&!info.phrase&&info.forms.isEmpty()&&info.layout.isEmpty()
+                            &&info.samples.isEmpty()&&nearby.isEmpty()&&info.meaning.isEmpty();
                         if (found.isEmpty()) {
 
                           if (!nearby.isEmpty()) {
@@ -1540,6 +1679,7 @@ public final class WordActivity extends PaperActivity {
                         }
                         if(!found.isEmpty())referencePanel.word(matches,found.get(0));
                         referencePanel.samples(matches,info.samples,"search",q);
+                        referencePanel.related(matches,info,seq,unmatched);
                         if(found.size()>1)resultPage(found, 1);
                         finishTheme("search");
                       });
@@ -1808,7 +1948,7 @@ public final class WordActivity extends PaperActivity {
       CheckBox cb = new CheckBox(this);
       cb.setContentDescription("选择 " + token);
       cb.setChecked(checked.contains(token));
-      r.addView(cb, dp(36), dp(36));
+      r.addView(cb, dp(frosted?48:36), dp(frosted?48:36));
       cb.setOnCheckedChangeListener(
           (v, on) -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -1818,8 +1958,8 @@ public final class WordActivity extends PaperActivity {
             if(on)r.post(()->r.requestRectangleOnScreen(new Rect(0,0,r.getWidth(),r.getHeight()),false));
           });
       TextView word = serif(token, 18, ink);
-      word.setMinHeight(dp(36));
-      word.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+      word.setMinHeight(dp(frosted?48:36));
+      word.setGravity((frosted?Gravity.CENTER:Gravity.START)|Gravity.CENTER_VERTICAL);
       word.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
       touchAction(word, () -> lookupSelection(token,"search"));
       wide(r, word);
@@ -1828,7 +1968,7 @@ public final class WordActivity extends PaperActivity {
       read.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
       read.setContentDescription("朗读 " + token);
       touchAction(read, () -> voice.playExtracted(token));
-      r.addView(read, dp(36), dp(36));
+      r.addView(read, dp(frosted?48:36), dp(frosted?48:36));
       add(matches, r, -2);
       rule(matches);
     }
@@ -1983,6 +2123,7 @@ public final class WordActivity extends PaperActivity {
   }
 
   void subhead(LinearLayout p, String name) {
+    if(frosted){Journal.band(this,p,name,"");return;}
     gap(p, 17);
     add(p, txt(name, 17, ink, true), -2);
     gap(p, 8);
@@ -2128,60 +2269,7 @@ public final class WordActivity extends PaperActivity {
     notebook.postcardActions(panel, entry, location);
   }
 
-  void portrait() {
-    android.content.SharedPreferences prefs = getPreferences(0);
-    int identity = prefs.getInt("portraitIdentity", 0);
-    if (identity == 0) {
-      identity = new Random().nextInt(2000000000) + 1;
-      prefs.edit().putInt("portraitIdentity", identity).apply();
-    }
-    String[] keys = {"explore", "immerse", "pace"}, names = {"探索", "沉浸", "节奏"};
-    int[] initial = new int[3];
-    for (int i = 0; i < 3; i++) initial[i] = prefs.getInt("portrait_" + keys[i], 50);
-    ParticlePortrait portrait =
-        new ParticlePortrait(this, data, initial, identity,
-            getPreferences(0).getBoolean(ParticlePortrait.HIGH_QUALITY,false),c -> open(c.word(), "portrait"));
-    LinearLayout landscape = box(true,17);
-    landscape.setBackground(surface(panel,2,line));
-    add(landscape, portrait, 291);
-    TextView label = txt("X 探索    /    Y 沉浸    /    Z 节奏", 12, PaperActivity.muted, false);
-    pad(label, 15, 2, 8, 12);
-    add(landscape, label, -2);
-    gap(body, 10);
-    add(body, landscape, -2);
-    gap(body, 9);
-    add(body, txt("滑动旋转，点标记查看单词，蓝色表示待复习。", 14, muted, false), -2);
-    section("我的偏好", "");
-    add(body, txt("学过的词、练过的对话类型、对话轮数和活跃天数，都会改变图中各点的分布。", 14, muted, false), -2);
-    for (int i = 0; i < 3; i++) {
-      final int axis = i;
-      LinearLayout r = box(false);
-      TextView axisLabel = txt(names[i], 14, ink, true);
-      r.addView(axisLabel, dp(47), dp(36));
-      SeekBar knob = new SeekBar(this);
-      knob.setContentDescription(names[i]);
-      knob.setMax(100);
-      knob.setProgress(initial[i]);
-      knob.setMinimumHeight(dp(36));
-      wide(r, knob);
-      add(body, r, -2);
-      knob.setOnSeekBarChangeListener(
-          new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar b, int v, boolean user) {
-              if (user) {
-                portrait.setPreference(axis, v);
-                prefs.edit().putInt("portrait_" + keys[axis], v).apply();
-              }
-            }
-
-            public void onStartTrackingTouch(SeekBar b) {}
-
-            public void onStopTrackingTouch(SeekBar b) {
-              b.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            }
-          });
-    }
-  }
+  void portrait() {new PortraitScreen(this).show();}
 
   void credits() {
     try (java.io.BufferedReader reader =
@@ -2246,26 +2334,31 @@ public final class WordActivity extends PaperActivity {
     gap(body, 9);
     assistant.addReminder(()->openAssistant("atlas"));
     gap(body, 13);
-    row(body,"我的粒子像","查看学习记录在三个维度的分布",R.drawable.s_orb,()->show("portrait"));
+    new PortraitScreen(this).link(body);
     LinearLayout journal=secondary();
+    if(frosted&&!docked())gap(journal,12);
     quoteTeaser(journal);
     Map<String,Double> interests=data.interests();
     if(!interests.isEmpty()){
       gap(journal,14);
-      add(journal,txt("最近聊到的词",18,blue,true),-2);
+      LinearLayout topics=frosted?Journal.page(this,journal):journal;
+      add(topics,txt("最近聊到的词",16,blue,true),-2);
       List<String> ranked=new ArrayList<>(interests.keySet());
       ranked.sort(Comparator.<String>comparingDouble(interests::get).reversed().thenComparing(k->k));
       for(String key:ranked.subList(0,Math.min(5,ranked.size()))){
-        Workbench.lineItem(this,journal,0,key,"",()->lookupSelection(key,"atlas"));
+        Workbench.lineItem(this,topics,0,key,"",()->lookupSelection(key,"atlas"));
       }
     }
-    row(body, "俄语对话", "用离线模型练真实场景", R.drawable.s_chat, () -> show("role_chat"));
-    row(body, "记忆曲线", "预测、复习计划与练习记录", R.drawable.s_curve, this::memoryChart);
-    row(body, "最近练过", "查看词表和熟练度", R.drawable.s_clock, () -> {
+    if(frosted)gap(body,12);
+    LinearLayout choices=frosted?Journal.page(this,body):body;
+    if(frosted)pad(choices,10,5,10,5);
+    row(choices, "俄语对话", "用离线模型练真实场景", R.drawable.s_chat, () -> show("role_chat"));
+    row(choices, "记忆曲线", "预测、复习计划与练习记录", R.drawable.s_curve, this::memoryChart);
+    row(choices, "最近练过", "查看词表和熟练度", R.drawable.s_clock, () -> {
       recentPage=0;
       show("recent");
     });
-    row(body, "专项练习", "听音、拼写与词形", R.drawable.s_book, () -> openLab("atlas"));
+    row(choices, "专项练习", "听音、拼写与词形", R.drawable.s_book, () -> openLab("atlas"));
   }
 
   private void recentWords() {
@@ -2277,7 +2370,7 @@ public final class WordActivity extends PaperActivity {
       feedback.inline(body,"empty","练过的词会收在这里。","去斩词",this::start);
       return;
     }
-    add(body,txt("熟练度是现在看到俄文时，算法估算你能想起词义的概率。",14,muted,false),-2);
+    add(body,txt("刚练过的词先等复测。数字是再过一天，预计还能想起词义的概率。",14,muted,false),-2);
     gap(body,8);
     int pages=(list.size()+RECENT_PAGE_SIZE-1)/RECENT_PAGE_SIZE;
     recentPage=Math.max(0,Math.min(recentPage,pages-1));
@@ -2298,7 +2391,7 @@ public final class WordActivity extends PaperActivity {
       gap(r,8);
       LinearLayout maturity=box(false);
       maturity.setGravity(Gravity.CENTER_VERTICAL);
-      String value=MemoryForecast.percent(MemoryForecast.probability(c,now));
+      String value=MemoryForecast.familiarity(c,now);
       sym(maturity,R.drawable.s_clock,blue,18);
       gap(maturity,4);
       TextView percent=txt(value,15,blue,true);
@@ -2347,7 +2440,12 @@ public final class WordActivity extends PaperActivity {
     wide(listening, action("听发音", R.drawable.s_audio, true, () -> voice.play(w.ru)));
     gap(listening,8);
     wide(listening, action("慢速读音", 0, false, () -> voice.playSlow(w.ru)));
-    add(body,listening,-2);
+    add(body,listening,-2); 
+    if(EchoRound.safe(data.word(w.k))){
+      gap(body,8);
+      View round=action("从这个词开始练",R.drawable.desk_puzzle,false,()->echo.open(w.k));
+      round.setTag("echo.word");add(body,round,-2);
+    }
     gap(body, 8);
     if (c == null) {
       add(
@@ -2616,6 +2714,7 @@ public final class WordActivity extends PaperActivity {
   }
   @Override
   protected void onStop() {
+    referencePanel.cancel();
     ui.removeCallbacks(modelDownloads);
     feedback.stop();
     onContentAction();
@@ -2624,7 +2723,18 @@ public final class WordActivity extends PaperActivity {
   }
 
   @Override
+  public void onTrimMemory(int level){
+    super.onTrimMemory(level);
+    if(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW){
+      ExampleModel.trim();
+      ExampleAcceleration.stop();
+    }
+  }
+
+  @Override
   protected void onDestroy() {
+    referencePanel.close();
+    ExampleAcceleration.stop();
     desk.close();
     updates.close();
     roleChat.close();

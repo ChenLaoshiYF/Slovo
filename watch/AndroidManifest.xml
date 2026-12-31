@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="studio.tingye.watch"
-    android:versionCode="1" android:versionName="1.0">
+    android:versionCode="3" android:versionName="1.2">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <uses-feature android:name="android.hardware.type.watch" android:required="false" />
     <application android:label="词汐" android:allowBackup="false"

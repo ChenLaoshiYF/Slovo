@@ -1,7 +1,10 @@
 import SwiftUI
 
 extension Color {
-    static let pine = Color(red: 31/255, green: 95/255, blue: 168/255)
+    static var pine: Color {
+        UserDefaults.standard.bool(forKey: "display.gray") ? Color(red: 31/255, green: 95/255, blue: 168/255) :
+            Color(red: 4/255, green: 88/255, blue: 96/255)
+    }
     static let rust = Color(red: 31/255, green: 35/255, blue: 40/255)
     static let paper = Color(red: 236/255, green: 238/255, blue: 240/255)
 }
@@ -10,27 +13,111 @@ extension Color {
 struct SlovoSurface: View {
     @AppStorage("display.gray") private var gray = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    private static let shore = UIImage(contentsOfFile: Resource.url("karelia_shore.webp").path)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private static let shores = ["altai_autumn", "karelia_shore", "neva_evening"].compactMap {
+        UIImage(contentsOfFile: Resource.url($0 + ".webp").path)
+    }
+    var index: Int = 0
+    init(index: Int = 0) { self.index = index }
 
     var body: some View {
         ZStack {
             Color.paper
-            if !gray && !reduceTransparency, let photo = Self.shore {
+            if !gray && !reduceTransparency && !Self.shores.isEmpty {
+                let active = reduceMotion ? 0 : abs(index % Self.shores.count)
                 GeometryReader { proxy in
-                    Image(uiImage: photo).resizable().scaledToFill()
-                        .frame(width: proxy.size.width, height: proxy.size.height)
-                        .saturation(0.14).blur(radius: 18, opaque: true)
-                        .opacity(0.22).clipped()
+                    ZStack {
+                        Image(uiImage: Self.shores[active]).resizable().scaledToFill()
+                            .frame(width: proxy.size.width, height: proxy.size.height)
+                            .scaleEffect(1.035).blur(radius: 2.3).opacity(0.62)
+                            .id(active).transition(.opacity)
+                    }
+                    .frame(width: proxy.size.width, height: proxy.size.height).clipped()
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.55), value: active)
                 }
             }
         }.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
+/// Reading surfaces use material. The native interactive glass is reserved for controls.
+private struct LakeMaterial: ViewModifier {
+    @AppStorage("display.gray") private var gray = false
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    let radius: CGFloat
+    init(radius: CGFloat) { self.radius = radius }
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: gray ? 4 : radius, style: .continuous)
+        if gray || opaque {
+            content.background(Color.white, in: shape)
+                .overlay(shape.stroke(.black.opacity(0.14), lineWidth: 0.7).allowsHitTesting(false))
+        } else {
+            content.background(.regularMaterial, in: shape)
+                .overlay(shape.stroke(.white.opacity(0.67), lineWidth: 0.8).allowsHitTesting(false))
+        }
+    }
+}
+
+private struct ShoreButtonStyle: ButtonStyle {
+    let primary: Bool
+    let gray: Bool
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    init(primary: Bool, gray: Bool) {
+        self.primary = primary
+        self.gray = gray
+    }
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: gray ? 4 : 21, style: .continuous)
+        return configuration.label
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 8)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(shape)
+            .foregroundStyle(primary ? Color.white : Color.pine)
+            .background(primary ? Color.pine : Color.clear, in: shape)
+            .modifier(LakeMaterial(radius: 21))
+            .overlay(shape.fill(Color.black.opacity(configuration.isPressed ? 0.09 : 0)).allowsHitTesting(false))
+            .scaleEffect(configuration.isPressed && !gray && !still ? 0.975 : 1)
+            .opacity(enabled ? 1 : 0.53)
+            .animation(still || gray ? nil : .easeOut(duration: configuration.isPressed ? 0.08 : 0.18), value: configuration.isPressed)
+    }
+}
+
+private struct LakeKey: ViewModifier {
+    @AppStorage("display.gray") private var gray = false
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    let primary: Bool
+    init(primary: Bool) { self.primary = primary }
+    @ViewBuilder func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *), !gray && !opaque {
+            if primary {
+                content.buttonStyle(.glassProminent).tint(Color.pine)
+                    .buttonBorderShape(.roundedRectangle(radius: 23))
+            } else {
+                content.buttonStyle(.glass).tint(Color.pine)
+                    .buttonBorderShape(.roundedRectangle(radius: 23))
+            }
+        } else {
+            traditional(content)
+        }
+        #else
+        traditional(content)
+        #endif
+    }
+    @ViewBuilder private func traditional(_ content: Content) -> some View {
+        content.buttonStyle(ShoreButtonStyle(primary: primary, gray: gray))
+    }
+}
+
 extension View {
+    func lakePanel(_ radius: CGFloat = 21) -> some View { modifier(LakeMaterial(radius: radius)) }
+    func lakeKey(primary: Bool = false) -> some View { modifier(LakeKey(primary: primary)) }
     func paperPanel() -> some View {
-        padding(12).frame(maxWidth: .infinity, alignment: .leading)
-            .background(.background, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+        padding(15).frame(maxWidth: .infinity, alignment: .leading).lakePanel()
     }
 }
 
@@ -39,6 +126,7 @@ struct SlovoApp: App {
     @StateObject private var store = StudyStore()
     @StateObject private var tutor = Tutor()
     @State private var tab = 0
+    @AppStorage("display.gray") private var gray = false
 
     var body: some Scene {
         WindowGroup {
@@ -60,7 +148,7 @@ struct SlovoApp: App {
             }
             .tint(.pine)
             .preferredColorScheme(.light)
-            .buttonBorderShape(.roundedRectangle(radius: 3))
+            .buttonBorderShape(.roundedRectangle(radius: gray ? 4 : 20))
             .monospacedDigit()
             .sheet(item: $store.details) { entry in
                 NavigationStack { EntrySheet(entry: entry) }
@@ -97,15 +185,18 @@ struct Desk: View {
     @State private var expanded = false
     @State private var query = ""
     @State private var results = [Definition]()
+    @State private var everyday: [DailyLine] = []
     @State private var searchState = ""
     @State private var showAnswer = false
+    @State private var choices = [String]()
+    @State private var rejected = Set<String>()
     @FocusState private var focus: Bool
     @Namespace private var searchTransition
 
     var body: some View {
         GeometryReader { proxy in
             ZStack {
-                SlovoSurface()
+                SlovoSurface(index: store.today)
                 if expanded {
                     searchOverlay(proxy.size)
                 } else {
@@ -144,19 +235,21 @@ struct Desk: View {
             if expanded { focus = id == nil }
         }
         .onChange(of: phase) { _, value in if value == .active && store.queue.isEmpty { store.fill() } }
-        .onChange(of: store.record.book) { _, _ in showAnswer = false }
-        .onChange(of: store.queue.first) { _, _ in showAnswer = false }
+        .onChange(of: store.record.book) { _, _ in resetCard() }
+        .onChange(of: store.queue.first) { _, _ in resetCard() }
         .task(id: expanded ? query : "") {
             results = []
+            everyday = []
             searchState = ""
             guard expanded, !Resource.key(query).isEmpty else { return }
             do {
                 try await Task.sleep(for: .milliseconds(180))
+                everyday = Array(DailyLine.matches(query).prefix(3))
                 searchState = "正在查本地词典…"
                 let items = try await store.dictionary.search(query, library: store.library)
                 try Task.checkCancellation()
                 results = items
-                searchState = items.isEmpty ? "暂时没查到，试试原形或中文释义。" : ""
+                searchState = items.isEmpty && everyday.isEmpty ? "暂时没查到，试试原形或中文释义。" : ""
             } catch is CancellationError {
                 return
             } catch { searchState = "词典暂时无法读取，请检查剩余空间。" }
@@ -174,24 +267,24 @@ struct Desk: View {
     private var searchBar: some View {
         HStack(spacing: 14) {
             Button {
-                withAnimation(reduced ? nil : .snappy(duration: 0.34)) { expanded = true }
+                withAnimation(reduced ? nil : .easeInOut(duration: 0.28)) { expanded = true }
             } label: {
                 HStack {
                     Image(systemName: "magnifyingglass")
                     Text("查俄语或中文")
                     Spacer()
                 }.foregroundStyle(.secondary).padding(.horizontal, 14).frame(minHeight: 46)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 3))
+                    .lakePanel(21)
                     .matchedGeometryEffect(id: "search", in: searchTransition)
             }.buttonStyle(.plain)
-            Button(action: openChat) { Label("问 AI", systemImage: "bubble.left").font(.subheadline.weight(.medium)) }
-                .frame(minHeight: 44)
+            Button(action: openChat) { Label("问 AI", systemImage: "bubble.left").font(.subheadline.weight(.medium)).frame(minWidth: 74, minHeight: 44) }
+                .lakeKey()
         }
     }
 
     private func closeSearch() {
         focus = false
-        withAnimation(reduced ? nil : .easeOut(duration: 0.24)) {
+        withAnimation(reduced ? nil : .easeInOut(duration: 0.28)) {
             expanded = false
             query = ""
             results = []
@@ -232,7 +325,7 @@ struct Desk: View {
             }
             .padding(.leading, 14).padding(.trailing, 6)
             .frame(width: width).frame(minHeight: 50)
-            .background(.white, in: RoundedRectangle(cornerRadius: 3))
+            .lakePanel(21)
             .matchedGeometryEffect(id: "search", in: searchTransition)
             .position(x: size.width / 2, y: midpoint)
         }
@@ -249,11 +342,14 @@ struct Desk: View {
                     }
                 }
             }.fixedSize(horizontal: false, vertical: true)
-        } else if !searchState.isEmpty {
+        } else if !searchState.isEmpty && everyday.isEmpty {
             Text(searchState).font(.footnote).foregroundStyle(.secondary)
         } else {
             ScrollView {
                 LazyVStack(spacing: 0) {
+                    if !everyday.isEmpty && (results.isEmpty || query.count >= 5) {
+                        ForEach(everyday) { row in DailyRow(item: row, hide: false); Divider() }
+                    }
                     ForEach(results) { item in
                         Button { store.details = item } label: {
                             HStack(spacing: 10) {
@@ -263,11 +359,74 @@ struct Desk: View {
                             }.frame(minHeight: 44).contentShape(Rectangle())
                         }.buttonStyle(.plain)
                     }
+                    if !results.isEmpty && query.count < 5 {
+                        ForEach(everyday) { row in DailyRow(item: row, hide: false); Divider() }
+                    }
                 }
             }
-            .frame(maxHeight: CGFloat(results.count) * 44)
+            .frame(maxHeight: everyday.isEmpty ? CGFloat(results.count) * 44 : .infinity)
             .scrollDismissesKeyboard(.never)
         }
+    }
+
+    private func resetCard() {
+        showAnswer = false
+        choices = []
+        rejected = []
+    }
+
+    private func makeChoices(for target: Card) {
+        func meanings(_ value: String) -> Set<String> {
+            let parts = value.components(separatedBy: CharacterSet(charactersIn: "，、；;,/（）()"))
+            return Set(parts.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })
+        }
+        var used = meanings(target.zh)
+        var pool = Array(store.queue.dropFirst().prefix(16))
+        pool += Array((store.current?.words ?? []).prefix(96))
+        pool += Array((store.library.books.first?.words ?? []).prefix(32))
+        // Prefer the same part of speech. Repeated translations would give two correct answers.
+        let cards = Set(pool).compactMap { store.card($0) }.shuffled()
+        var next = [target.zh]
+        for samePart in [true, false] {
+            for other in cards where (other.pos == target.pos) == samePart && other.ru != target.ru {
+                let otherMeanings = meanings(other.zh)
+                guard !otherMeanings.isEmpty, used.isDisjoint(with: otherMeanings) else { continue }
+                next.append(other.zh)
+                used.formUnion(otherMeanings)
+                if next.count == 3 {
+                    choices = next.shuffled()
+                    return
+                }
+            }
+        }
+        showAnswer = true
+    }
+
+    @ViewBuilder private func translationChoices(_ card: Card) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(choices, id: \.self) { option in
+                let missed = rejected.contains(option)
+                Button {
+                    if option == card.zh { showAnswer = true }
+                    else { rejected.insert(option) }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: missed ? "xmark" : "circle")
+                            .frame(width: 20).accessibilityHidden(true)
+                        Text(option).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }.frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .foregroundStyle(missed ? Color.secondary : Color.pine)
+                .disabled(missed)
+                .accessibilityIdentifier(option == card.zh ? "meaning-right" : "meaning-other")
+                if option != choices.last { Divider() }
+            }
+            if !rejected.isEmpty {
+                Text("再选一次，稍后会重练这个词。").font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("meaning-retry")
+            }
+        }.paperPanel()
     }
 
     private var review: some View {
@@ -281,7 +440,7 @@ struct Desk: View {
             }.font(.subheadline)
             if let key = store.queue.first, let card = store.card(key) {
                 VStack(spacing: 8) {
-                    Text(card.display).font(.system(.headline, design: .default)).multilineTextAlignment(.center)
+                    Text(card.display).font(.system(.title, design: .serif)).multilineTextAlignment(.center)
                         .minimumScaleFactor(0.76).lineLimit(2).padding(.top, 6)
                     HStack(spacing: 2) {
                         if !card.ipa.isEmpty { Text(card.ipa).foregroundStyle(.secondary).padding(.trailing, 4) }
@@ -299,36 +458,47 @@ struct Desk: View {
                         if card.example.count == 2 { Bilingual(line: card.example + card.ids) }
                     }
                 }.frame(maxWidth: .infinity).paperPanel()
-                HStack(spacing: 10) {
+                if !choices.isEmpty && !showAnswer { translationChoices(card) }
+                HStack(spacing: 8) {
                     if showAnswer {
-                        gradeButton("忘了", 0, key)
-                        gradeButton("模糊", 1, key)
+                        if rejected.isEmpty {
+                            gradeButton("忘了", 0, key)
+                            gradeButton("模糊", 1, key)
+                            gradeButton("我认识", 2, key)
+                        } else {
+                            gradeButton("稍后再练", 0, key)
+                        }
                     } else {
+                        if choices.isEmpty {
+                            Button { makeChoices(for: card) } label: {
+                                Text("看选项").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                            }.lakeKey()
+                                .accessibilityIdentifier("review-options")
+                        }
                         Button {
-                            withAnimation(reduced ? nil : .easeInOut(duration: 0.22)) { showAnswer = true }
+                            withAnimation(reduced ? nil : .linear(duration: 0.1)) { showAnswer = true }
                         } label: {
                             Text("看释义").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
-                        }.background(.white, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        }.lakeKey()
+                        if choices.isEmpty { gradeButton("我认识", 2, key) }
                     }
-                    gradeButton("我认识", 2, key)
                 }
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(store.current?.words.isEmpty == true ? "还没收藏单词" : "这轮练完了").font(.headline)
                     if store.current?.words.contains(where: { store.record.memory[$0] == nil }) == true {
-                        Button("再学 5 个") { store.fill(extra: 5) }
-                    } else { Button("换一本词书") { tab = 1 } }
+                        Button("再学 5 个") { store.fill(extra: 5) }.lakeKey(primary: true)
+                    } else { Button("换一本词书") { tab = 1 }.lakeKey() }
                 }.paperPanel()
             }
         }.frame(maxWidth: .infinity)
     }
 
     private func gradeButton(_ title: String, _ score: Int, _ key: String) -> some View {
-        Button { showAnswer = false; store.grade(key, score) } label: {
+        Button { resetCard(); store.grade(key, score) } label: {
             Text(title).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
         }
-        .foregroundStyle(score == 2 ? Color.white : (score == 0 ? Color.rust : Color.pine))
-        .background(score == 2 ? Color.pine : Color.white, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+        .lakeKey(primary: score == 2)
     }
 
     private var queuePreview: some View {
@@ -389,6 +559,13 @@ struct Desk: View {
                 Image(systemName: "chevron.right").font(.caption)
             }.frame(minHeight: 44)
             Divider()
+            NavigationLink { DailyPage() } label: {
+                Label("生活口语", systemImage: "quote.bubble")
+                Spacer()
+                Text("256 句").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").font(.caption)
+            }.accessibilityIdentifier("daily-open").frame(minHeight: 44)
+            Divider()
             NavigationLink { LifeGuideView() } label: {
                 Label("在俄生活", systemImage: "map")
                 Spacer()
@@ -399,6 +576,7 @@ struct Desk: View {
 }
 
 struct Landscape: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
     let index: Int
     var height: CGFloat = 118
     @EnvironmentObject private var store: StudyStore
@@ -413,10 +591,10 @@ struct Landscape: View {
                             .frame(width: proxy.size.width, height: proxy.size.height).clipped()
                     }
 
-                    Text(photo.title).font(.caption.weight(.medium)).foregroundStyle(.primary).padding(8).background(Color.paper)
+                    Text(photo.title).font(.caption.weight(.medium)).foregroundStyle(.primary).padding(8).lakePanel(14).padding(9)
                 }.id(photo.id).transition(.opacity)
-            }.frame(height: height).clipShape(RoundedRectangle(cornerRadius: 3))
-            .animation(.linear(duration: 0.1), value: photo.id)
+            }.frame(height: height).clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
+            .animation(reduced ? nil : .easeInOut(duration: 0.5), value: photo.id)
         }
     }
 }

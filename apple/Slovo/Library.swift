@@ -201,6 +201,11 @@ final class Pronunciation {
     private var player: AVAudioPlayer?
     private lazy var ranges = (try? Resource.decode([String: [Int]].self, "voice.json")) ?? [:]
 
+    private lazy var daily: [String: [Int]] = {
+        let all = (try? Resource.decode([String: [Int]].self, "daily-voice.json")) ?? [:]
+        return Dictionary(all.map { (Resource.key($0.key), $0.value) }, uniquingKeysWith: { a, _ in a })
+    }()
+
     func say(_ text: String, slow: Bool = false) {
         player?.stop()
         speech.stopSpeaking(at: .immediate)
@@ -208,8 +213,9 @@ final class Pronunciation {
         try? session.setCategory(.playback, mode: .spokenAudio, options: [.mixWithOthers])
         try? session.setActive(true)
         let key = Resource.key(text)
-        if let range = ranges[key], range.count == 2,
-           let input = try? FileHandle(forReadingFrom: Resource.url("voice.pack")) {
+        let clip = daily[key]
+        if let range = clip ?? ranges[key], range.count == 2, range[0] >= 0, range[1] > 0,
+           let input = try? FileHandle(forReadingFrom: Resource.url(clip == nil ? "voice.pack" : "daily.mp3")) {
             defer { try? input.close() }
             do {
                 try input.seek(toOffset: UInt64(range[0]))

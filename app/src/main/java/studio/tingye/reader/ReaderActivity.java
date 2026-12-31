@@ -69,7 +69,11 @@ public class ReaderActivity extends Activity {
                 if (!f.toPath().startsWith(library.getCanonicalFile().toPath()))
                   throw new IOException();
                 in = new FileInputStream(f);
-              } else if ("/scenery/park.webp".equals(path))
+              } else if ("/brush/objects.png".equals(path))
+                in = getResources().openRawResource(R.drawable.atlas_art);
+              else if ("/brush/tools.png".equals(path))
+                in = getResources().openRawResource(R.drawable.atlas_tools);
+              else if ("/scenery/park.webp".equals(path))
                 in = getResources().openRawResource(R.raw.land_park);
               else if ("/scenery/mist.webp".equals(path))
                 in = getResources().openRawResource(R.raw.mist_park);
@@ -87,7 +91,11 @@ public class ReaderActivity extends Activity {
             }
           }
         });
-    web.loadUrl(origin + "/classroom.html");
+    android.content.SharedPreferences options=getSharedPreferences("WordActivity",MODE_PRIVATE);
+    boolean lake=options.getBoolean(FrostPane.KEY,true);
+    boolean still=options.getBoolean(Atelier.STILL,false)||!android.animation.ValueAnimator.areAnimatorsEnabled();
+    boolean light=options.getBoolean("glass.simple",false)||android.os.Build.VERSION.SDK_INT<31;
+    web.loadUrl(origin + "/classroom.html?theme="+(lake?"lake":"gray")+(still?"&still=1":"")+(light?"&light=1":""));
   }
 
   void notice(String message) {
@@ -151,6 +159,9 @@ public class ReaderActivity extends Activity {
         android.net.ConnectivityManager cm=getSystemService(android.net.ConnectivityManager.class);
         return cm!=null && cm.getActiveNetwork()==null;
       }catch(SecurityException ignored){return false;}
+    }
+    @JavascriptInterface public void leave(){
+      runOnUiThread(()->{ if(!isFinishing()&&!isDestroyed())finish(); });
     }
     @JavascriptInterface public String version(){return BuildConfig.VERSION_NAME;}
     @JavascriptInterface

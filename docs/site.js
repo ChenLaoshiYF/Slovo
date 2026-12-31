@@ -34,35 +34,22 @@ function skipPageTurn(event) {
 addEventListener("pageswap", skipPageTurn);
 addEventListener("pagereveal", skipPageTurn);
 
-function travelCover() {
-  const card = document.querySelector("#postcard");
-  if (!card) return;
-  const captions = {
-    tram:["圣彼得堡 · 清晨","Трамвай","晨雾里驶过街道的电车"],
-    train:["夜行列车 · 车厢","В дороге","卧铺车窗旁的一杯热茶"],
-    cafe:["街角咖啡馆 · 雨天","Кофейня","雨窗另一边的咖啡馆灯光"]
-  };
-  const image = document.querySelector("#hero-img");
-  let current = "tram", request = 0;
-  document.querySelectorAll(".edition-nav button").forEach(button => {
-    button.addEventListener("click", async () => {
-      const key = button.dataset.scene;
-      const turn = ++request;
-      if (key === current) return;
-      const preload = new Image();
-      preload.src = "media/journal-" + key + ".webp";
-      try { await preload.decode(); } catch { return; }
-      if (turn !== request) return;
-      current = key;
-      image.src = preload.src;
-      image.alt = captions[key][2] + "，旅行场景插图";
-      document.querySelector("#hero-place").textContent = captions[key][0];
-      document.querySelector("#hero-ru").textContent = captions[key][1];
-      document.querySelectorAll(".edition-nav button").forEach(b => b.setAttribute("aria-pressed",String(b === button)));
-      if (!document.documentElement.classList.contains("still") && image.animate) {
-        image.animate([{opacity:.55},{opacity:1}],{duration:100,easing:"linear"});
-      }
-    });
-  });
+function travelCover(){
+ const pair=document.querySelector('.lake-pair');if(!pair)return;
+ let seq=0;
+ const buttons=[...document.querySelectorAll('.edition-nav [data-demo]')];
+ const shots=[document.querySelector('#lake-wide'),document.querySelector('#lake-phone')];
+ for (const button of buttons)button.addEventListener("click",async()=>{
+   const k=button.dataset.demo, tic=++seq;
+   const imgs=['tablet','phone'].map(kind=>{const im=new Image();im.src='media/'+kind+'-'+k+'-0160.webp';return im});
+   try{await Promise.all(imgs.map(im=>im.decode()))}catch{if(tic===seq)location.href='guide.html?screen='+k+'#screens';return}
+   if(tic!==seq)return;
+   pair.href='guide.html?screen='+k+'#screens';
+   shots.forEach((el,i)=>{
+    el.src=imgs[i].src;el.alt=(i?'手机':'平板')+button.textContent;
+    if(el.animate&&!document.documentElement.classList.contains('still'))el.animate([{opacity:.6},{opacity:1}],{duration:215,easing:'ease-out'})
+   });
+   buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+ });
 }
 travelCover();

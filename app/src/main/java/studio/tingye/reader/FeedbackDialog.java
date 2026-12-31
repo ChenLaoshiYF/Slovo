@@ -19,7 +19,7 @@ final class FeedbackDialog extends AlertDialog.Builder {
     Context c = dialog.getContext();
     int inset = TideControls.dp(c,8);
     window.setBackgroundDrawable(new InsetDrawable(
-        TideControls.surface(c,PaperActivity.panel,PaperActivity.panel,2,PaperActivity.line),inset));
+        Atelier.on(c)?Atelier.paper(c,0xfbfffdf6,0xfaffffff,26):TideControls.surface(c,PaperActivity.panel,PaperActivity.panel,2,PaperActivity.line),inset));
     window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
     window.setDimAmount(.18f);
     window.setElevation(0);window.setWindowAnimations(0);

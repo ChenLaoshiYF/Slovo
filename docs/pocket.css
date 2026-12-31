@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-:root{--paper:#f3f5f6;--ink:#1f2328;--blue:#1f5fa8;--hint:#586475;--edge:#c3c7cc;--light:#e7edf4;--panel:#fff;font:15px/1.53 system-ui,"Noto Sans SC","Microsoft Yahei",sans-serif;color:var(--ink);background:var(--paper);-webkit-text-size-adjust:100%}
+:root{--paper:#edf1eb;--ink:#12343b;--blue:#045860;--hint:#425e63;--edge:#bfd3ce;--light:#d7f1e8;--panel:#fff;font:15px/1.53 system-ui,"Noto Sans SC","Microsoft Yahei",sans-serif;color:var(--ink);background:var(--paper);-webkit-text-size-adjust:100%}
 body,h1,h2,p{margin:0}body{padding-bottom:env(safe-area-inset-bottom)}
 body *{min-width:0;overflow-wrap:anywhere}
 [hidden]{display:none!important}
@@ -13,7 +13,7 @@ button{transition:border-color 90ms linear,background-color 90ms linear}
 button:disabled{color:#707985;cursor:default;background:var(--paper)}
 button:enabled:active{background:var(--light);border-color:var(--blue)}
 button.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
-button.primary:active:enabled{background:#174b86}
+button.primary:active:enabled{background:#043d44}
 button[aria-pressed=true]{background:var(--light);color:var(--blue);border-color:var(--blue)}
 button:focus-visible,a:focus-visible,input:focus,select:focus,summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .line{width:min(920px,100%);margin:auto;padding:0 16px}
@@ -56,7 +56,7 @@ summary .num{float:right;line-height:22px}
 .choices{display:grid;gap:8px;margin-top:14px}
 .choices button{display:grid;grid-template-columns:1.8em minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;padding:11px 12px;line-height:1.38}
 .choices button.ok{color:var(--blue);background:var(--light);border-color:var(--blue)}
-.choices button.missed{border-style:dashed;border-color:#586475;color:var(--hint)}
+.choices button.missed{border-style:dashed;border-color:#425e63;color:var(--hint)}
 .choices .mark{font-size:12px}
 .response:not(:empty){margin:14px 0 0;border-left:3px solid var(--blue);padding:1px 0 1px 10px;font-size:14px;line-height:1.6}
 .response b{display:block;font-weight:600}
@@ -103,3 +103,22 @@ footer a{padding:12px 0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(hover:hover){button:hover:enabled:not(.primary),.units button:hover{border-color:var(--blue)}a:hover{text-decoration:underline}}
 
+
+body::before{content:"";position:fixed;inset:-6px;z-index:-1;background:linear-gradient(#f6fbf7ac,#f9f5e9ce),url("media/altai-lake.webp") center 50%/cover;filter:blur(3px)}
+header,article,aside,#lines,section#offline,.panel{
+ background:#fffef9c4;backdrop-filter:blur(17px) saturate(108%);-webkit-backdrop-filter:blur(17px) saturate(108%);border-color:#fff9
+}
+.brand img{border-radius:10px}
+button,input,select,.choices button{border-radius:22px;border-color:#cddfd8}
+aside,article,#lines,section#offline{border-radius:22px;overflow:hidden}
+article .question[lang=ru],article .ru{font-family:Georgia,"Noto Serif",serif;font-weight:500}
+#meter,#meter div{border-radius:8px}
+.units button{border-radius:14px}
+nav.line{padding-block:4px}
+nav a{border-radius:24px;border-width:0;padding:0 8px}
+nav a[aria-current]{background:#b9e7ddbd}
+button{transition:background-color .18s ease-out,border-color .18s ease-out}
+#work{padding-bottom:24px}
+footer.line{background:#fffef9bd;border-radius:20px;border:0;padding-inline:14px}
+@media(max-width:360px){.brand{gap:5px}.brand img{width:27px;height:27px}.brand span{padding-left:5px}nav a{padding:0 3px}}
+@media(prefers-reduced-transparency:reduce){body::before{display:none}header,article,aside,#lines,section#offline,.panel{background:#fffef9;backdrop-filter:none}}

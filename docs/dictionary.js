@@ -113,13 +113,23 @@ async function prepareOffline(){
  try{
   const ready=await Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(()=>r(null),12000))]);
   if(!ready)return retry("本次可查 · 离线缓存未开启");
-  const cache=await caches.open("slovo-study-0151-site7");
-  await cache.put(dbURL,new Response(data,{headers:{"Content-Type":"application/octet-stream"}}));
-  if(!await cache.match(new URL("dictionary.html",location.href).href)){
-   const shell=await fetch(new URL("dictionary.html",location.href).href,{signal:AbortSignal.timeout?.(30000)});
-   if(!shell.ok||shell.redirected)throw Error("no-shell");
-   await cache.put(new URL("dictionary.html",location.href).href,shell);
+  const cache=await caches.open("slovo-study-lake-2");
+  // On the first visit the worker might not yet control the page. Store the actual local
+  // scripts, stylesheet and brand assets before promising a cold offline restart.
+  const shellFiles = new Set(["dictionary.html","media/altai-lake.webp","media/slovo-lake.webp"]);
+  for (const tag of document.querySelectorAll('script[src],link[rel="stylesheet"]')) {
+    const url=new URL(tag.src||tag.href,location.href);
+    if(url.origin===location.origin)shellFiles.add(url.href);
   }
+  for(const file of shellFiles){
+    const ref=new URL(file,location.href), key=new URL(ref.href);
+    key.search="";key.hash="";
+    if(await cache.match(key.href))continue;
+    const asset=await fetch(ref,{signal:AbortSignal.timeout?.(30000)});
+    if(!asset.ok||asset.redirected)throw Error("no-shell");
+    await cache.put(key.href,asset);
+  }
+  await cache.put(dbURL,new Response(data,{headers:{"Content-Type":"application/octet-stream"}}));
   label.textContent="离线词典已就绪 · 17.9 MB";
   await caches.delete(vault).catch(()=>{});
  }catch{return retry("本次可查 · 未保存，请检查剩余空间和网络")}
@@ -399,7 +409,7 @@ document.addEventListener("keydown",e=>{if(e.key==="/"&&!e.ctrlKey&&!e.altKey&&!
     const offline=button(label,'保存离线词典（17.9 MB）',start,'txt');
     let requested=false;
     function start(){
-     if(requested||full)return;
+     if(requested)return;
      requested=true;
      label.textContent='按需查词 · 正在准备离线词库';void prepareOffline();
     }

@@ -3,14 +3,15 @@ import { util } from '@kit.ArkTS';
 import { Pack, Quiz, Stage, Scene, challenge, contrast, countSteps, bounded } from '../model/Course';
 
 export const SECTIONS: string[] = ['中文学俄语', '易错点', '生活指南'];
-const INK = '#1F2328';
-const SUB = '#565F69';
-const TEAL = '#1F5FA8';
-const MIST = '#F4F5F6';
+const INK = '#12343B';
+const SUB = '#415C61';
+const TEAL = '#045860';
+const MIST = '#E8F3F0';
 const RUST = '#1F2328';
 
 @Component
 export struct Lessons {
+  @Prop gray: boolean = false;
   @Prop kind: number = 0;
   onExit: () => void = () => {};
   private prefs?: preferences.Preferences;
@@ -152,10 +153,12 @@ export struct Lessons {
 
   @Builder
   chip(label: string, target: number, active: boolean, locked: boolean) {
-    Text(label).fontSize(14).fontColor(active ? Color.White : locked ? '#6B7280' : INK)
-      .backgroundColor(active ? TEAL : locked ? '#C3C7CC' : Color.White)
+    Text(label).fontSize(14).fontColor(active ? Color.White : locked ? '#536463' : INK)
+      .backgroundColor(active ? TEAL : locked ? (this.gray ? '#C3C7CC' : '#B2DBE5E2') : this.gray ? Color.White : '#CFFFFEF9')
+      .backgroundBlurStyle(this.gray ? BlurStyle.NONE : BlurStyle.Thin)
+      .border({width: this.gray ? 0 : 0.7, radius: this.gray ? 3 : 20, color: '#CBFFFFFF'})
       .padding({ left: 11, right: 11 }).constraintSize({ minWidth: 41, minHeight: 41 })
-      .textAlign(TextAlign.Center).borderRadius(3).margin({ right: 5, bottom: 5 })
+      .textAlign(TextAlign.Center).borderRadius(this.gray ? 3 : 20).margin({ right: 5, bottom: 5 })
       .enabled(!locked).onClick(() => { if (!active || this.finished) this.jump(target); })
   }
 
@@ -185,15 +188,15 @@ export struct Lessons {
     Column({ space: 12 }) {
       if (this.kind === 0) {
         Text(this.pack.units[this.index].title + '   ' + (this.step + 1) + ' / ' + countSteps(this.pack.units[this.index])).id('lesson-number')
-          .fontColor(TEAL).fontSize(14).fontWeight(FontWeight.Medium)
+          .fontColor(this.gray ? '#1F5FA8' : TEAL).fontSize(14).fontWeight(FontWeight.Medium)
       }
       Text(this.question.label).id('lesson-kind').fontSize(14).fontColor(SUB)
       Text(this.question.prompt).id('lesson-prompt').fontSize(16).fontColor(INK).fontWeight(FontWeight.Medium)
       ForEach(this.question.choices, (choice: string, i: number) => {
         Text(choice).id('choice-' + i).fontSize(16).fontColor(choice === this.selected ? choice === this.question.answer ? TEAL : RUST : INK)
-          .width('100%').padding(13).constraintSize({ minHeight: 48 }).borderRadius(3)
-          .backgroundColor(choice !== this.selected ? '#F4F5F6' : choice === this.question.answer ? MIST : '#ECEEF0')
-          .border({ width: 1, color: choice === this.selected ? TEAL : MIST })
+          .width('100%').padding(13).constraintSize({ minHeight: 48 }).borderRadius(this.gray ? 3 : 20)
+          .backgroundColor(choice !== this.selected ? (this.gray ? '#F4F5F6' : '#BFFFFFFD') : choice === this.question.answer ? MIST : '#F8E9DE')
+          .border({ width: 1, radius: this.gray ? 3 : 20, color: choice === this.selected ? (choice === this.question.answer ? TEAL : RUST) : MIST })
           .onClick(() => this.choose(choice))
       }, (choice: string, i: number) => this.index + '_' + this.step + '_' + i + '_' + choice)
       if (this.selected.length > 0) {
@@ -202,10 +205,13 @@ export struct Lessons {
         if (this.selected === this.question.answer) {
           Button(this.last() ? this.index + 1 === this.pack.units.length ? '查看通关记录' : '进入下一关' :
             this.kind === 1 && this.index + 1 === this.pack.pitfalls.length ? '从头练习' : '下一题')
-            .id('lesson-next').type(ButtonType.Normal).borderRadius(3).fontSize(16).backgroundColor(TEAL).height(46).width('100%').onClick(() => this.next())
+            .id('lesson-next').type(ButtonType.Normal).borderRadius(this.gray ? 3 : 20).fontSize(16).backgroundColor(this.gray ? '#1F5FA8' : TEAL).height(46).width('100%').onClick(() => this.next())
         }
       }
-    }.alignItems(HorizontalAlign.Start).padding(17).borderRadius(3).backgroundColor(Color.White).width('100%')
+    }.alignItems(HorizontalAlign.Start).padding(17).borderRadius(this.gray ? 3 : 23)
+      .backgroundBlurStyle(this.gray ? BlurStyle.NONE : BlurStyle.Regular)
+      .backgroundColor(this.gray ? Color.White : '#CAFFFEF9')
+      .border({ width: this.gray ? 0 : 0.85, radius: this.gray ? 3 : 23, color: '#CCFFFFFF' }).clip(true).width('100%')
   }
 
   @Builder
@@ -213,7 +219,7 @@ export struct Lessons {
     Text(this.pack.guide[this.index].tip).fontSize(14).fontColor(SUB)
     ForEach(this.pack.guide[this.index].items, (pair: string[], i: number) => {
       Column({ space: 6 }) {
-        Text(pair[0] + (this.expanded === i ? '   −' : '   ＋')).fontSize(14).fontColor(TEAL)
+        Text(pair[0] + (this.expanded === i ? '   −' : '   ＋')).fontSize(14).fontColor(this.gray ? '#1F5FA8' : TEAL)
         Text(pair[1]).fontSize(16).fontColor(INK)
         if (this.expanded === i) {
           Text(pair[2]).fontSize(14).fontColor(SUB)
@@ -221,15 +227,15 @@ export struct Lessons {
           Text(pair[3]).fontSize(16).fontColor(INK)
           Text(pair[4]).fontSize(14).fontColor(SUB)
         }
-      }.alignItems(HorizontalAlign.Start).width('100%').padding(16).borderRadius(3)
-        .backgroundColor(Color.White).onClick(() => { this.expanded = this.expanded === i ? -1 : i; })
+      }.alignItems(HorizontalAlign.Start).width('100%').padding(16).borderRadius(this.gray ? 3 : 20)
+        .backgroundColor(this.gray ? Color.White : '#DCFFFEF9').onClick(() => { this.expanded = this.expanded === i ? -1 : i; })
     }, (pair: string[]) => pair[1])
   }
 
   build() {
     Column() {
       Row({ space: 16 }) {
-        Text('‹  学习').id('course-home').fontSize(16).fontColor(TEAL).width(68).height(48).onClick(() => this.onExit())
+        Text('‹  学习').id('course-home').fontSize(16).fontColor(this.gray ? '#1F5FA8' : TEAL).width(68).height(48).onClick(() => this.onExit())
         Text(SECTIONS[this.kind]).fontSize(16).fontWeight(FontWeight.Medium).fontColor(INK)
         Blank()
         if (this.ready && this.kind === 0) {
@@ -247,11 +253,13 @@ export struct Lessons {
               Column({ space: 12 }) {
                 Text('36 关全部完成').id('lesson-finish').fontSize(18).fontWeight(FontWeight.Medium).fontColor(INK)
                 Text('点选上方的关卡可以重练，已通过的关卡会保留。').fontColor(SUB).fontSize(14)
-                Button('重练第 1 关', { type: ButtonType.Normal }).borderRadius(3).height(46).width('100%')
-                  .backgroundColor(TEAL).onClick(() => this.jump(0))
-                Button('返回学习', { type: ButtonType.Normal }).borderRadius(3).height(46).width('100%')
-                  .fontColor(TEAL).backgroundColor(MIST).onClick(() => this.onExit())
-              }.padding(16).width('100%').backgroundColor(Color.White)
+                Button('重练第 1 关', { type: ButtonType.Normal }).borderRadius(this.gray ? 3 : 20).height(46).width('100%')
+                  .backgroundColor(this.gray ? '#1F5FA8' : TEAL).onClick(() => this.jump(0))
+                Button('返回学习', { type: ButtonType.Normal }).borderRadius(this.gray ? 3 : 20).height(46).width('100%')
+                  .fontColor(this.gray ? '#1F5FA8' : TEAL).backgroundColor(MIST).onClick(() => this.onExit())
+              }.padding(18).width('100%').backgroundColor(this.gray ? Color.White : '#D2FFFEF9')
+                .border({ width: this.gray ? 0 : 0.9, radius: this.gray ? 3 : 23, color: '#D9FFFFFF' })
+                .borderRadius(this.gray ? 3 : 23).backgroundBlurStyle(this.gray ? BlurStyle.NONE : BlurStyle.Regular).clip(true)
             } else if (this.kind === 2) {
               this.guide()
             } else {

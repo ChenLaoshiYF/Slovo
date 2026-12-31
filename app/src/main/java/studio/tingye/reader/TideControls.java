@@ -23,11 +23,14 @@ final class TideControls {
     return ink;
   }
   static Drawable surface(Context c,int top,int unused,int radius,int edge) {
+    if(Atelier.on(c))return Atelier.paper(c,top==0?0:top==white?Atelier.GLAZE:top==paper?0xb2e7eee6:0xe8fffaf1,
+        edge==blue?Atelier.PINE:edge==0?0:Atelier.EDGE,Math.max(19,Math.min(34,radius+11)));
     int fill=top==0?0:top==white||top==-1?white:top==paper?paper:panel;
     return rect(c,fill,edge==blue?blue:edge==0?0:line,radius);
   }
   static Drawable button(Context c,boolean accent,boolean flat) {
     StateListDrawable states=new StateListDrawable();
+    if(Atelier.on(c))return Atelier.button(c,accent,flat);
     int radius=flat?0:2;
     states.addState(new int[]{-android.R.attr.state_enabled},rect(c,paper,line,radius));
     states.addState(new int[]{android.R.attr.state_pressed},rect(c,0xffd8dde2,blue,radius));
@@ -39,6 +42,7 @@ final class TideControls {
   }
   // Selected navigation is marked on one edge. It is not a push button.
   static Drawable navigation(Context c, boolean rail){
+    if(Atelier.on(c))return Atelier.button(c,false,true);
     StateListDrawable states=new StateListDrawable();
     states.addState(new int[]{android.R.attr.state_pressed},rect(c,0xffd8dde2,0,0));
     states.addState(new int[]{android.R.attr.state_focused},rect(c,white,blue,0));
@@ -54,6 +58,7 @@ final class TideControls {
   }
   static void style(View v){
     Context c=v.getContext();
+    if(Atelier.on(c)){Atelier.style(v);return;}
     v.setStateListAnimator(null);
     v.setElevation(0);
     if(v instanceof TextView){
@@ -101,6 +106,14 @@ final class TideControls {
   }
   static void dialogButton(Button b,boolean primary){
     b.setBackground(button(b.getContext(),primary,false));
+    if(Atelier.on(b.getContext())){
+      b.setMinHeight(dp(b.getContext(),48));b.setAllCaps(false);b.setTextSize(14);
+      b.setTextColor(primary?Atelier.PINE:Atelier.INK);
+      if(b.getText().length()<=6){
+        b.setCompoundDrawablesWithIntrinsicBounds(Atelier.object(b.getContext(),primary?Atelier.YES:Atelier.CROSS,18),null,null,null);
+        b.setCompoundDrawablePadding(dp(b.getContext(),5));
+      }return;
+    }
     b.setTextColor(primary?blue:ink);b.setTextSize(13);
     b.setMinHeight(dp(b.getContext(),36));b.setMinimumHeight(dp(b.getContext(),36));
   }

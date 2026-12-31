@@ -17,4 +17,5 @@ add_library(slovo_pronunciation SHARED pronunciation.cpp)
 target_compile_features(slovo_pronunciation PRIVATE cxx_std_17)
 target_include_directories(slovo_pronunciation PRIVATE "${ESPEAK_SOURCE}/src/include")
 target_link_libraries(slovo_pronunciation PRIVATE espeak-ng)
-target_link_options(slovo_pronunciation PRIVATE "-Wl,--exclude-libs,ALL")
+target_link_options(slovo_pronunciation PRIVATE "-Wl,--exclude-libs,ALL"
+    "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")

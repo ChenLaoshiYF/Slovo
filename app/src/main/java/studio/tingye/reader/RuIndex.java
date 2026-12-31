@@ -141,9 +141,10 @@ final class RuIndex implements Closeable {
   }
   static final class Pair{
     final String ru,zh,source;
+    Pair(String ru,String zh,String source){this.ru=ru;this.zh=zh;this.source=source;}
     Pair(JSONArray v){ru=v.optString(0);zh=v.optString(1);source=v.optString(2);}
   }
-  private Pair pair(int id){JSONArray r=rows("S"+id);return r.length()>=3?new Pair(r):null;}
+  Pair pair(int id){JSONArray r=rows("S"+id);return r.length()>=3?new Pair(r):null;}
   Pair sentence(String q){
     if(q.length()>200)return null;
     boolean zh=q.matches("(?s).*[一-鿿].*");

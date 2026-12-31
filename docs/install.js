@@ -46,7 +46,7 @@
   clear.onclick=()=>{pick.value='';picked()};
   patch.append(pick,browse,clear,explain);
   box.after(info,patch);
-  note.textContent="选好架构后请保持本页打开。公开模型可从魔搭获取，校验失败会从本站补齐。";
+  note.textContent="选好架构后请保持本页打开。模型可从魔搭获取，词库可从项目仓库读取。每段均校验。";
   const hex=async b=> Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
   let active=false, objectURL;
   const mb=n=>(n/1000000).toFixed(1);
@@ -65,7 +65,7 @@
     const version=url.pathname.split('/').at(-2).slice(1);
     const controller=new AbortController();
     const signal=controller.signal;
-    let cache;
+    let cache,newRelease,refreshCheck;
     if(objectURL){URL.revokeObjectURL(objectURL);objectURL=null;manual.removeAttribute('download');manual.removeAttribute('href')}
     alt.href=url.href;
     alt.hidden=false;
@@ -89,7 +89,18 @@
         // be resumed by their decoded offsets.
         if(block)opts.headers={Range:'bytes='+block.offset+'-'+(block.data.length-1)};
         const r=await fetch(path,opts);
-        if(!r.ok)throw Error('HTTP '+r.status);
+        if(!r.ok){
+          if(r.status===404 && path.startsWith('packages/')){
+            refreshCheck??=fetchData("updates/stable.json",8000)
+              .then(raw=>JSON.parse(new TextDecoder().decode(raw))).catch(()=>null);
+            const live=await refreshCheck;
+            if(!signal.aborted && /^\d+\.\d+\.\d+$/.test(live?.versionName) && live.versionName!==version){
+              newRelease=live.versionName;
+              controller.abort();
+            }
+          }
+          throw Error('HTTP '+r.status);
+        }
         if(block){
           const total=block.data.length;
           if(r.status===206){
@@ -195,6 +206,7 @@
       progress.max=spec.size;
       let next=0,bytes=0,received=0,lastPaint=0,reused=0;
       const recent=[];
+      let siteBytes=0;
       const sources=new Map(),packed=new Map();
       if(previous){
         explain.textContent='正在本机比对…';
@@ -347,10 +359,100 @@
           }
         }
       }
+      // Pull only data files already published in this exact project tag.
+      // The website can finish the entire download by itself. Never send a file,
+      // a credential, a search term or a secret to either public endpoint.
+      const reserved=new Set(),readers=new Set();
+      let primaryDone=false,releaseTimer;
+      const eligible=Array.isArray(spec.resources)&&spec.block===524288&&/^\d+\.\d+\.\d+$/.test(version)
+        ?spec.resources.filter(row=>{
+          if(!Array.isArray(row)||row.length!==4||!row.slice(0,3).every(Number.isSafeInteger))return false;
+          const [first,count,start,path]=row;
+          return first>=0&&count>0&&count<=64&&start>=0&&start<spec.block&&(first+count)*spec.block<=spec.size&&
+            typeof path==="string"&&/^(?:app\/src\/main\/assets\/(?:lexicon|ru-reference|speech-denis|voices-supplements|professions|dictionary-details|example-model)\.bin|tools\/vocabulary-parts\/catalog-\d{3}\.part)$/.test(path);
+        }).sort((a,b)=>b[1]-a[1]):[];
+      async function resourceWorker(api){
+        if(primaryDone||signal.aborted||sources.size||navigator.connection?.saveData||!eligible.length||
+          typeof ReadableStream!=="function"||siteBytes>2*1024*1024)return;
+        const repo="ChenLaoshiYF/Slovo";
+        let requests=0;
+        for(const [from,count,offset,path] of eligible){
+          if(primaryDone||signal.aborted||(api&&requests>=4))return;
+          // Preserve the public API quota. Use it only for long, contiguous reads.
+          if(api!==Boolean(count>=24))continue;
+          if(from<=(general[next+5]??Infinity)||reserved.has(from))continue;
+          let start=-1,end=0;
+          for(let n=0;n<count;n++){
+            if(primaryDone||signal.aborted)return;
+            const i=from+n;
+            if(!chunks[i]){
+              const data=await cached(i,spec.block);
+              if(data)commit(i,data);
+            }
+            if(chunks[i]){
+              if(start>=0)break;
+            }else{if(start<0)start=i;end=i}
+          }
+          if(start<0||end-start<2||start<=(general[next+4]??Infinity))continue;
+          const mark=new AbortController(), stop=()=>mark.abort();
+          let timer;
+          const watch=()=>{clearTimeout(timer);timer=setTimeout(stop,30000)};
+          const url=api?'https://api.github.com/repos/'+repo+'/contents/'+path+'?ref=v'+version:
+            'https://raw.githubusercontent.com/'+repo+'/v'+version+'/'+path;
+          const lo=offset+(start-from)*spec.block,hi=lo+(end-start+1)*spec.block-1;
+          const headers={Range:'bytes='+lo+'-'+hi};
+          if(api)headers.Accept="application/vnd.github.raw+json";
+          readers.add(stop);
+          signal.addEventListener("abort",stop,{once:true});
+          for(let i=start;i<=end;i++)reserved.add(i);
+          let i=start;
+          try{
+            requests++;watch();
+            const response=await fetch(url,{headers,credentials:"omit",referrerPolicy:"no-referrer",signal:mark.signal,cache:"no-store"});
+            if(response.status!==206||!response.body||Number(response.headers.get('Content-Length'))!==hi-lo+1)return;
+            const remaining=Number(response.headers.get('X-RateLimit-Remaining'));
+            const reader=response.body.getReader(),block=new Uint8Array(spec.block);
+            let used=0;
+            for(;;){
+              const {value,done}=await reader.read();
+              if(done)break;
+              watch();received+=value.length;
+              for(let pos=0;pos<value.length;){
+                if(i>end||primaryDone||signal.aborted)return;
+                const n=Math.min(spec.block-used,value.length-pos);
+                block.set(value.subarray(pos,pos+n),used);
+                pos+=n;used+=n;
+                if(used===spec.block){
+                  if(await hex(block)!==spec.ids[i])return;
+                  inflight.delete(i);
+                  commit(i,block);
+                  try{await cache?.put("packages/"+spec.ids[i]+".bin",new Response(block))}catch{}
+                  i++;used=0;
+                }else{inflight.set(i,used);paint()}
+              }
+            }
+            if(i!==end+1||(api&&!(remaining>16)))return;
+          }catch{return}
+          finally{
+            clearTimeout(timer);stop();readers.delete(stop);
+            signal.removeEventListener("abort",stop);
+            if(i<=end)inflight.delete(i);
+            for(let n=start;n<=end;n++)reserved.delete(n);
+          }
+        }
+      }
+      // On good links or upgrades the normal path finishes without any extra request.
+      let helpers=[];
+      if(eligible.length&&!sources.size&&!navigator.connection?.saveData){
+        releaseTimer=setTimeout(()=>{
+          helpers=[resourceWorker(true),resourceWorker(false)].map(job=>job.catch(()=>{}));
+        },4800);
+      }
       async function worker(){
         while(!signal.aborted && next<general.length){
           const i=general[next++], id=spec.ids[i], path='packages/'+id+'.bin';
           const expected=Math.min(spec.block,spec.size-i*spec.block);
+          if(chunks[i]||reserved.has(i))continue;
           let data=await cached(i,expected);
           // For modern browsers use a smaller transfer, then verify the original
           // APK block. Corrupt, unavailable or unsupported streams take the raw path.
@@ -371,7 +473,7 @@
               let transferred=before;
               try{
                 const z=await fetchData(packedPath,24000+retries*12000,sz=>{
-                  received+=Math.max(0,sz-transferred);transferred=sz;
+                  siteBytes+=Math.max(0,sz-transferred);received+=Math.max(0,sz-transferred);transferred=sz;
                   inflight.set(i,Math.floor(sz*expected/packedSize));paint()
                 },block);
                 const bytes=await expand(z,expected);
@@ -406,7 +508,7 @@
                 try{
                   let transferred=before;
                   const buf=await fetchData(path,25000+stalls*10000,sz=>{
-                    received+=Math.max(0,sz-transferred);transferred=sz;
+                    siteBytes+=Math.max(0,sz-transferred);received+=Math.max(0,sz-transferred);transferred=sz;
                     inflight.set(i,sz);paint()
                   },block);
                   if(await hex(buf)===id){data=buf;break}
@@ -444,6 +546,9 @@
         try{await modelWorker()}catch{errors=3}
       });
       await Promise.all([...jobs,...modelJobs]);
+      primaryDone=true;clearTimeout(releaseTimer);
+      for(const stop of readers)stop();
+      await Promise.all(helpers);
       if(!signal.aborted){
         general.length=0;next=0;
         for(let i=0;i<chunks.length;i++)if(!chunks[i])general.push(i);
@@ -468,6 +573,17 @@
     }catch(error){
       note.textContent=error.message==='version'?'已发布新版本，请刷新页面。':signal.aborted&&error.message!=='network'?'已暂停，继续时会复用已缓存的部分。':'网络中断或文件未通过校验，可继续下载或使用备用链接。';
       controller.abort();
+      if(newRelease||error.message==="version"||error.message==="stale page"){
+        note.textContent=newRelease?"已更新到 "+newRelease+"，请重新选择安装包。":"安装包已更新，请重新选择。";
+        control.textContent="载入新版";
+        control.onclick=()=>{
+          const target=new URL(location.href);
+          target.hash="install";
+          target.searchParams.set('version',newRelease||String(Date.now()));
+          location.replace(target.href);
+        };
+        return;
+      }
       control.textContent='继续下载';
       control.onclick=()=>start(link);
     }finally{

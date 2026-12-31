@@ -1,10 +1,10 @@
-const name9="slovo-study-0151-site7";
+const name9="slovo-study-lake-0160";
 const base=new URL(self.registration.scope);
 const pocketName="slovo-pocket-v1-b600b4320c";
 const local=["pocket.html","pocket.css","pocket-data.js","pocket.js","slovo.webmanifest","updates.html","dictionary.html","dictionary.css","dictionary.js","index.html","guide.html","learn.html","practice.html","stories.html","feedback.html","site.css","site.js","study-state.js","study-state.css","guide.js","practice.js","stories.js","feedback.js","readings.json","install.js","previews.js"];
 const urlFor=file=>new URL(file,base).href;
 const db=urlFor("media/ru-reference.bin");
-const previous=["slovo-study-0151-site6","slovo-study-0151-site5","slovo-study-0151-site4","slovo-study-0151-site3","slovo-study-0151-site2"];
+const previous=["slovo-study-lake-2","slovo-study-lake-1","slovo-study-0151-site7","slovo-study-0151-site6","slovo-study-0151-site5","slovo-study-0151-site4","slovo-study-0151-site3","slovo-study-0151-site2"];
 self.addEventListener("install",event=>event.waitUntil((async()=>{
  // No background crawl during a first visit. Copy only an already validated offline dictionary.
  const cache=await caches.open(name9);

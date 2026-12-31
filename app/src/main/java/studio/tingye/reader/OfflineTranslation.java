@@ -55,6 +55,12 @@ final class OfflineTranslation {
   }
 
   String find(String input) throws IOException, JSONException {
+    String calendar=CalendarPhrases.translate(input);
+    if(calendar!=null)return calendar;
+    RuIndex.Pair phrase=ScenarioPhrases.of(a).find(input);
+    if(phrase!=null)return LocalLanguageModel.toRussian(input)?phrase.ru:phrase.zh;
+    CourseGrammar.Pair grammar=CourseGrammar.parse(input);
+    if(grammar!=null)return grammar.translation();
     String cached=matches.get(input);
     if(cached!=null)return cached;
     String result="";
@@ -140,10 +146,12 @@ final class OfflineTranslation {
 
   String infer(String sentence) throws IOException {
     String source=sentence.trim();
-    String cached=generated.get(source);
+    CourseModels.Pack pack=LocalLanguageModel.translationPack(a);
+    String cacheKey=(pack==null?"mini":pack.id)+"|"+source;
+    String cached=generated.get(cacheKey);
     if(cached!=null)return cached;
     String translated=LocalLanguageModel.translate(a,source);
-    generated.put(source,translated);
+    generated.put(cacheKey,translated);
     return translated;
   }
 }

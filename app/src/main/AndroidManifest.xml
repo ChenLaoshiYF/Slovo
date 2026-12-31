@@ -12,5 +12,7 @@
         <activity android:name=".ReaderActivity" android:exported="false" android:label="课堂听读" android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize"/>
         <provider android:name=".UpdateFile" android:authorities="studio.tingye.reader.updates" android:exported="false" android:grantUriPermissions="true"/>
         <provider android:name=".CameraFile" android:authorities="studio.tingye.reader.wordphoto" android:exported="false" android:grantUriPermissions="true"/>
+        <service android:name=".InferenceService" android:process=":slovo_gpu" android:exported="false"/>
+        <service android:name=".ExampleService" android:process=":slovo_examples" android:exported="false"/>
     </application>
 </manifest>

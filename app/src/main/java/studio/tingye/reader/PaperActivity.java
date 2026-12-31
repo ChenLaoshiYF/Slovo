@@ -14,9 +14,9 @@ abstract class PaperActivity extends Activity {
   static final int[] stocks={panel,panel,panel,panel,panel};
   LinearLayout shell, body, bar, nav;
   private LinearLayout root;
-  private final FrostPane frost=new FrostPane();
+  final FrostPane frost=new FrostPane();
   boolean frosted;
-  int chrome(){return frosted?0xcaf4f5f6:panel;}
+  int chrome(){return frosted?0x94fffaf0:panel;}
   FrameLayout stage;
   private View directory;
   String header;
@@ -25,7 +25,8 @@ abstract class PaperActivity extends Activity {
   ScrollView scroll;
   ScrollView sideScroll;
   LinearLayout sideBody;
-  private LinearLayout workspace;
+  LinearLayout workspace;
+  FrameLayout readingArea;
   int place;
 
   boolean tablet() { return getResources().getConfiguration().screenWidthDp>=600; }
@@ -33,14 +34,15 @@ abstract class PaperActivity extends Activity {
   /** Open a second reading column only when both columns remain comfortable to read. */
   LinearLayout secondary() {
     if(getResources().getConfiguration().screenWidthDp<840)return body;
-    scroll.setFillViewport(true);
-    sideScroll.setFillViewport(true);
+    scroll.setFillViewport(!frosted);
+    sideScroll.setFillViewport(!frosted);
     sideScroll.setVisibility(View.VISIBLE);
     return sideBody;
   }
 
   void touchAction(View v, Runnable action) {
-    if(v.getBackground()==null)v.setBackground(TideControls.button(this,false,true));
+    if(frosted&&v instanceof ImageView)v.setBackground(Atelier.round(this,false));
+    else if(v.getBackground()==null)v.setBackground(TideControls.button(this,false,true));
     v.setFocusable(true);
     v.setOnClickListener(
         x -> {
@@ -53,15 +55,15 @@ abstract class PaperActivity extends Activity {
 
   void onContentAction() {}
 
-  void nextStudyScenery() {}
+  void nextStudyScenery() {if(frosted)frost.rotate(this);}
   void finishTheme(String screen) {
-    if(this instanceof WordActivity)Workbench.finish((WordActivity)this,workspace,header);
+    if(!frosted && this instanceof WordActivity)Workbench.finish((WordActivity)this,workspace,header);
   }
-  void scenicCard(View card) {card.setBackground(surface(white,2,line));}
-  void scenicDock(View v) {v.setBackgroundColor(panel);}
+  void scenicCard(View card) {card.setBackground(frosted?Atelier.paper(this,0xcffffdf5,0xe6ffffff,30):surface(white,2,line));}
+  void scenicDock(View v) {v.setBackgroundColor(chrome());}
   void joinedGlass(View v,boolean primary){v.setBackground(TideControls.button(this,primary,false));}
   void glass(View v, boolean primary,Runnable run){joinedGlass(v,primary);touchAction(v,run);}
-  void arrive(View v,int duration){v.setAlpha(1f);}
+  void arrive(View v,int duration){if(frosted)Atelier.show(v);else v.setAlpha(1f);}
 
   @Override
   protected void onCreate(Bundle state) {
@@ -112,6 +114,17 @@ abstract class PaperActivity extends Activity {
 
   TextView txt(String s, int size, int color, boolean bold) {
     TextView t = new TextView(this);
+    if(frosted){
+      t.setText(s==null?"":s);
+      t.setTextSize(Math.max(12,size>=24?20:size>=19?17:size>=16?15:size));
+      t.setTextColor(Atelier.tone(color));
+      t.setIncludeFontPadding(false);
+      t.setGravity(Gravity.CENTER_VERTICAL);
+      t.setLineSpacing(dp(2),1.02f);
+      t.setTypeface(Typeface.create(bold?"sans-serif-medium":"sans-serif",Typeface.NORMAL));
+      if(bold)t.getPaint().setFakeBoldText(true);
+      return t;
+    }
     t.setText(Workbench.typeset(s));
     t.setTextSize(size>=19?16:size>=16?14:Math.max(11,size==15?14:size));
     t.setTextColor(TideControls.tone(color));
@@ -123,13 +136,18 @@ abstract class PaperActivity extends Activity {
 
   TextView serif(String s, int size, int color) {
     TextView t = txt(s, size, color, false);
+    if(frosted){
+      t.setTypeface(Typeface.SERIF);
+      t.setTextSize(Math.max(15,Math.min(36,size)));
+      t.setIncludeFontPadding(true);
+    }
 
     return t;
   }
 
   void add(LinearLayout p, View v, int height) {
-    boolean toolbarAction = "compact.action".equals(v.getTag()) && (p==body||p==sideBody) && tablet();
-    if(height>=44 && height<=64 && (v.isClickable() || v instanceof EditText))height=40;
+    boolean toolbarAction = !frosted && "compact.action".equals(v.getTag()) && (p==body||p==sideBody) && tablet();
+    if(!frosted && height>=44 && height<=64 && (v.isClickable() || v instanceof EditText))height=40;
     p.addView(v, new LinearLayout.LayoutParams(toolbarAction?-2:-1, height < 0 ? height : dp(height)));
   }
 
@@ -138,7 +156,7 @@ abstract class PaperActivity extends Activity {
   }
 
   void gap(LinearLayout p, int n) {
-    n=Math.max(4,Math.min(12,Math.round(n/4f)*4));
+    n=frosted?Math.max(2,n):Math.max(4,Math.min(12,Math.round(n/4f)*4));
     View v = new View(this);
     p.addView(
         v,
@@ -149,11 +167,12 @@ abstract class PaperActivity extends Activity {
 
   void rule(LinearLayout p) {
     View v = new View(this);
-    v.setBackgroundColor(line);
+    v.setBackgroundColor(frosted?Atelier.EDGE:line);
     p.addView(v, new LinearLayout.LayoutParams(-1, 1));
   }
 
   ImageView icon(int glyph, int color) {
+    if(frosted)return Atelier.image(this,Atelier.id(glyph));
     ImageView i = new ImageView(this);
     i.setImageResource(glyph);
     i.setColorFilter(TideControls.tone(color));
@@ -168,11 +187,15 @@ abstract class PaperActivity extends Activity {
   View action(String label, int glyph, boolean primary, Runnable run) {
     LinearLayout v = box(false);
     v.setTag("compact.action");
-    v.setMinimumHeight(dp(36));
+    v.setBaselineAligned(false);
+    v.setMinimumHeight(dp(frosted?48:36));
     v.setGravity(Gravity.CENTER);
     glass(v,primary,run);
     pad(v,8,4,8,4);
-    if(glyph!=0){sym(v,glyph,primary?blue:ink,18);gap(v,8);}
+    if(frosted){
+      int d=dp(label.length()>12||getResources().getConfiguration().screenWidthDp<360?18:22);
+      v.addView(Atelier.image(this,Atelier.symbol(label,glyph)),d,d);gap(v,6);
+    }else if(glyph!=0){sym(v,glyph,primary?blue:ink,18);gap(v,8);}
     TextView caption=txt(label,13,primary?blue:ink,primary);
     caption.setGravity(Gravity.CENTER);
     v.addView(caption,new LinearLayout.LayoutParams(-2,-2));
@@ -182,12 +205,12 @@ abstract class PaperActivity extends Activity {
 
   ImageButton iconButton(int glyph, String label, Runnable run) {
     ImageButton b = new ImageButton(this);
-    b.setImageResource(glyph);
-    b.setColorFilter(ink);
+    if(frosted)Atelier.set(b,Atelier.symbol(label,glyph));
+    else {b.setImageResource(glyph);b.setColorFilter(ink);}
     b.setScaleType(ImageView.ScaleType.FIT_CENTER);
     pad(b,6,6,6,6);
     b.setContentDescription(label);
-    glass(b, false, run);
+    if(frosted){click(b,0,0,0,run);pad(b,10,10,10,10);}else glass(b, false, run);
     return b;
   }
 
@@ -206,6 +229,7 @@ abstract class PaperActivity extends Activity {
   }
 
   void section(LinearLayout host, String left, String right) {
+    if(frosted){Journal.band((WordActivity)this,host,left,right);return;}
     if(host.getChildCount()>0)gap(host, 8);
     LinearLayout r = box(false);r.setMinimumHeight(dp(32));r.setBackgroundColor(paper);pad(r,8,0,8,0);
     wide(r, txt(left, 13, ink, true));
@@ -215,6 +239,7 @@ abstract class PaperActivity extends Activity {
   }
 
   void row(LinearLayout p, String name, String desc, int glyph, Runnable open) {
+    if(frosted){Journal.item((WordActivity)this,p,glyph,name,desc,open,true);return;}
     LinearLayout r = box(false);
     click(r, 0, 0, 0, open);
     pad(r,8,4,8,4);
@@ -237,8 +262,9 @@ abstract class PaperActivity extends Activity {
   }
 
   void layout(String name, boolean back, Runnable backFn, Runnable capture) {
-    frosted=!name.isEmpty() && this instanceof WordActivity && !"course".equals(((WordActivity)this).screen)
-                && FrostPane.enabled(this);
+    frosted=this instanceof WordActivity && FrostPane.enabled(this);
+    getWindow().setStatusBarColor(frosted?Atelier.MILK:paper);
+    getWindow().setNavigationBarColor(frosted?Atelier.MILK:paper);
     if (root == null) {
       root = box(true);
       FrameLayout layers = new FrameLayout(this);
@@ -256,10 +282,17 @@ abstract class PaperActivity extends Activity {
       if (shell.getVisibility() != View.INVISIBLE) stage.removeView(shell);
     }
     shell = box(true);
-    shell.setBackgroundColor(Color.TRANSPARENT);
+    String route=this instanceof WordActivity?((WordActivity)this).screen:"";
+    boolean illustrated=frosted&&java.util.Arrays.asList(TAB_IDS).contains(route);
+    boolean reading=frosted&&java.util.Arrays.asList(StudyText.PAGE,"reader","detail","life","errors","puzzle","cases","readings",
+        "ai_settings","ai_translate","assistant","settings","credits","memory","bookwords","updates","keepsakes","radio",
+        "quotes","reminder_settings","lab","echo","recent","library").contains(route);
+    shell.setBackgroundColor(frosted?(reading?0x59f4f5ea:illustrated?0x65f4f5ea:0x86f7f7ee):Color.TRANSPARENT);
     shell.setFocusableInTouchMode(true);
     stage.addView(shell, new FrameLayout.LayoutParams(-1, -1));
     bar=box(false);pad(bar,8,0,8,0);bar.setBackgroundColor(chrome());
+    if(frosted)Journal.header((WordActivity)this,name,back,backFn,capture);
+    else {
     add(shell,bar,44);
     if(back){
       bar.addView(iconButton(R.drawable.s_back,"返回",backFn),dp(36),dp(36));gap(bar,8);
@@ -273,32 +306,42 @@ abstract class PaperActivity extends Activity {
     heading.setSingleLine();heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
     wide(bar,heading);
     if(capture!=null)bar.addView(iconButton(R.drawable.s_camera,"拍照取词",capture),dp(36),dp(36));
-    rule(shell);
+    rule(shell);}
     scroll = new ScrollView(this);
     scroll.setFillViewport(false);
     scroll.setVerticalScrollBarEnabled(false);
-    FrameLayout readingArea=new FrameLayout(this);
+    readingArea=new FrameLayout(this);
     shell.addView(readingArea,new LinearLayout.LayoutParams(-1,0,1));
     workspace=box(false);
     workspace.setGravity(Gravity.TOP);
     int width=getResources().getConfiguration().screenWidthDp;
-    readingArea.setBackgroundColor(frosted?0xd3ffffff:white);
+    readingArea.setBackgroundColor(frosted?Color.TRANSPARENT:white);
     FrameLayout.LayoutParams columns=new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER_HORIZONTAL);
     readingArea.addView(workspace,columns);
     workspace.addView(scroll,new LinearLayout.LayoutParams(0,-1,1));
     body = box(true);
-    int gutter=12;
+    int gutter=frosted?(width>840?22:width>=370?16:12):12;
     pad(body,gutter,8,gutter,16);
     FrameLayout.LayoutParams sheet=new FrameLayout.LayoutParams(-1,-2);
+    if(reading)readingSheet(body,sheet,width);
     scroll.addView(body,sheet);
     sideScroll=new ScrollView(this);
-    sideScroll.setBackgroundColor(frosted?0x99f4f5f6:panel);
+    sideScroll.setBackgroundColor(frosted?Color.TRANSPARENT:panel);
     sideBody=box(true);
     pad(sideBody,gutter,8,gutter,16);
     FrameLayout.LayoutParams sideSheet=new FrameLayout.LayoutParams(-1,-2);
+    if(reading)readingSheet(sideBody,sideSheet,width);
     sideScroll.addView(sideBody,sideSheet);
     workspace.addView(sideScroll,new LinearLayout.LayoutParams(0,-1,1f));
     sideScroll.setVisibility(View.GONE);
+  }
+
+  private void readingSheet(LinearLayout page,FrameLayout.LayoutParams lp,int width){
+    int side=width>=840?11:width<360?7:10;
+    int inside=width>=840?16:width<360?9:12;
+    lp.setMargins(dp(side),dp(11),dp(side),dp(14));
+    page.setBackground(Atelier.paper(this,0xa6fffef8,0xb4ffffff,25));
+    pad(page,inside,12,inside,14);
   }
 
   static int tabIndex(String id) {
@@ -315,8 +358,12 @@ abstract class PaperActivity extends Activity {
     if(trigger!=null && !trigger.isInTouchMode())trigger.requestFocus();
     return true;
   }
-  void showTabs(boolean visible){if(nav!=null)nav.setVisibility(visible?View.VISIBLE:View.GONE);}
+  void showTabs(boolean visible){
+    if(nav!=null)nav.setVisibility(visible?View.VISIBLE:View.GONE);
+    if(nav instanceof LiquidDock)((LiquidDock)nav).insets(visible);
+  }
   void tabs(String current,java.util.function.Consumer<String> select){
+    if(frosted){Journal.tabs((WordActivity)this,current,select);return;}
     nav=box(false);nav.setBackgroundColor(frosted?0xcfeceef0:paper);
     String owner=current;
     if(tabIndex(current)<0){

@@ -1,4 +1,9 @@
 "use strict";
+const displayOptions = new URLSearchParams(location.search);
+const lake = displayOptions.get("theme") !== "gray";
+document.documentElement.classList.toggle("lake",lake);
+document.documentElement.classList.toggle("lightGlass",displayOptions.has("light"));
+document.documentElement.classList.toggle("still",displayOptions.has("still"));
 const app = document.querySelector("#app"),
   masthead = document.querySelector("#masthead"),
   nav = document.querySelector("#nav"),
@@ -24,7 +29,7 @@ const paths = {
   edit: "m4 16-1 5 5-1L20 8l-4-4z",
   page: "M5 3h10l4 4v14H5z M8 12h8 M8 16h6",
 };
-const icon = (k) =>
+const icon = (k) => lake ? '<span class="object object-'+k+'" aria-hidden="true"></span>' :
   '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="' +
   paths[k] +
   '"/></svg>';
@@ -100,7 +105,7 @@ function header(back = false) {
     "<header>" +
     (back
       ? button("back", icon("back") + "课程", "back")
-      : '<strong class="brand">课堂听读</strong>') +
+      : (lake && window.Reader ? '<span class="brand">'+button("leave",icon("back")+'<span class="sr-only">返回</span>',"back")+'课堂听读</span>' : '<strong class="brand">课堂听读</strong>')) +
     button("import", icon("plus") + "导入课程", "plain") +
     "</header>"
   );
@@ -511,6 +516,7 @@ document.addEventListener("click", (ev) => {
     if (a === "home") bookId = saved.last;
     return to(a);
   }
+  if (a === "leave" && window.Reader) return window.Reader.leave();
   if (a === "jump") return openBook(bookId,i);
   if (a === "open") return openBook(n);
   if (a === "back") return to("home");

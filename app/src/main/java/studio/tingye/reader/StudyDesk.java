@@ -91,6 +91,20 @@ final class StudyDesk {
         if(expanded && field==null)focus(a.body);
     }
     private void search(LinearLayout host){
+        if(a.frosted){
+            LinearLayout lane=a.box(false);lane.setGravity(Gravity.CENTER_VERTICAL);
+            lane.setBackground(Atelier.paper(a,0xeafffdf9,0xccffffff,20));a.pad(lane,5,2,4,2);
+            LinearLayout find=a.box(false);find.setGravity(Gravity.CENTER_VERTICAL);a.pad(find,10,0,4,0);
+            find.setMinimumHeight(a.dp(48));find.setContentDescription("展开查询书框");
+            find.addView(Atelier.image(a,Atelier.LOOK),a.dp(26),a.dp(26));a.gap(find,10);
+            android.content.res.Configuration config=a.getResources().getConfiguration();
+            boolean brief=config.screenWidthDp<360||config.fontScale>1.18f;
+            a.wide(find,a.txt(brief?"查词或问 AI":"查俄语、中文，或问 AI",14,Atelier.FADE,false));
+            a.click(find,0,0,0,()->focus(find));a.wide(lane,find);
+            View line=new View(a);line.setBackgroundColor(Atelier.EDGE);lane.addView(line,1,a.dp(21));
+            lane.addView(a.iconButton(R.drawable.s_camera,"拍照查词",a::photoMenu),a.dp(48),a.dp(48));
+            a.add(host,lane,-2);return;
+        }
         LinearLayout frame=a.box(true,14);
         frame.setBackground(a.surface(PaperActivity.white,2,PaperActivity.panel));
         a.add(host,frame,-2);
@@ -115,8 +129,44 @@ final class StudyDesk {
     }
 
     private void openReading(int n){reading=n;open(4);}
+    private void journal()throws Exception{
+        LinearLayout first=a.body,second=a.secondary();
+        search(first);a.gap(first,12);
+        Journal.discover(a,first,()->open(1),()->open(2),()->open(3),()->open(4));
+        a.gap(first,14);
+        JSONArray units=trail.units();int complete=Math.min(units.length(),Math.max(0,completed()));
+        int next=Math.min(complete,units.length()-1);
+        Journal.ride(a,first,complete,units.length(),Math.max(0,prefs().getInt("course.step",0)),
+            units.getJSONObject(next).getString("title"),()->open(0),()->trail.start(next));
+        Journal.band(a,second,"今天学什么",a.data.todayNew()+" / "+a.data.goal+"  新词");
+        LinearLayout practice=Journal.page(a,second);a.pad(practice,9,3,9,3);
+        int due=a.data.due(),unseen=a.data.newRemaining();
+        String label=due>0?due+" 词待复习":a.data.resumable()?"继续上一次":unseen>0?unseen+" 个新词":"今天学完了";
+        Workbench.lineItem(a,practice,R.drawable.s_home,"今日斩词",label,()->a.show("home"));
+        Workbench.lineItem(a,practice,R.drawable.s_chat,"俄语对话","问老师或练口语",()->a.show("role_chat"));
+        RecallLens lens=a.data.portrait();
+        Workbench.lineItem(a,practice,R.drawable.desk_puzzle,"回想三题",RecallLens.MODES[lens.recommend()],()->a.echo.open(null)).setTag("echo.start");
+        a.gap(second,10);a.referencePanel.links(second,"desk");
+        JSONArray local=data().getJSONArray("local");
+        int day=Math.floorMod(java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR),local.length());
+        Journal.story(a,first,local.getJSONObject(day),()->openReading(day));
+        if(first!=second){
+            a.gap(second,12);
+            LinearLayout sound=Journal.page(a,second);
+            a.pad(sound,14,8,14,8);
+            soundCheck(sound);
+        }
+        Journal.band(a,second,"随手练一练","");
+        LinearLayout tools=Journal.page(a,second);a.pad(tools,9,2,9,2);
+        Workbench.lineItem(a,tools,R.drawable.s_audio,"发音入门","重音与音标",a::openPronunciation);
+        Workbench.lineItem(a,tools,R.drawable.s_book,"在俄生活","120 个场景",()->a.show("life"));
+        Workbench.lineItem(a,tools,R.drawable.s_check,"易错辨析","100 组例句",()->a.show("errors"));
+        Workbench.lineItem(a,tools,R.drawable.s_shelf,"专业词汇","26 个专业",a.topics::professionalDesk);
+
+    }
     void home(){
         try{
+            if(a.frosted){journal();return;}
             boolean wide=a.docked();
             LinearLayout course=a.body;
             search(course);a.gap(course,8);a.referencePanel.links(course,"desk");a.gap(course,8);
@@ -130,6 +180,7 @@ final class StudyDesk {
             lesson.setTag("desk.resume");
             a.gap(course,12);
             Workbench.band(a,course,"专项练习","训练内容");
+            Workbench.lineItem(a,course,R.drawable.desk_puzzle,"回想三题","信心与结果",()->a.echo.open(null)).setTag("echo.start");
             String[] details={"","原速 / 慢速","俄语语序","名词六格","双语短文"};
             for(int i=1;i<MODULES.length;i++){
                 int mod=i;
@@ -183,12 +234,11 @@ final class StudyDesk {
         List<PronunciationExercises.Item> tasks=new ArrayList<>(PronunciationExercises.items.values());
         int day=java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR);
         PronunciationExercises.Item item=tasks.get(day%tasks.size());
-        a.gap(host,16);a.rule(host);
+        if(!a.frosted){a.gap(host,16);a.rule(host);a.gap(host,8);}
         LinearLayout row=a.box(false);row.setGravity(Gravity.CENTER_VERTICAL);
-        a.gap(host,8);
         a.wide(row,a.txt("听音辨一辨",16,PaperActivity.ink,true));
         row.addView(a.serif(item.word,19,PaperActivity.blue));
-        a.gap(row,8);row.addView(player("听辨单词",()->a.voice.play(item.word)),a.dp(36),a.dp(36));a.add(host,row,-2);
+        a.gap(row,8);row.addView(player("听辨单词",()->a.voice.play(item.word)),a.dp(a.frosted?48:36),a.dp(a.frosted?48:36));a.add(host,row,-2);
         text(host,item.prompt,14,PaperActivity.muted);a.gap(host,6);
         TextView answer=a.txt("",14,PaperActivity.blue,false);
         LinearLayout options=a.box(false);
@@ -196,14 +246,23 @@ final class StudyDesk {
         Collections.shuffle(choices,new Random(day));
         for(String option:choices){
             if(options.getChildCount()>0)a.gap(options,8);
-            TextView b=a.txt(option,17,PaperActivity.ink,true);b.setGravity(Gravity.CENTER);b.setMinHeight(a.dp(36));
+            TextView b=a.txt(option,17,PaperActivity.ink,true);b.setGravity(Gravity.CENTER);b.setMinHeight(a.dp(a.frosted?48:36));
+            b.setTag("soundcheck."+options.getChildCount());
             a.click(b,PaperActivity.white,12,0,()->{
                 boolean ok=option.equals(item.answer);
                 for(int i=0;i<options.getChildCount();i++){
                     View child=options.getChildAt(i);
-                    if(child instanceof TextView)child.setBackground(TideControls.button(a,false,false));
+                    if(child instanceof TextView){
+                        child.setSelected(false);
+                        ((TextView)child).setTextColor(a.frosted?Atelier.INK:PaperActivity.ink);
+                        child.setBackground(TideControls.button(a,false,false));
+                    }
                 }
-                b.setBackground(TideControls.rect(a,ok?PaperActivity.white:PaperActivity.paper,ok?PaperActivity.blue:PaperActivity.ink,2));
+                if(a.frosted){
+                    b.setSelected(true);
+                    b.setTextColor(ok?Atelier.PINE:Atelier.BRICK);
+                    b.setBackground(Atelier.paper(a,ok?0xe4c3eee1:0xf8ffe7d9,ok?Atelier.PINE:Atelier.BRICK,21));
+                }else b.setBackground(TideControls.rect(a,ok?PaperActivity.white:PaperActivity.paper,ok?PaperActivity.blue:PaperActivity.ink,2));
                 answer.setText(ok?item.explanation:"再听一遍，注意「"+item.word+"」的读音。");
                 if(!ok)a.voice.playSlow(item.word);
             });a.wide(options,b);

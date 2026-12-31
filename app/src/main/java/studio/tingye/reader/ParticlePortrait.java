@@ -1,337 +1,105 @@
 package studio.tingye.reader;
 
-import android.animation.ValueAnimator;
-import android.content.Context;
+import android.app.ActivityManager;
+import android.content.*;
 import android.graphics.*;
 import android.os.*;
 import android.view.*;
+import android.widget.*;
 import java.util.*;
 
-/** A deforming, perspective-projected surface of particles with selectable vocabulary anchors. */
-final class ParticlePortrait extends View {
-  interface Pick {
-    void open(StudyStore.Card card);
-  }
-
-  private static final int BANDS = 8;
-  static final String HIGH_QUALITY = "particleHighQuality";
-  // One periodic table serves all particles. Interpolation keeps slow motion continuous.
-  private static final int CYCLE = 4096;
-  private static final float[] SINE = new float[CYCLE + 1];
-  static {
-    for (int i = 0; i <= CYCLE; i++) SINE[i] = (float) Math.sin(i * 2 * Math.PI / CYCLE);
-  }
-  private static float sine(double radians) {
-    double pos = radians * (CYCLE / (2 * Math.PI));
-    int base = (int) Math.floor(pos), k = base & (CYCLE - 1);
-    return SINE[k] + (SINE[k + 1] - SINE[k]) * (float)(pos - base);
-  }
-  private final int particleCount;
-  private final boolean highQuality;
-  private final float[] lat, ring, angle, wave, vz, px, py;
-  private final float[][] points;
-  private final int[] count = new int[BANDS], colors = new int[BANDS];
-  private final float[] traits = new float[3], habits = new float[3];
-  private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-  private final Rect visible = new Rect();
-  private final ArrayList<StudyStore.Card> nodes = new ArrayList<>();
-  private final int[] anchors;
-  private final Pick pick;
-  private final float dp, seed;
-  private final boolean lowPower;
-  private Bitmap still;
-  private final Paint copy = new Paint();
-  private int capturedWidth, capturedHeight;
-  private float yaw = .16f,
-      tilt = .28f,
-      lastX,
-      lastY,
-      downX,
-      downY,
-      cosY,
-      sinY,
-      cosT,
-      sinT,
-      scale,
-      cx,
-      cy;
-  private Bitmap layer;
-  private Canvas layerCanvas;
-  private final Rect layerBounds = new Rect();
-  private final Paint blit = new Paint(Paint.FILTER_BITMAP_FLAG);
-  private final float[] streamLines = new float[72 * 4];
-  private boolean dragging;
-  private final float[] projected = new float[3];
-
-  ParticlePortrait(Context context, StudyStore store, int[] preferences, int identity,
-      boolean highQuality, Pick pick) {
-    super(context);
-    this.pick = pick;
-    dp = getResources().getDisplayMetrics().density;
-    lowPower = ((PowerManager) context.getSystemService(Context.POWER_SERVICE)).isPowerSaveMode();
-    this.highQuality = highQuality && !lowPower;
-    particleCount = this.highQuality ? 1960 : 1060;
-    lat = new float[particleCount];
-    ring = new float[particleCount];
-    angle = new float[particleCount];
-    wave = new float[particleCount];
-    vz = new float[particleCount];
-    px = new float[particleCount];
-    py = new float[particleCount];
-    points = new float[BANDS][2*particleCount];
-    seed = (identity & 0xffff) / 10430f;
-    setContentDescription("三维粒子像"+(this.highQuality?"，高画质":"")+"，横滑旋转，点亮点查看单词");
-    int seen = 0, repeats = 0;
-    for (StudyStore.Card c : store.cards.values()) {
-      if (c.seen > 0) {
-        seen++;
-        repeats += Math.min(6, c.seen - 1);
-      }
-      nodes.add(c);
+/** A read-only portrait. The only inputs are learning evidence and OS graphics capabilities. */
+final class ParticlePortrait extends FrameLayout implements TextureView.SurfaceTextureListener {
+    static final String HIGH_QUALITY="particleHighQuality";
+    final float[] signals;
+    private final boolean dense,still;
+    private final Rect visible=new Rect();
+    private final ViewTreeObserver.OnScrollChangedListener watcher=this::check;
+    private final TextureView surface;
+    AuroraRenderer renderer;
+    private boolean inactive;
+    int activeFrames(){return renderer==null?0:renderer.frames;}
+    static float[] encode(RecallLens p){
+        float[] x=new float[9];
+        for(int i=0;i<6;i++)x[i]=(float)p.axes[i].signal();
+        x[6]=(float)(1-Math.exp(-p.exposures/50d));
+        x[7]=(float)(1-Math.exp(-(p.tasks*2+p.chatDays+p.chatCount*.08)/12d));
+        x[8]=p.orientation();
+        return x;
     }
-    nodes.sort((a, b) -> Long.compare(b.last, a.last));
-    if (nodes.size() > 24) nodes.subList(24, nodes.size()).clear();
-    habits[0] = (float) Math.tanh(seen / 55.0);
-    habits[1] = Math.min(1, repeats / (float) Math.max(1, seen * 2));
-    habits[2] = (float) Math.tanh(store.practiceDays() / 8.0);
-    int[] chat=store.chatHabits();
-    double[] scales={5,24,8};
-    for(int i=0;i<3;i++) habits[i]+=(1-habits[i])*.5f*(float)Math.tanh(chat[i]/scales[i]);
-    for (int k = 0; k < 3; k++) setPreference(k, preferences[k]);
-    for (int i = 0; i < particleCount; i++) {
-      lat[i] = 1 - 2 * (i + .5f) / particleCount;
-      ring[i] = (float) Math.sqrt(1 - lat[i] * lat[i]);
-      angle[i] = (float) ((i * 2.39996323 + seed) % (2 * Math.PI));
-      wave[i] = (float) Math.sin(i * 1.39);
+    ParticlePortrait(WordActivity a,RecallLens p){
+        super(a);setTag("portrait.field");signals=encode(p);
+        setContentDescription("学习粒子像，"+p.exposures+" 次练习，具体记录见下方。");
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+        ActivityManager manager=(ActivityManager)a.getSystemService(Context.ACTIVITY_SERVICE);
+        boolean low=manager!=null&&manager.isLowRamDevice();
+        PowerManager pm=(PowerManager)a.getSystemService(Context.POWER_SERVICE);
+        boolean save=pm!=null&&pm.isPowerSaveMode();
+        dense=!low&&!save&&a.getPreferences(0).getBoolean(HIGH_QUALITY,false);
+        still=!Atelier.motion(a)||save||low;
+        setBackgroundColor(a.frosted?0xff040a1d:PaperActivity.panel);
+        addView(new Still(a,signals),-1,-1);
+        if(a.frosted&&!low){
+            surface=new TextureView(a);surface.setOpaque(false);surface.setSurfaceTextureListener(this);
+            surface.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            addView(surface,-1,-1);
+        }else surface=null;
+        setOutlineProvider(new ViewOutlineProvider(){
+            public void getOutline(View v,Outline o){o.setRoundRect(0,0,v.getWidth(),v.getHeight(),a.dp(a.frosted?25:2));}
+        });
+        setClipToOutline(true);
     }
-    anchors = new int[nodes.size()];
-    HashSet<Integer> used = new HashSet<>();
-    for (int i = 0; i < anchors.length; i++) {
-      int h = Math.floorMod(nodes.get(i).k.hashCode(), particleCount - 90) + 45;
-      while (!used.add(h)) h = (h + 37) % particleCount;
-      anchors[i] = h;
+    protected void onAttachedToWindow(){
+        super.onAttachedToWindow();getViewTreeObserver().addOnScrollChangedListener(watcher);
     }
-    for (int i = 0; i < BANDS; i++)
-      colors[i] = Color.argb(80+i*23,55,61,68);
-    setFocusable(true);
-  }
-
-  void setPreference(int axis, int value) {
-    traits[axis] = .68f * value / 100f + .32f * habits[axis];
-    invalidate();
-  }
-
-  @Override
-  protected void onSizeChanged(int w, int h, int ow, int oh) {
-    if (w < 1 || h < 1) return;
-    float raster = Math.min(1f, (highQuality ? 780f : 480f) / Math.max(w, h));
-    layer =
-        Bitmap.createBitmap(
-            Math.max(1, Math.round(w * raster)),
-            Math.max(1, Math.round(h * raster)),
-            Bitmap.Config.ARGB_8888);
-    layerCanvas = new Canvas(layer);
-    layerCanvas.scale(layer.getWidth() / (float) w, layer.getHeight() / (float) h);
-    layer.setHasAlpha(false);
-    layerBounds.set(0, 0, w, h);
-    cx = w * .5f;
-    cy = h * .48f;
-    scale = Math.min(w * .28f, h * .31f);
-    still=null;
-  }
-
-  @Override public boolean isOpaque() { return layer!=null; }
-
-  private void prepareBackdrop(ViewGroup parent) {
-    capturedWidth=parent.getWidth();
-    capturedHeight=parent.getHeight();
-    if (still==null) still=Bitmap.createBitmap(layer.getWidth(),layer.getHeight(),Bitmap.Config.ARGB_8888);
-    still.setHasAlpha(false);
-    Canvas glow = new Canvas(still);
-    glow.drawColor(PaperActivity.panel);
-    copy.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC));
-  }
-
-  private void project(float x, float y, float z, float[] out) {
-    float a = x * cosY + z * sinY, b = -x * sinY + z * cosY;
-    float yy = y * cosT - b * sinT, zz = y * sinT + b * cosT;
-    float perspective = 1f / (1 - .14f * zz);
-    out[0] = cx + a * scale * perspective;
-    out[1] = cy - yy * scale * perspective;
-    out[2] = zz;
-  }
-
-  private void axis(Canvas c, float x, float y, float z, String label) {
-    project(-x, -y, -z, projected);
-    float ex = projected[0], ey = projected[1];
-    project(x, y, z, projected);
-    p.setColor(0xff6b7280);
-    p.setStrokeWidth(.75f * dp);
-    c.drawLine(ex, ey, projected[0], projected[1], p);
-    p.setColor(0xff1f2328);
-    p.setTextSize(11 * dp);
-    float tx =
-        Math.max(
-            6 * dp, Math.min(getWidth() - p.measureText(label) - 6 * dp, projected[0] + 3 * dp));
-    c.drawText(
-        label, tx, Math.min(getHeight() - 8 * dp, Math.max(16 * dp, projected[1] - 3 * dp)), p);
-  }
-
-  private void surface(float l, float r, float a, double phase) {
-    double fold = a * 3 + l * (2.2 + traits[0] * 2) + phase + seed;
-    float radius =
-        r
-            * (.79f
-                + .19f * sine(fold)
-                + .085f * sine(2 * a - 3 * l - phase + Math.PI / 2));
-    double u = a + .60 * l + .13 * sine(phase + l * 4);
-    float x =
-        radius * sine(u + Math.PI / 2) * (1.10f + traits[0] * .26f)
-            + .20f * sine(3 * l + phase * .6);
-    float y = l * (.85f + traits[1] * .4f) + .14f * r * sine(2 * a + phase);
-    float z = radius * sine(u) + .13f * sine(4 * l + a - phase);
-    project(x, y, z, projected);
-  }
-
-  private void currents(Canvas c, double phase) {
-    p.setStrokeCap(Paint.Cap.ROUND);
-    for (int band = 0; band < 4; band++) {
-      float lastX = 0, lastY = 0, lastDepth = -2;
-      int used = 0;
-      for (int j = 0; j <= 72; j++) {
-        float a = (float) (2 * Math.PI * j / 72);
-        float l = (float) (-.42 + band * .27 + .22 * Math.sin(a * 2 + phase * .36 + band * .8));
-        surface(l, (float) Math.sqrt(1 - l * l), a, phase);
-        float depth = projected[2];
-        if (j > 0 && depth > .02f && lastDepth > .02f) {
-          streamLines[used++] = lastX;
-          streamLines[used++] = lastY;
-          streamLines[used++] = projected[0];
-          streamLines[used++] = projected[1];
-        }
-        lastX = projected[0];
-        lastY = projected[1];
-        lastDepth = depth;
-      }
-      p.setColor(0x406b7280);
-      p.setStrokeWidth(dp);
-      c.drawLines(streamLines, 0, used, p);
+    protected void onDetachedFromWindow(){
+        if(getViewTreeObserver().isAlive())getViewTreeObserver().removeOnScrollChangedListener(watcher);
+        if(renderer!=null)renderer.visible(false);super.onDetachedFromWindow();
     }
-  }
-
-  @Override
-  protected void onDraw(Canvas screen) {
-    if (layerCanvas == null) return;
-    // Rasterise this small moving layer once. Software GPUs otherwise expand round points
-    // to hundreds of separate draws. The scenery and controls keep their native resolution.
-    Canvas c = layerCanvas;
-    ViewGroup card = (ViewGroup)getParent();
-    if (still==null || capturedWidth!=card.getWidth() || capturedHeight!=card.getHeight())
-      prepareBackdrop(card);
-    c.drawBitmap(still, null, layerBounds, copy);
-    float spin=yaw+.52f;
-    cosY = (float) Math.cos(spin);
-    sinY = (float) Math.sin(spin);
-    cosT = (float) Math.cos(tilt + .22f);
-    sinT = (float) Math.sin(tilt + .22f);
-    axis(c, 1.44f, 0, 0, "X 探索");
-    axis(c, 0, 1.38f, 0, "Y 沉浸");
-    axis(c, 0, 0, 1.5f, "Z 节奏");
-    Arrays.fill(count, 0);
-    double phase = traits[2]*2;
-    for (int i = 0; i < particleCount; i++) {
-      float l = lat[i], r = ring[i], a = angle[i];
-      surface(l, r, a, phase);
-      px[i] = projected[0];
-      py[i] = projected[1];
-      vz[i] = projected[2];
-      int bucket = Math.max(0, Math.min(BANDS - 1, (int) ((vz[i] + 1.15f) * 3.2f + wave[i] * .6f)));
-      int n = count[bucket];
-      points[bucket][n] = px[i];
-      points[bucket][n + 1] = py[i];
-      count[bucket] += 2;
+    public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);inactive=!focused;check();}
+    protected void onWindowVisibilityChanged(int visibility){super.onWindowVisibilityChanged(visibility);check();}
+    private void check(){if(renderer!=null)renderer.visible(!inactive&&isShown()&&getWindowVisibility()==VISIBLE&&getLocalVisibleRect(visible));}
+    public void onSurfaceTextureAvailable(SurfaceTexture st,int w,int h){
+        if(renderer!=null)return;
+        renderer=new AuroraRenderer(getContext(),st,w,h,signals,dense,still,()->{
+            if(surface!=null&&surface.getSurfaceTexture()==st)surface.setVisibility(GONE);
+        });renderer.start();post(this::check);
     }
-    p.setStrokeCap(Paint.Cap.ROUND);
-    for (int b = 0; b < BANDS; b++) {
-      p.setColor(colors[b]);
-      p.setStrokeWidth(dp * (1.0f + b * .25f));
-      c.drawPoints(points[b], 0, count[b], p);
+    public void onSurfaceTextureSizeChanged(SurfaceTexture st,int w,int h){if(renderer!=null)renderer.resize(w,h);}
+    public boolean onSurfaceTextureDestroyed(SurfaceTexture st){
+        boolean release=renderer==null||renderer.stopWindow();renderer=null;return release;
     }
-    currents(c, phase);
-    long wall = System.currentTimeMillis();
-    for (int j = 0; j < anchors.length; j++) {
-      int k = anchors[j];
-      if (vz[k] < -.1f) continue;
-      boolean due = nodes.get(j).due <= wall;
-      p.setColor(due?PaperActivity.blue:PaperActivity.ink);
-      c.drawCircle(px[k], py[k], 2.8f * dp, p);
-    }
-    screen.drawBitmap(layer, null, layerBounds, blit);
-  }
-
-  @Override public void onWindowFocusChanged(boolean focused) {
-    super.onWindowFocusChanged(focused);
-    if(!focused)stopDrag();
-  }
-
-  private void stopDrag(){dragging=false;}
-
-  @Override
-  public boolean onTouchEvent(MotionEvent e) {
-    float x = e.getX(), y = e.getY();
-    switch (e.getActionMasked()) {
-      case MotionEvent.ACTION_DOWN:
-        stopDrag();
-        downX = lastX = x;
-        downY = lastY = y;
-        return true;
-      case MotionEvent.ACTION_MOVE:
-        if (!dragging && Math.abs(x - downX) > ViewConfiguration.get(getContext()).getScaledTouchSlop()
-            && Math.abs(x - downX) > Math.abs(y - downY)) {
-          dragging = true;
-          getParent().requestDisallowInterceptTouchEvent(true);
-        }
-        if (!dragging) return true;
-        yaw += (x - lastX) * 5.2f / Math.max(1, getWidth());
-        tilt = Math.max(-1.2f, Math.min(1.2f, tilt + (y - lastY) * 3.8f / Math.max(1, getHeight())));
-        lastX = x;
-        lastY = y;
-        invalidate();
-        return true;
-      case MotionEvent.ACTION_UP:
-        boolean wasDrag = dragging;
-        dragging = false;
-        if (!wasDrag && Math.hypot(x - downX, y - downY) < 8 * dp) {
-          performClick();
-          double best = 22 * dp;
-          int selected = -1;
-          for (int i = 0; i < anchors.length; i++) {
-            int k = anchors[i];
-            double d = Math.hypot(x - px[k], y - py[k]);
-            if (vz[k] >= -.1f && d < best) {
-              best = d;
-              selected = i;
+    public void onSurfaceTextureUpdated(SurfaceTexture st){}
+    /** Static software fallback. All geometry is retained and reused across redraws. */
+    static final class Still extends View {
+        private final float[] s;private final boolean color;
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float[][] layers=new float[6][];
+        private Shader nebula;
+        Still(WordActivity a,float[] x){super(a);s=x;color=a.frosted;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        protected void onSizeChanged(int w,int h,int oldW,int oldH){
+            float r=Math.min(w,h)*.5f;if(r<=0)return;
+            nebula=new RadialGradient(w/2f,h/2f,r,0xff1a3166,0xff030b20,Shader.TileMode.CLAMP);
+            Random rng=new Random(709L);
+            for(int band=0;band<6;band++){
+                float[] xy=layers[band]=new float[3200];
+                for(int i=0;i<xy.length;i+=2){
+                    double t=rng.nextDouble()*Math.PI*2,v=rng.nextDouble(),a=t+band*.78+s[8]+v*.28;
+                    double d=r*(.42+.29*s[band]+.17*Math.sin(t*3+v*2+s[8])+.04*rng.nextFloat());
+                    double x=d*Math.cos(a),y=d*Math.sin(a)*Math.cos(band*.34+s[1]+v*.19);
+                    double q=band*.74+s[3];xy[i]=(float)(w/2.+x*Math.cos(q)-y*Math.sin(q));
+                    xy[i+1]=(float)(h/2.+x*Math.sin(q)+y*Math.cos(q));
+                }
             }
-          }
-          if (selected >= 0) {
-            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            pick.open(nodes.get(selected));
-          }
         }
-        getParent().requestDisallowInterceptTouchEvent(false);
-        return true;
-      case MotionEvent.ACTION_CANCEL:
-        stopDrag();
-        getParent().requestDisallowInterceptTouchEvent(false);
-        return true;
-      default:
-        return true;
+        protected void onDraw(Canvas c){
+            if(nebula==null)return;
+            if(color){paint.setShader(nebula);c.drawPaint(paint);paint.setShader(null);}
+            paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(Math.max(1f,getWidth()/442f));
+            for(int k=0;k<6;k++){
+                paint.setColor(color?RecallLens.COLORS[k]:PaperActivity.blue);
+                paint.setAlpha(color?168:100);c.drawPoints(layers[k],paint);
+            }
+        }
     }
-  }
-
-  @Override
-  public boolean performClick() {
-    super.performClick();
-    return true;
-  }
 }

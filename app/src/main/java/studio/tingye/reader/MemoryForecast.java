@@ -50,6 +50,15 @@ final class MemoryForecast {
     return MemoryModel.recall((time - c.last) / MemoryModel.DAY, safeHalf(c));
   }
 
+  // Immediately after feedback recall(0) is always 1, even after a lapse. Never label that as mastery.
+  static String familiarity(StudyStore.Card c,long now) {
+    if(c==null||c.seen==0)return "未练";
+    if(c.due-c.last<=8*60_000L)return "待重练";
+    if(c.hits==0)return "需巩固";
+    if(c.last-c.first<MemoryModel.MIN_SPACING_MS)return "待复测";
+    return percent(probability(c,now+86400000L));
+  }
+
   static String percent(double fraction) {
     long rounded = Math.round(100 * fraction);
     if (rounded == 0 && fraction > 0) return "<1%";

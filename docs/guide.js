@@ -1,15 +1,17 @@
 "use strict";
-const screenNames = ["学习","斩词","词库","搜词","我的","读本","对话","精读","填空"];
-const screenNotes = ["在搜索框里查词或问 AI，也可以接着上次的关卡继续学。","听读音、选释义，或点「我认识」进入下一个词。","按系列和册次选书，横屏可同时查看今日任务和分类。","输入词形或中文，查看词义、词形用法和查询记录。","看学习提醒、记忆曲线和自己的粒子像。","逐句听俄文，展开译文和用法，点词查义。","切换角色练口语，每个角色各自保留草稿和对话。","逐句听原文，点词看原形和语境。","用自己的摘句练习词形，写完再看答案。"];
+const screenNames=["学习", "斩词", "词库", "搜词", "粒子像", "读本", "对话", "回想三题", "例句", "闯关"];
+const screenNotes=["查词、提问，或从上一关继续。", "先回想，再看选项或释义。", "选一本书，按册次和进度继续。", "查词形、听读音，或从照片里找词。", "打开六项记录，看看最近的练习发生了什么变化。", "听原文，逐句读懂一座城市。", "换一个角色，用俄语练习买票、点单和问路。", "先估计把握，再独立作答。", "对照例句，听词在句中怎么读。", "从见面问好开始，分六个阶段练习。"];
 document.querySelectorAll("#screen-tabs button").forEach(button => {
   button.addEventListener("click", () => {
     const i=Number(button.dataset.screen);
     document.querySelectorAll("#screen-tabs button").forEach(other=>other.setAttribute("aria-pressed",String(other===button)));
     const wide=document.querySelector("#device-wide"), phone=document.querySelector("#device-phone");
-    wide.src=i===2?"media/shelf-0150.png":"media/tablet-"+i+"-0150.png";wide.alt="平板横屏 · "+screenNames[i];
-    phone.src="media/phone-"+i+"-0150.png";phone.alt="手机竖屏 · "+screenNames[i];
+    wide.src="media/tablet-"+i+"-0160.webp";wide.alt="平板横屏 · "+screenNames[i];
+    phone.src="media/phone-"+i+"-0160.webp";phone.alt="手机竖屏 · "+screenNames[i];
     wide.parentElement.href=wide.src;phone.parentElement.href=phone.src;
     document.querySelector("#screen-note").textContent=screenNames[i]+"页 · "+screenNotes[i];
   });
 });
 document.querySelector("#copy-site").addEventListener("click",()=>copyAddress(new URL("./",location.href).href,document.querySelector("#copy-status")));
+
+const target=new URLSearchParams(location.search).get("screen");if(/^\d$/.test(target||""))document.querySelector(`[data-screen="${target}"]`).click();

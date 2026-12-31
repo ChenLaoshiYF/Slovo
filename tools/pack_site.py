@@ -24,8 +24,17 @@ def inline_entrypoints(web):
         raw=re.sub(r'<img(?![^>]+\bloading=)',r'<img loading="lazy"',raw)
         if name in ("index.html","guide.html","updates.html"):
             if name=="index.html":
-                preview=base64.b64encode((web/'media/tram-small.webp').read_bytes()).decode()
-                raw=raw.replace('</head>','<style>#picture::before{content:"";position:absolute;inset:0;background:url(data:image/webp;base64,'+preview+') center 55%/cover;filter:grayscale(1)}</style></head>')
+                posters=[]
+                for scene in ('tram','train','cafe'):
+                    preview=base64.b64encode((web/'media'/(scene+'-small.webp')).read_bytes()).decode()
+                    selector='.route-visual[data-scene-preview="'+scene+'"]'
+                    raw=raw.replace('<span class="route-visual"><img loading="lazy" src="media/journal-'+scene,
+                                    '<span class="route-visual" data-scene-preview="'+scene+'"><img loading="lazy" src="media/journal-'+scene)
+                    if scene=='tram':
+                        selector='#picture,'+selector
+                    posters.append(selector+'{--scene:url(data:image/webp;base64,'+preview+')}')
+                posters.append('.route-visual[data-scene-preview]{position:relative}.route-visual[data-scene-preview]>img{position:relative}#picture::before,.route-visual[data-scene-preview]::before{content:"";position:absolute;inset:0;background:var(--scene) center 55%/cover;filter:grayscale(1)}')
+                raw=raw.replace('</head>','<style>'+''.join(posters)+'</style></head>')
             def defer(m):
                 img=m[0]
                 if 'src="media/site-qr.png"' in img:
@@ -72,6 +81,32 @@ def shared_model(apk,block):
             if count>0:runs.append([first,count,offset+first*block-start])
             offset+=size
     return runs if h.hexdigest()==PUBLIC_Q4 and offset==396705472 else []
+
+def resource_runs(apk,block):
+    """Eligible static assets in the same version of the open source repository.
+    Entire aligned interior blocks only. No headers, APK signature or code.
+    """
+    runs=[]
+    def add(start,size,path):
+        first=(start+block-1)//block
+        count=(start+size)//block-first
+        if count>0:
+            runs.append([first,count,first*block-start,path])
+    with zipfile.ZipFile(apk) as z, apk.open('rb') as fp:
+        for item in ('speech-denis','voices-supplements','ru-reference',
+                     'dictionary-details','lexicon','professions','example-model','topic-library'):
+            key='assets/'+item+'.bin'
+            if key not in z.namelist():continue
+            region=stored_region(z,fp,key)
+            if not region:continue
+            start,size=region
+            if item=='topic-library':
+                part=4*1024*1024
+                for i,off in enumerate(range(0,size,part)):
+                    add(start+off,min(size-off,part),f'tools/vocabulary-parts/catalog-{i:03d}.part')
+            else:
+                add(start,size,'app/src/main/'+key)
+    return runs
 
 def optional_packs(web,index):
     """Spend remaining storage on the most useful compressed copies.
@@ -154,6 +189,7 @@ def build(web, folder):
     for name,spec in index.items():
         older={k:v for k,v in sources.get(name,{}).items() if k!=ver}
         spec['reuse']=compile_sources(folder/name,spec['block'],older)
+        spec['resources']=resource_runs(folder/name,spec['block'])
     optional_packs(web,index)
     inline_manifests(web,manifest,index)
     total = sum(p.stat().st_size for p in web.rglob('*') if p.is_file())

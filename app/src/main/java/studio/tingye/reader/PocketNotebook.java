@@ -40,6 +40,7 @@ final class PocketNotebook {
   void recent(LinearLayout host) {
     JSONArray all = list("recentWords");
     if (all.length()==0) return;
+    if(a.frosted){a.gap(host,10);host=Journal.page(a,host);}
     a.subhead(host, "最近查过");
     for (int i=0; i<all.length(); i++) {
       JSONArray r = all.optJSONArray(i);

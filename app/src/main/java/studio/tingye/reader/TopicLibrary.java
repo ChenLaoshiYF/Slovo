@@ -93,10 +93,12 @@ final class TopicLibrary {
     filter.setMinHeight(a.dp(36));
     filter.setChecked(a.getPreferences(0).getBoolean("topic.onlySelected",false));
     a.add(parent,filter,-2);
+    if(a.frosted)a.gap(parent,8);
     LinearLayout covers=a.box(true);
     a.add(parent,covers,-2);
     drawCovers(covers,filter.isChecked());
     filter.setOnCheckedChangeListener((v,checked)->{
+      v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
       a.getPreferences(0).edit().putBoolean("topic.onlySelected",checked).apply();
       drawCovers(covers,checked);
     });
@@ -120,6 +122,18 @@ final class TopicLibrary {
       } else a.gap(line,8);
       LinearLayout tile=a.box(true,12);
       tile.setBackground(a.surface(PaperActivity.panel,2,PaperActivity.line));
+      if(a.frosted){
+        ImageView landscape=new ImageView(a);
+        int image=a.getResources().getIdentifier("topic_"+ZONES[i],"drawable",a.getPackageName());
+        landscape.setImageResource(image!=0?image:R.drawable.land_lake);
+        landscape.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        landscape.setOutlineProvider(new android.view.ViewOutlineProvider(){
+          public void getOutline(View v,android.graphics.Outline out){out.setRoundRect(0,0,v.getWidth(),v.getHeight(),a.dp(16));}
+        });landscape.setClipToOutline(true);
+        a.pad(tile,5,5,5,3);landscape.setContentDescription("打开"+TITLES[i]);
+        landscape.setBackground(Atelier.paper(a,0,0,16));a.touchAction(landscape,()->openZone(zoneIndex));
+        a.add(tile,landscape,a.docked()?115:84);
+      }
       TextView name=a.txt(TITLES[i],15,PaperActivity.ink,true);
       name.setGravity(Gravity.CENTER_VERTICAL);
       a.pad(name,8,2,2,2);
@@ -132,12 +146,13 @@ final class TopicLibrary {
       toggle.setContentDescription("勾选"+TITLES[i]);
       toggle.setChecked(selected);
       toggle.setGravity(Gravity.CENTER);
-      caption.addView(toggle,a.dp(36),a.dp(36));
+      caption.addView(toggle,a.dp(a.frosted?48:36),a.dp(a.frosted?48:36));
       toggle.setOnCheckedChangeListener((v,checked)->{
+        v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
         a.getPreferences(0).edit().putBoolean(pref,checked).apply();
         if(onlySelected)drawCovers(host,true);
       });
-      a.add(tile,caption,36);
+      a.add(tile,caption,a.frosted?-2:36);
       line.addView(tile,new LinearLayout.LayoutParams(0,-2,1));
       shown++;
     }

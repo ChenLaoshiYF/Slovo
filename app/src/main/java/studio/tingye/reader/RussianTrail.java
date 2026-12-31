@@ -194,8 +194,13 @@ final class RussianTrail {
         TextView view = a.txt(label, 14, color, true);
         view.setGravity(Gravity.CENTER);
         a.pad(view, 8, 4, 8, 4);
-        view.setMinimumHeight(a.dp(36));
+        view.setMinimumHeight(a.dp(a.frosted?48:36));
         a.click(view, 0, 10, 0, action);
+        if(a.frosted){
+            int id=label.startsWith("错题")?Atelier.UNDO:label.equals("继续")?Atelier.NEXT:label.contains("原文")?Atelier.OPEN:Atelier.CARDS;
+            view.setCompoundDrawablesWithIntrinsicBounds(Atelier.object(a,id,19),null,null,null);
+            view.setCompoundDrawablePadding(a.dp(7));view.setBackground(TideControls.button(a,false,false));
+        }
         return view;
     }
 
@@ -210,7 +215,8 @@ final class RussianTrail {
         }else{
             int max=review.isEmpty()?count(lesson):review.size();
             int pos=review.isEmpty()?step:reviewIndex;
-            a.bar.addView(a.txt("题目  "+(pos+1)+" / "+max,12,DARK,true));
+            TextView progress=a.txt("题目  "+(pos+1)+" / "+max,12,DARK,true);
+            progress.setTag("trail.progress");a.bar.addView(progress);
         }
     }
 
@@ -221,6 +227,7 @@ final class RussianTrail {
         TextView label = (TextView) target;
         label.setTextColor(PaperActivity.blue);
         label.setText(message);
+        if(a.frosted)label.post(()->label.requestRectangleOnScreen(new android.graphics.Rect(0,0,label.getWidth(),label.getHeight()+a.dp(6)),false));
     }
 
     private void map() throws JSONException {
@@ -231,11 +238,26 @@ final class RussianTrail {
         if(result>=0){
             TextView summary=text(route,title(result)+"   已通过     本次得分 "+earned+"/3",13,PaperActivity.blue,true);
             a.pad(summary,8,8,8,8);
+            if(a.frosted){summary.setBackground(Atelier.paper(a,0xe7eef9f4,0,16));a.gap(route,6);}
         }
-        lessonRow(route,-1,done);
-        for(int i=0;i<PER_STAGE;i++)lessonRow(route,chapter*PER_STAGE+i,done);
+        if(a.frosted){
+            TramLine line=new TramLine(a,done);
+            for(int i=0;i<PER_STAGE;i++){
+                int n=chapter*PER_STAGE+i;
+                String state=n==done?(prefs().getInt("course.step",0)>0?"继续":"开始"):n<done?"重练":"未解锁";
+                line.addStation(n,title(n),count(n),prefs().getInt(PREFIX+"stars."+n,0),state,()->start(n));
+            }
+            a.add(route,line,-2);
+        }else{
+            lessonRow(route,-1,done);
+            for(int i=0;i<PER_STAGE;i++)lessonRow(route,chapter*PER_STAGE+i,done);
+        }
         a.gap(route,12);
         TextView notice = text(route, stage.getString("caption"), 13, PaperActivity.muted, false);
+        if(a.frosted){
+            notice.setBackground(Atelier.paper(a,0xd9fffcf7,0x88ffffff,16));
+            a.pad(notice,12,9,12,9);
+        }
         notice.setTag("trail.notice");
         notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         if(chapter!=currentChapter()){
@@ -243,6 +265,7 @@ final class RussianTrail {
             a.add(route,link("回到学习进度",PaperActivity.blue,()->{chapter=currentChapter();result=-1;repaint();}),-2);
         }
         if(menu==route)a.gap(menu,12);
+        if(a.frosted)menu=Journal.page(a,menu);
         Workbench.band(a,menu,"章节目录","已完成");
         for(int i=0;i<stages.length();i++){
             int index=i;
@@ -291,6 +314,34 @@ final class RussianTrail {
         a.pad(dock,0,4,0,4);
         selectionNote=a.txt(success?"已核对":selected>=0?"已选择，待检查":wrong>=0?"再试一次。":"请选择一个答案",13,PaperActivity.ink,false);
         a.wide(dock,selectionNote);
+        if(a.frosted){
+            selectionNote.setBackground(Atelier.paper(a,0xd3fffdf7,0x87ffffff,18));
+            selectionNote.setMinHeight(a.dp(44));
+            selectionNote.setGravity(Gravity.CENTER);
+            a.pad(selectionNote,8,4,8,4);a.gap(dock,9);
+            button.setBackground(Atelier.button(a,true,false));
+            button.setTextColor(Atelier.PINE);
+            dock.addView(button,a.dp(118),a.dp(49));a.dock(dock);
+            if(review.isEmpty()){
+                a.gap(a.body,14);
+                String[] tasks={"读句子","听句子","说俄语","补全句子"};
+                LinearLayout phases=a.box(false);
+                phases.setBackground(Atelier.paper(a,0xc4fffcf7,0x99ffffff,21));
+                a.pad(phases,7,10,7,10);
+                for(int i=0;i<count(lesson);i++){
+                    if(i>0)a.gap(phases,6);
+                    boolean done=i<step||i==step&&answered;
+                    LinearLayout chip=a.box(true);chip.setGravity(Gravity.CENTER);
+                    chip.addView(Atelier.image(a,done?Atelier.YES:new int[]{Atelier.OPEN,Atelier.SOUND,Atelier.CHAT,Atelier.PUZZLE}[i]),a.dp(22),a.dp(22));
+                    a.gap(chip,5);
+                    TextView task=a.txt(tasks[i],12,done||i==step?Atelier.PINE:Atelier.FADE,i==step);task.setGravity(Gravity.CENTER);chip.addView(task);
+                    chip.setAlpha(i>step?.87f:1f);a.wide(phases,chip);
+                }
+                a.add(a.body,phases,-2);
+                if(!a.docked())a.body.addView(new android.widget.Space(a),new LinearLayout.LayoutParams(-1,0,.25f));
+            }
+            return;
+        }
         dock.addView(button,a.dp(112),a.dp(36));a.add(host,dock,-2);
         if(!review.isEmpty())return;
         a.gap(a.body,12);
@@ -329,13 +380,33 @@ final class RussianTrail {
         boolean reviewing = !review.isEmpty();
         LinearLayout prompt = a.body;
         LinearLayout options = a.secondary();
-        if (reviewing) {
-            text(prompt, "错题回练   " + (reviewIndex+1) + " / " + review.size(), 14, PaperActivity.hot, true);
-        } else {
-            text(prompt, "第 " + (lesson+1) + " 关   ·   " + title(lesson), 14, PaperActivity.blue, true);
+        boolean together=options==prompt;
+        android.content.res.Configuration size=a.getResources().getConfiguration();
+        boolean shortPage=a.frosted&&together&&(size.screenHeightDp<660||size.fontScale>1.18f&&size.screenHeightDp<740);
+        a.body.setTag("trail.question."+questionId());
+        if(a.frosted){
+            a.scroll.setFillViewport(true);
+            if(!together)a.sideScroll.setFillViewport(true);
+            // Empty weight collapses in a short scroll viewport. On a tall phone, keep
+            // the illustration and the alternatives within reach without enlarging text.
+            if(together)prompt.addView(new android.widget.Space(a),new LinearLayout.LayoutParams(-1,0,.23f));
+            if(!together)prompt.setGravity(Gravity.CENTER_VERTICAL);
+            prompt=Journal.page(a,prompt);
+            if(shortPage)a.pad(prompt,9,7,9,8);
+            if(!together)options.setGravity(Gravity.CENTER_VERTICAL);
         }
-        prompt.setTag("trail.question."+questionId());
-        a.gap(prompt, 8);
+        String heading=reviewing?"错题回练   " + (reviewIndex+1) + " / " + review.size():"第 " + (lesson+1) + " 关   ·   " + title(lesson);
+        if(shortPage){
+            LinearLayout title=a.box(false);
+            title.setGravity(Gravity.CENTER_VERTICAL);
+            a.wide(title,a.txt(heading,14,reviewing?Atelier.BRICK:Atelier.PINE,true));
+            a.gap(title,7);
+            title.addView(a.txt(new String[]{"选中文","听音选义","选俄语","选词填空"}[step],13,Atelier.INK,true));
+            a.add(prompt,title,-2);a.gap(prompt,5);
+        }else{
+            text(prompt,heading,14,reviewing?PaperActivity.hot:PaperActivity.blue,true);
+            a.gap(prompt,8);
+        }
 
         boolean gap = step == 3;
         JSONObject fill = gap ? unit.getJSONObject("gap") : null;
@@ -344,16 +415,29 @@ final class RussianTrail {
                 : pair.getString(0);
         String explanation = gap ? fill.getString("why") : pair.getString(1);
         String[] instructions = {"选出这句的意思", "听一句俄语，选出它的意思", "这句话用俄语怎么说？", "选一个词填进去"};
-        text(prompt, instructions[step], 22, DARK, true);
-        a.gap(prompt, 8);
+        if(!shortPage){
+            text(prompt, instructions[step], 22, DARK, true);
+            a.gap(prompt, 8);
+        }
         LinearLayout scene=a.box(false);
         scene.setGravity(Gravity.CENTER_VERTICAL);
         String sample=step==2?explanation:gap?fill.getString("prompt"):step==1&&!transcript?"听一听":ru;
-        TextView bubble=a.txt(sample,sample.length()>33?17:21,DARK,true);
+        TextView bubble=a.txt(sample,shortPage||sample.length()>33?17:21,DARK,true);
         a.pad(bubble,12,8,12,8);
         bubble.setBackground(a.surface(WHITE,2,PaperActivity.panel));
         if(step!=2&&!gap)a.touchAction(bubble,()->a.voice.playExtracted(ru));
-        scene.addView(bubble,new LinearLayout.LayoutParams(-1,-2));
+        if(a.frosted){
+            int side=a.dp(shortPage?48:a.docked()?118:84);
+            scene.addView(Atelier.image(a,50+Math.floorMod(lesson+step+4,12)),side,side);
+            a.gap(scene,shortPage?6:11);
+            if(shortPage){a.pad(bubble,9,7,8,7);bubble.setMinHeight(a.dp(48));bubble.setGravity(Gravity.CENTER_VERTICAL);}
+            else a.pad(bubble,14,15,14,15);
+            if(step!=2&&!gap){
+                bubble.setCompoundDrawablesWithIntrinsicBounds(null,null,Atelier.object(a,Atelier.SOUND,21),null);
+                bubble.setCompoundDrawablePadding(a.dp(7));
+            }
+            a.wide(scene,bubble);
+        }else scene.addView(bubble,new LinearLayout.LayoutParams(-1,-2));
         a.add(prompt,scene,-2);
         PracticeGrid tools = new PracticeGrid(a, false);
         if (step == 0 || step == 1)
@@ -367,20 +451,26 @@ final class RussianTrail {
             tools.addView(link("先学这三句", PaperActivity.blue, () -> preview(items)));
         }
         if (tools.getChildCount() > 0) {
-            a.gap(prompt, 8);
+            a.gap(prompt, shortPage?5:8);
             a.add(prompt, tools, -2);
         }
 
-        if(options==prompt)a.gap(options,12);
-        Workbench.band(a,options,answered?"本题回顾":"选择答案",answered?"":"单选");
-        a.gap(options,8);
+        if(together){
+            a.gap(options,10);
+            if(a.frosted)options.addView(new android.widget.Space(a),new LinearLayout.LayoutParams(-1,0,.52f));
+        }
+        if(a.frosted&&answered)options=Journal.page(a,options);
+        if(!shortPage||answered){
+            Workbench.band(a,options,answered?"本题回顾":"选择答案",answered?"":"单选");
+            a.gap(options,8);
+        }
         int correct = gap ? 0 : step;
         if (answered) {
             TextView ok=text(options,wrong<0?"答对了":"这次答对了",20,PaperActivity.blue,true);
             ok.setBackground(a.surface(PaperActivity.paper,2,0));a.pad(ok,8,8,8,8);
             a.gap(options, 8);
-            if ((step != 0 && !(step == 1 && transcript)) || options != prompt) a.add(options, a.serif(ru, 21, PaperActivity.ink), -2);
-            if (step != 2 || options != prompt) {
+            if ((step != 0 && !(step == 1 && transcript)) || !together) a.add(options, a.serif(ru, 21, PaperActivity.ink), -2);
+            if (step != 2 || !together) {
                 a.gap(options, 6);
                 text(options, explanation, 16, PaperActivity.ink, false);
             }
@@ -404,8 +494,9 @@ final class RussianTrail {
             String choice = gap ? fill.getJSONArray("answers").getString(index)
                     : items.getJSONArray(index).getString(step == 2 ? 0 : 1);
             TextView button = a.txt(choice, 16, index == wrong ? PaperActivity.hot : PaperActivity.ink, false);
-            button.setMinimumHeight(a.dp(40));
+            button.setMinimumHeight(a.dp(shortPage?48:a.frosted?(size.screenHeightDp>=730?57:52):40));
             a.pad(button,12,8,12,8);
+            button.setTag("trail.answer."+index);
             choices[index]=button;
             button.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
             a.touchAction(button,()->{
@@ -415,7 +506,7 @@ final class RussianTrail {
             });
             if (index == wrong) button.setEnabled(false);
             a.add(options, button, -2);
-            a.gap(options, 4);
+            a.gap(options, shortPage?5:a.frosted?8:4);
         }
         a.touchAction(check,()->{
             if(selected>=0 && check.getParent()!=null && a.shell.findViewWithTag("trail.submit")==check){
@@ -427,7 +518,10 @@ final class RussianTrail {
         a.gap(options,4);
         footer(check,false);
         highlight(choices,check);
-        if(wrong>=0 && gap)text(options, explanation, 14, PaperActivity.muted, false);
+        if(wrong>=0 && gap){
+            TextView info=text(options, explanation, 14, PaperActivity.muted, false);
+            if(a.frosted){info.setBackground(Atelier.paper(a,0xd8fffcf7,0,18));a.pad(info,10,8,10,8);}
+        }
     }
 
     private void highlight(TextView[] choices,TextView check){
@@ -437,12 +531,22 @@ final class RussianTrail {
             choices[i].setTextColor(on?PaperActivity.blue:i==wrong?PaperActivity.muted:DARK);
             choices[i].setBackground(TideControls.button(a,on,false));
             choices[i].setCompoundDrawablePadding(a.dp(8));
-            choices[i].setCompoundDrawablesWithIntrinsicBounds(0,0,on?R.drawable.s_check:0,0);
+            if(a.frosted){
+                int ix=((android.view.ViewGroup)choices[i].getParent()).indexOfChild(choices[i]);
+                choices[i].setCompoundDrawablesWithIntrinsicBounds(Atelier.object(a,on?Atelier.YES:i==wrong?Atelier.CROSS:
+                    new int[]{Atelier.CARDS,Atelier.LAMP,Atelier.QUILL}[(ix/2)%3],22),null,null,null);
+                choices[i].setTextColor(i==wrong?Atelier.BRICK:on?Atelier.PINE:Atelier.INK);
+            }else choices[i].setCompoundDrawablesWithIntrinsicBounds(0,0,on?R.drawable.s_check:0,0);
         }
         if(selected>=0)selectionNote.setText("已选择，待检查");
         check.setEnabled(selected>=0);
         check.setTextColor(selected>=0?PaperActivity.blue:PaperActivity.muted);
-        check.setBackground(TideControls.button(a,true,false));
+        if(!(check.getBackground() instanceof GlassKey))check.setBackground(TideControls.button(a,true,false));
+        if(a.frosted){
+            check.setCompoundDrawablesWithIntrinsicBounds(Atelier.object(a,Atelier.YES,19),null,null,null);
+            check.setCompoundDrawablePadding(a.dp(6));a.pad(check,18,0,19,0);
+            check.setTextColor(selected>=0?Atelier.PINE:Atelier.FADE);
+        }
     }
 
     private void preview(JSONArray items) {
@@ -463,6 +567,8 @@ final class RussianTrail {
         Set<String> pending = errors();
         String key = String.valueOf(questionId());
         SharedPreferences.Editor edit = prefs().edit();
+        if(wrong<0)RecallLens.record(a,step==1?RecallLens.EAR:step==3?RecallLens.CLOZE:step==2?RecallLens.PRODUCE:RecallLens.MEANING,
+            "#"+questionId(),index==correct,-1,step==1&&transcript);
         if (index == correct) {
             answered = true;
             // A correct retry after seeing feedback stays in the notebook for an unaided attempt.

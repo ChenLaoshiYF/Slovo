@@ -50,3 +50,14 @@ footer details[open]{width:100%;background:var(--panel);padding:8px}
 #feedback:empty{display:none}
 #quiz{padding-block:4px}
 #feedback{border-block:1px solid var(--line);margin-block:4px;line-height:1.65;white-space:pre-line}
+
+.glyph{background:center/contain no-repeat url("media/slovo-lake.webp");display:inline-block;border-radius:30%;width:32px;height:32px;font-size:0;flex:none}
+body:not(.gray){--base:#f8f7ef;--line:#b9cfca;--panel:#fffefaCE;--blue:#045860;--muted:#425e63;color:#12343b}
+body:not(.gray)::before{background-image:url("media/altai-lake.webp");opacity:.67;filter:blur(3px);inset:-9px}
+body:not(.gray) header>div{min-height:58px;height:auto;padding-block:6px}
+body:not(.gray) :is(section,#exercise){border-radius:21px;border-color:#fffc;overflow:hidden;backdrop-filter:blur(17px);-webkit-backdrop-filter:blur(17px)}
+body:not(.gray) :is(button,input){border-radius:19px;border:1px solid #afc6bf;min-height:40px}
+body:not(.gray) button:active{background:#bce5d9;color:#12343b}
+body:not(.gray) footer{background:#fffef9da;padding:10px 15px;border-radius:18px;margin-bottom:12px}
+body:not(.gray) #problem{font-family:Georgia,"Noto Serif",serif;font-size:20px}
+@media(prefers-reduced-transparency:reduce){body:not(.gray)::before{display:none}body:not(.gray){--panel:#fffefa}}

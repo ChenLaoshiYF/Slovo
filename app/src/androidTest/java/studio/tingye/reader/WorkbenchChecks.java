@@ -100,7 +100,7 @@ final class WorkbenchChecks {
                 if(id.equals("lesson")){
                     js(reader,"document.querySelectorAll('.cue-link')[2].click()");
                     Thread.sleep(480);
-                    ui.check("true".equals(js(reader,valid+" && document.querySelector('#cue2').classList.contains('current-cue') && document.querySelector('#cue2').getBoundingClientRect().top<document.querySelector('#status').getBoundingClientRect().top")),"jump to 03");
+                    ui.check("true".equals(js(reader,valid+" && document.querySelector('#cue2').classList.contains('current-cue') && document.querySelector('#cue2').getBoundingClientRect().top<document.querySelector('#app').getBoundingClientRect().bottom && document.querySelector('#cue2').getBoundingClientRect().bottom>document.querySelector('#app').getBoundingClientRect().top")),"jump to 03");
                 }
                 java.util.concurrent.CountDownLatch frame=new java.util.concurrent.CountDownLatch(1);
                 test.runOnMainSync(()->reader.web.postVisualStateCallback(1,new android.webkit.WebView.VisualStateCallback(){

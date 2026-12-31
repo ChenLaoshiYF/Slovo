@@ -212,11 +212,11 @@ struct Conversation: View {
                                         ["帮我润色 Я ходить в университет.", "请陪我用俄语点一杯咖啡。", "в городе 为什么用六格？"], id: \.self) { text in
                                 Button(text) { tutor.draft = text; focused = true }
                                     .font(.subheadline).padding(.horizontal, 12).padding(.vertical, 8)
-                                    .background(Color.pine.opacity(0.08), in: RoundedRectangle(cornerRadius: 3))
+                                    .background(Color.pine.opacity(0.09), in: RoundedRectangle(cornerRadius: 18, style: .continuous)).lakePanel(18)
                             }
                         }
                         ForEach(tutor.turns) { turn in
-                            Text(turn.question).padding(12).background(Color.paper, in: RoundedRectangle(cornerRadius: 3))
+                            Text(turn.question).padding(12).lakePanel(19)
                                 .foregroundStyle(.primary).frame(maxWidth: .infinity, alignment: .trailing)
                             if !turn.answer.isEmpty {
                                 VStack(alignment: .leading, spacing: 4) {
@@ -234,7 +234,7 @@ struct Conversation: View {
             }
             HStack(alignment: .bottom) {
                 TextField(tutor.engine == .offline ? "查一个词" : "用俄语或中文提问", text: $tutor.draft, axis: .vertical)
-                    .focused($focused).lineLimit(1...5).padding(12).background(Color.paper, in: RoundedRectangle(cornerRadius: 3))
+                    .focused($focused).lineLimit(1...5).padding(12).lakePanel(19)
                 Button { if tutor.busy { tutor.stop() } else { tutor.send(store) } } label: {
                     Image(systemName: tutor.busy ? "stop.circle.fill" : "arrow.up.circle.fill")
                         .font(.headline).frame(width: 44, height: 44)

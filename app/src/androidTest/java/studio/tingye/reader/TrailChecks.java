@@ -78,7 +78,8 @@ final class TrailChecks {
             View row=ui.a.shell.findViewWithTag("trail.level."+index);
             ui.check(row!=null&&row.isClickable()&&row.isEnabled(),"station "+(index+1));
             View node=row;
-            ui.check(row.getHeight()>=ui.a.dp(32)&&row.getHeight()<=ui.a.dp(40),"row height");
+            if(ui.a.frosted)ui.check(row.getHeight()>=ui.a.dp(48)&&row.getHeight()<=ui.a.dp(110),"comfortable stop");
+            else ui.check(row.getHeight()>=ui.a.dp(32)&&row.getHeight()<=ui.a.dp(40),"row height");
             View label=((ViewGroup)row).getChildAt(1);
             ui.check(label.getWidth()>=ui.a.dp(20)&&label.getHeight()>=ui.a.dp(12),"title readable");
             ui.check(row.getScaleX()==1f&&row.getScaleY()==1f&&row.getElevation()==0,"flat row");
@@ -92,21 +93,44 @@ final class TrailChecks {
         });
     }
 
+    private int visibleAtOnce,scrolls,checked;
+    private void auditBounds(View chosen,View submit){
+        if(!ui.a.frosted)return;
+        android.graphics.Rect area=new android.graphics.Rect();
+        boolean all=true;
+        for(int k=0;k<3;k++){
+            View v=ui.a.shell.findViewWithTag("trail.answer."+k);
+            ui.check(v!=null&&v.getHeight()>=ui.a.dp(48)&&v.getWidth()>=ui.a.dp(48),"choice "+k+" hit area");
+            all&=v.getLocalVisibleRect(area)&&area.height()+1>=v.getHeight()&&area.width()+1>=v.getWidth();
+        }
+        if(all)visibleAtOnce++;
+        checked++;
+        ui.check(submit.getLocalVisibleRect(area)&&area.height()>=ui.a.dp(48),"uncovered footer");
+        if(!chosen.getLocalVisibleRect(area)||area.height()+1<chosen.getHeight()){
+            chosen.requestRectangleOnScreen(new android.graphics.Rect(0,0,chosen.getWidth(),chosen.getHeight()),true);
+            scrolls++;
+        }
+        ui.check(chosen.getLocalVisibleRect(area)&&area.height()+1>=chosen.getHeight()&&area.width()+1>=chosen.getWidth(),"selected answer reachable");
+    }
     private int audited;
     private void solve(JSONObject unit, int step) throws Exception {
         String answer = step == 3 ? unit.getJSONObject("gap").getJSONArray("answers").getString(0)
                 : unit.getJSONArray("items").getJSONArray(step).getString(step == 2 ? 0 : 1);
         test.waitForIdleSync();
         ui.main(() -> {
-            ui.check(ui.a.shell.findViewWithTag("workbench.status")!=null,"status line");
+            ui.check(ui.a.shell.findViewWithTag(ui.a.frosted?"trail.progress":"workbench.status")!=null,"status line");
             View option=ui.find(ui.a.shell,answer);
             ui.check(option!=null&&option.isEnabled()&&option.getHeight()>=ui.a.dp(36),"choice bounds");
             View submit=ui.find(ui.a.shell,"检查");
+            auditBounds(option,submit);
             ui.check(!submit.isEnabled()||option.isSelected(),"no blank submit");
             ui.click(answer);
             ui.check(submit.isEnabled()&&option.isSelected(),"selection confirmed");
+            if(ui.a.frosted)ui.check(submit.getBackground() instanceof GlassKey&&submit.getHeight()>=ui.a.dp(48),"glass submit keeps its feedback");
             ui.click("检查");
             ui.check(ui.find(ui.a.shell,"继续")!=null,"correct response");
+            if(ui.a.frosted)ui.check(ui.find(ui.a.shell,"继续").getBackground() instanceof GlassKey,"glass continue key");
+
             ui.click("继续");
         });
         audited++;
@@ -119,7 +143,7 @@ final class TrailChecks {
         ui.check(ui.a.data != null, "main app is ready");
         SharedPreferences prefs = ui.a.getPreferences(0);
         Map<String, ?> old = new HashMap<>(prefs.getAll());
-        try {
+        try (EvidenceGuard guard=new EvidenceGuard(ui.a)) {
             reset(prefs, new HashMap<>());
             JSONArray units = new RussianTrail(ui.a).units();
             ui.check(units.length() == 36, "six stages of six lessons");
@@ -156,6 +180,7 @@ final class TrailChecks {
             });
             
             capture("question");
+            capture("level-01");
             ui.main(()->ui.click("你好！"));
             capture("selected");
             solve(units.getJSONObject(0), 0);
@@ -192,6 +217,7 @@ final class TrailChecks {
                 JSONObject unit = units.getJSONObject(i);
                 String title = unit.getString("title");
                 press(i);
+                capture(String.format(java.util.Locale.ROOT, "level-%02d", i+1));
                 int questions = i < 12 ? 3 : 4;
                 for (int step = 0; step < questions; step++) {
                     if (i == 12 && step == 3) {capture("gap");}
@@ -218,6 +244,7 @@ final class TrailChecks {
                 
                 capture(screen);
             }
+            if(checked>0)record("BOUNDS "+checked+" screens, first viewport all choices "+visibleAtOnce+", scroll to target "+scrolls+", all controls reachable");
             record("PASS 36 levels / 132 questions / 4 exercise types / 3 practice screens");
         } finally {
             reset(prefs, old);

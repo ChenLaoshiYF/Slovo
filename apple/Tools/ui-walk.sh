@@ -1,14 +1,14 @@
 #!/bin/bash
 set -euo pipefail
 export LC_ALL=en_US.UTF-8 NSUnbufferedIO=YES
+cd "$(dirname "$0")/../.."
+: "${RUNNER_TEMP:=$(mktemp -d)}"
+export RUNNER_TEMP
 mkdir -p evidence
 xcodebuild -version
 plutil -lint apple/Slovo.xcodeproj/project.pbxproj
-device=$(xcrun simctl list devices available -j | python3 -c '
-import json,sys
-pool=json.load(sys.stdin)["devices"]
-candidates=[(120*("iOS-18-5" in r)+60*("iOS-18-" in r)+30*("11-inch" in d["name"])+10*("M4" in d["name"]),d["udid"]) for r,ds in pool.items() if "SimRuntime.iOS" in r for d in ds if d["name"].startswith("iPad")]
-print(max(candidates)[1])')
+export SLOVO_DEVICE_KIND="${SLOVO_DEVICE_KIND:-iPad}"
+device=$(xcrun simctl list devices -j available | python3 apple/Tools/choose-simulator.py "$SLOVO_DEVICE_KIND")
 echo "$device"
 xcrun simctl boot "$device" || true
 trap 'xcrun simctl shutdown "$device" >/dev/null 2>&1 || true' EXIT

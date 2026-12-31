@@ -29,7 +29,7 @@ final class FocusedLookup extends FrameLayout {
     source.getLocationInWindow(origin);
     initialWidth=source.getWidth();
     fullHeight=a.stage.getHeight();
-    setBackgroundColor(PaperActivity.paper);
+    setBackgroundColor(a.frosted?0xc4fffaf3:PaperActivity.paper);
     area=a.box(true);
     addView(area,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
     list=new ScrollView(a);
@@ -46,25 +46,26 @@ final class FocusedLookup extends FrameLayout {
     entry.setGravity(Gravity.CENTER_VERTICAL);
     entry.setBackground(a.surface(PaperActivity.white,2,PaperActivity.line));
     a.pad(entry,0,3,4,3);
-    entry.addView(a.iconButton(R.drawable.s_back,"收起查询书框",cancel),a.dp(36),a.dp(36));
+    int target=a.dp(a.frosted?48:36);
+    entry.addView(a.iconButton(R.drawable.s_back,"收起查询书框",cancel),target,target);
     field=new EditText(a);
     field.setContentDescription("搜索框");
-    field.setTextSize(14);field.setSingleLine();field.setHint("俄语、中文或问题");
+    field.setTextSize(14);field.setSingleLine();field.setHint(a.frosted && getResources().getConfiguration().screenWidthDp<380?"查词或提问":"俄语、中文或问题");
     field.setHintTextColor(PaperActivity.muted);field.setTextColor(PaperActivity.ink);
     field.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-    field.setBackground(null);field.setMinHeight(a.dp(36));
+    field.setBackground(null);field.setMinHeight(a.dp(a.frosted?48:36));
     field.setText(draft);field.setSelection(draft.length());
     field.setOnEditorActionListener((v,id,e)->{
       if(id!=EditorInfo.IME_ACTION_SEARCH && (e==null || e.getKeyCode()!=KeyEvent.KEYCODE_ENTER || e.getAction()!=KeyEvent.ACTION_DOWN))return false;
       submit.run();return true;
     });
-    a.wide(entry,field);
+    a.wide(entry,field);if(a.frosted)field.setBackground(null);
     clear=a.txt("×",23,PaperActivity.muted,false);clear.setGravity(Gravity.CENTER);
     clear.setContentDescription("清空输入");a.touchAction(clear,()->field.setText(""));
-    entry.addView(clear,a.dp(36),a.dp(36));
-    entry.addView(a.iconButton(R.drawable.s_search,"查单词",submit),a.dp(36),a.dp(36));
+    entry.addView(clear,target,target);
+    entry.addView(a.iconButton(R.drawable.s_search,"查单词",submit),target,target);
     TextView ask=a.txt("问 AI",14,PaperActivity.blue,true);
-    ask.setGravity(Gravity.CENTER);a.pad(ask,9,0,9,0);ask.setMinHeight(a.dp(36));
+    ask.setGravity(Gravity.CENTER);a.pad(ask,9,0,9,0);ask.setMinHeight(target);ask.setMinimumWidth(target);
     a.click(ask,PaperActivity.blue,15,0,()->a.askFromDesk(field));
     entry.addView(ask);
     a.add(area,entry,-2);
@@ -79,6 +80,17 @@ final class FocusedLookup extends FrameLayout {
     a.showTabs(false);
     for(int i=0;i<a.shell.getChildCount();i++)a.shell.getChildAt(i).setVisibility(GONE);
     a.shell.addView(this,-1,-1);
+    if(a.frosted&&Atelier.motion(a)){
+      entry.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
+        public boolean onPreDraw(){
+          entry.getViewTreeObserver().removeOnPreDrawListener(this);
+          int[] target=new int[2];entry.getLocationInWindow(target);
+          entry.setTranslationY(origin[1]-target[1]);
+          entry.animate().translationY(0).setDuration(330).setInterpolator(new android.view.animation.PathInterpolator(.2f,.84f,.18f,1)).start();
+          return true;
+        }
+      });
+    }
     a.body=area;
     field.requestFocus();
     field.post(()->{
@@ -104,7 +116,9 @@ final class FocusedLookup extends FrameLayout {
     generation++;
     removeCallbacks(refresh);
     suggestions.removeAllViews();
-    clear.setVisibility(field.length()==0 || getResources().getConfiguration().screenWidthDp<380 ? GONE : VISIBLE);
+    android.content.res.Configuration c=getResources().getConfiguration();
+    boolean room=c.screenWidthDp>=(a.frosted?(c.fontScale<=1.15f?336:366):380);
+    clear.setVisibility(field.length()==0 || !room ? GONE : VISIBLE);
     if(field.getText().toString().trim().length()>0)postDelayed(refresh,85);
   }
   @Override protected void onDetachedFromWindow(){
@@ -132,18 +146,18 @@ final class FocusedLookup extends FrameLayout {
     suggestions.removeAllViews();
     if(results.isEmpty()){
       TextView ask=a.txt("问老师  ·  "+query,15,PaperActivity.blue,false);
-      ask.setMinHeight(a.dp(36));
+      ask.setMinHeight(a.dp(a.frosted?48:36));
       a.pad(ask,8,4,8,4);a.touchAction(ask,()->a.askFromDesk(field));a.add(suggestions,ask,-2);
     }
     // Closest hit stays beside the keyboard, even when only one result fits.
     for(int i=results.size()-1;i>=0;i--){
       Lexicon.Word word=results.get(i);
       LinearLayout line=a.box(false);line.setGravity(Gravity.CENTER_VERTICAL);
-      line.setMinimumHeight(a.dp(36));a.pad(line,8,0,4,0);
+      line.setMinimumHeight(a.dp(a.frosted?48:36));a.pad(line,8,0,4,0);
       line.setContentDescription("查阅 "+word.ru);
       a.click(line,0,8,0,()->{a.rememberLookup(word);a.open(word,"desk");});
       TextView ru=a.serif(word.ru,18,PaperActivity.ink), zh=a.txt(a.brief(word.zh),13,PaperActivity.muted,false);
-      int usable=area.getWidth()-a.dp(56);
+      int usable=Math.max(a.dp(72),area.getWidth()-a.dp(a.frosted?72:56));
       float head=ru.getPaint().measureText(word.ru);
       float gloss=zh.getPaint().measureText(zh.getText().toString());
       if(head+gloss>usable || head>usable*0.68f || gloss>usable*.55f){
@@ -153,7 +167,8 @@ final class FocusedLookup extends FrameLayout {
         line.addView(ru,new LinearLayout.LayoutParams(Math.max((int)Math.ceil(head),Math.min(usable-(int)Math.ceil(gloss),(int)(usable*.55f))),-2));
         a.gap(line,8);a.wide(line,zh);
       }
-      line.addView(a.iconButton(R.drawable.s_audio,"试听 "+word.ru,()->a.voice.play(word.ru)),a.dp(36),a.dp(36));
+      int target=a.dp(a.frosted?48:36);
+      line.addView(a.iconButton(R.drawable.s_audio,"试听 "+word.ru,()->a.voice.play(word.ru)),target,target);
       a.add(suggestions,line,-2);if(i>0)a.rule(suggestions);
     }
     list.post(()->list.scrollTo(0,Math.max(0,suggestions.getHeight()-list.getHeight())));

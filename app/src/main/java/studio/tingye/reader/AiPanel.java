@@ -23,12 +23,14 @@ final class AiPanel {
   private String draft="";
   void prefill(String v){draft=v;}
 
-  AiPanel(WordActivity activity) { a=activity; }
+  private final PerformanceDialogs performance;
+  AiPanel(WordActivity activity) { a=activity;performance=new PerformanceDialogs(activity,requests); }
   private SharedPreferences prefs() { return a.getPreferences(0); }
 
   void open(String from) { back=from; a.show("ai_settings"); }
   void back() { a.show(back); }
   void leave() {
+    performance.leave();
     if(a.screen.equals("ai_translate") && source!=null) draft=source.getText().toString();
     generation++;
     translating=false;
@@ -39,10 +41,11 @@ final class AiPanel {
     a.gap(a.body,12);
     CourseModels.Pack current=CourseModels.active(a);
     a.section("手机模型",current==null?"对话使用标准 · 0.6B":"对话使用"+current.label);
-    a.settingSwitch("启用手机 AI","离线对话、学习建议和中俄互译。整句翻译使用内置的中俄专用模型。",
+    a.settingSwitch("启用手机 AI","离线对话、学习建议和中俄互译。常用句式和查词无需启用模型。",
         LocalLanguageModel.ENABLED);
     a.gap(a.body,15);
     a.row(a.body,"对话模型档位",CourseModels.title(prefs().getString("desk.model",CourseModels.AUTO)),R.drawable.s_gear,()->CourseModels.menu(a));
+    performance.rows();
     for(CourseModels.Pack pack:CourseModels.Pack.values())CourseModels.row(a,pack);
     a.row(a.body,"从文件导入模型","支持词汐模型包、千问 3 的 1.7B Q8_0 和 4B Q4_K_M",R.drawable.s_book,()->CourseModels.pick(a));
     if (BuildConfig.OPPO_OFFLINE) return;

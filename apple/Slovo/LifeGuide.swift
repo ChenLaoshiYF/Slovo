@@ -69,11 +69,11 @@ struct LifeGuideView: View {
                                     }.padding(.vertical, 9).contentShape(Rectangle())
                                 }.buttonStyle(.plain)
                             }
-                        }.padding(.horizontal, 12).background(.white, in: RoundedRectangle(cornerRadius: 3))
+                        }.padding(.horizontal, 12).lakePanel(19)
                     }
                 }
             }.padding().frame(maxWidth: 1050).frame(maxWidth: .infinity)
-        }.background(Color.paper)
+        }.background(SlovoSurface())
             .searchable(text: $search, prompt: "搜场景、中文或俄语")
             .navigationTitle("在俄生活").navigationBarTitleDisplayMode(.inline)
             .onAppear {
@@ -104,7 +104,7 @@ private struct LifeDialogue: View {
                         } label: {
                             Text(option.prompt).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 .foregroundStyle(wrong == option.id ? Color.rust : Color.pine)
-                        }.buttonStyle(.bordered).disabled(wrong == option.id)
+                        }.lakeKey().disabled(wrong == option.id)
                     }
                     if wrong != nil { Text("再听一遍，注意关键词。").font(.subheadline).foregroundStyle(Color.rust) }
                     Button("看原文") { options = [] }
@@ -121,10 +121,10 @@ private struct LifeDialogue: View {
                         wrong = nil
                         correct = false
                         store.pronunciation.say(item.question)
-                    }.buttonStyle(.borderedProminent)
+                    }.lakeKey(primary: true)
                 }
             }.padding().frame(maxWidth: options.isEmpty ? 830 : 560).frame(maxWidth: .infinity)
-        }.background(Color.paper)
+        }.background(SlovoSurface())
             .navigationTitle(options.isEmpty ? item.title : topic.name).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 Button {
@@ -148,5 +148,143 @@ private struct LifeDialogue: View {
             Text(russian).font(.system(.headline, design: .default)).textSelection(.enabled)
             Text(chinese).foregroundStyle(.secondary)
         }.paperPanel()
+    }
+}
+
+struct DailyLine: Decodable, Identifiable {
+    let topic, ru, zh: String
+    var id: String { ru }
+    private static func key(_ text: String) -> String {
+        Resource.key(text).filter { $0.isLetter || $0.isNumber }
+    }
+    static let all: [DailyLine] = (try? Resource.decode([DailyLine].self, "daily.json")) ?? []
+    static let topics = all.reduce(into: [String]()) { if !$0.contains($1.topic) { $0.append($1.topic) } }
+    static func matches(_ query: String, topic: String? = nil) -> [DailyLine] {
+        let key = Self.key(query)
+        let candidates = topic == nil ? all : all.filter { $0.topic == topic }
+        if key.isEmpty { return query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? candidates : [] }
+        var exact: [DailyLine] = []
+        var other: [DailyLine] = []
+        for row in candidates {
+            let ru = Self.key(row.ru), zh = Self.key(row.zh)
+            if ru == key || zh == key { exact.append(row) }
+            else if ru.contains(key) || zh.contains(key) || Self.key(row.topic).contains(key) { other.append(row) }
+        }
+        return exact + other
+    }
+}
+
+struct DailyRow: View {
+    let item: DailyLine
+    let hide: Bool
+    @State private var shown = false
+    var body: some View {
+        HStack(alignment: .top, spacing: 6) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(item.topic).font(.caption).foregroundStyle(.secondary)
+                Text(item.ru).font(.body).textSelection(.enabled)
+                if !hide || shown {
+                    Text(item.zh).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+                if hide {
+                    Button { shown.toggle() } label: {
+                        Text(shown ? "收起译文" : "看中文")
+                            .font(.subheadline).frame(minWidth: 64, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.borderless)
+                     .accessibilityIdentifier("answer-" + item.ru)
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) { Listen(text: item.ru); Listen(text: item.ru, slow: true) }
+                VStack(spacing: 0) { Listen(text: item.ru); Listen(text: item.ru, slow: true) }
+            }.foregroundStyle(Color.pine)
+        }.padding(.vertical, 5)
+        .onChange(of: hide) { _, _ in shown = false }
+    }
+}
+
+struct DailyPage: View {
+    @State private var phrase: String
+    @State private var topic: String?
+    @State private var hide = false
+    @FocusState private var typing: Bool
+    @Environment(\.dynamicTypeSize) private var textSize
+    init(seed: String = "") { _phrase = State(initialValue: seed) }
+    var body: some View {
+        let rows = DailyLine.matches(phrase, topic: topic)
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                TextField("场景、中文或俄语", text: $phrase)
+                    .focused($typing).submitLabel(.search).onSubmit { typing = false }
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .accessibilityIdentifier("daily-search")
+                if !phrase.isEmpty {
+                    Button { phrase = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }.accessibilityLabel("清空搜索")
+                }
+            }.padding(.leading, 12).frame(minHeight: 44)
+             .lakePanel(20)
+             .padding(.horizontal, 14).padding(.top, 6)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { topics; Spacer(); total(rows.count); mask }
+                VStack(alignment: .leading, spacing: 0) { topics; HStack { total(rows.count); Spacer(); mask } }
+            }.padding(.horizontal, 14).padding(.vertical, 3)
+            Divider()
+            results(rows)
+        }.frame(maxWidth: 1080)
+         .navigationTitle("生活口语").navigationBarTitleDisplayMode(.inline)
+         .toolbar(.visible, for: .navigationBar)
+    }
+
+    private func total(_ count: Int) -> some View {
+        Text("\(count) 句").font(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
+    }
+
+    private var mask: some View {
+        Button { typing = false; hide.toggle() } label: {
+            Label(hide ? "显示译文" : "遮住译文", systemImage: hide ? "eye" : "eye.slash")
+                .font(.subheadline).fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 6).frame(minHeight: 44).contentShape(Rectangle())
+        }.buttonStyle(.plain).foregroundStyle(Color.pine)
+         .accessibilityLabel(hide ? "显示译文" : "遮住译文")
+         .accessibilityIdentifier("daily-mask")
+    }
+
+    private var topics: some View {
+        Menu {
+            Button("全部场景") { topic = nil }
+            ForEach(DailyLine.topics, id: \.self) { label in
+                Button(label) { topic = label }
+            }
+        } label: {
+            Label(topic ?? "全部场景", systemImage: "line.3.horizontal.decrease")
+                .labelStyle(.titleAndIcon).frame(minHeight: 44)
+        }
+    }
+
+    @ViewBuilder
+    private func results(_ rows: [DailyLine]) -> some View {
+        if rows.isEmpty {
+            ContentUnavailableView {
+                Label("没有找到这句话", systemImage: "magnifyingglass")
+            } actions: {
+                Button("查看全部场景") { typing = false; topic = nil; phrase = "" }
+            }
+        } else {
+            ScrollView {
+                LazyVGrid(columns: textSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 288), spacing: 24, alignment: .topLeading)], alignment: .leading, spacing: 6) {
+                    ForEach(rows) { row in
+                        VStack(spacing: 4) {
+                            DailyRow(item: row, hide: hide)
+                            Divider()
+                        }
+                    }
+                }.padding(.horizontal, 14).padding(.vertical, 6)
+            }.scrollDismissesKeyboard(.interactively)
+        }
     }
 }

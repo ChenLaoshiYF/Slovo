@@ -1,4 +1,4 @@
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/slovo_ground"/>
-    <foreground android:drawable="@drawable/slovo_foreground"/>
+    <background android:drawable="@drawable/slovo_icon"/>
+    <foreground android:drawable="@android:color/transparent"/>
 </adaptive-icon>

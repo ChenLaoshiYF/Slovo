@@ -491,3 +491,64 @@ body {font-variant-numeric:tabular-nums}
 
 .local-state{display:block;font:13px/36px sans-serif;padding:0 12px;color:#1f2328}
 #app button:focus-visible{outline:1px solid #1f5fa8;outline-offset:-1px}
+
+/* The local classroom shares the lake, hand-painted kit and the same display preference. */
+:root.lake{--paper:#f8f7ef;--ink:#12343b;--card:#fffef9d9;--muted:#405f62;--line:#31585a2e;--blue:#045860}
+.lake body{isolation:isolate}
+.lake body::before{content:"";position:fixed;inset:-10px;background:linear-gradient(#f8fcf788,#fcfbef6e),url("/scenery/altai_autumn/photo.webp") center/cover;filter:blur(2.5px);z-index:-1}
+.lake .sr-only{position:absolute;overflow:hidden;clip:rect(0,0,0,0);width:1px;height:1px}
+.lake #masthead{background:#fffffa8e;backdrop-filter:blur(17px)}
+.lake #masthead header{height:52px;padding-inline:12px 10px}
+.lake header .brand,.lake #masthead button,.lake .back{display:inline-flex;align-items:center;gap:6px}
+.lake .brand{font-size:17px;font-weight:650}
+.lake button,.lake input,.lake textarea{border:1px solid #fff9;background:#fffdf6ca;color:var(--ink);border-radius:21px;font:inherit;min-height:44px;padding:6px 12px}
+.lake #masthead .back{padding:5px;justify-content:center;min-width:44px}
+.lake #nav{order:2;align-self:center;background:#fffdf6ad;margin:6px auto 9px;border:1px solid #ffffffe0;border-radius:32px;backdrop-filter:blur(18px) saturate(135%);width:calc(100% - 24px);max-width:520px;padding:4px}
+.lake #nav:empty{display:none}
+.lake #nav button{flex:1;gap:6px;height:48px;min-width:0;padding:0 3px;border:none;border-radius:23px;background:transparent;color:var(--ink)}
+.lake #nav button.on{box-shadow:inset 0 0 0 1px #fff9;background:#a4ded1b5;color:#074950}
+.lake #status{order:3;display:flex;background:linear-gradient(180deg,rgba(255,253,244,.06),rgba(255,253,244,.80) 40%);color:var(--ink);border:0;justify-content:center;align-items:center;line-height:17px;margin:-6px 0 1px;font-family:inherit}
+.lake #status span:not(:first-child):not(:last-child){font-weight:550;border:0;line-height:17px;color:#203f44}
+.lake #status span:first-child,.lake #status span:last-child{display:none}
+.lake #app{order:1;padding:10px 14px;max-width:1240px;margin:0 auto;background:transparent}
+.lake #app .section{display:flex;align-items:center;background:none;border:0;padding:4px 2px;margin:12px 0 4px;min-height:34px}
+.lake #app .section h2{font-size:16px}
+.lake #app .section .meta{font-size:12px;color:#244547}
+.lake #app .cover,.lake #app .cue,.lake .term,.lake .blank,.lake .note,.lake .lessonhead,.lake .question,.lake #app .row,.lake #app .cue-link,.lake .local-state{
+ border:1px solid #fffe;border-radius:22px;background:#fffef9ca;color:var(--ink);padding:12px 14px;margin:0 0 8px;backdrop-filter:blur(17px)}
+.lake #app .cue-link,.lake #app .row{min-height:48px;display:flex;padding:9px 12px;border-radius:18px;margin:0 0 5px}
+.lake #app .cover{padding:15px 16px;border-radius:24px}
+.lake .cover h2{font-size:20px;margin-block:8px}
+.lake #app .cover button,.lake .primary,.lake .play.active,.lake dialog .primary{background:#095a5d;color:#fff;border-color:transparent}
+.lake .cue-number,.lake .cue-time,.lake .stamp{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.lake .cue-name{font-size:15px}
+.lake .lessonhead,.lake .toolsbar,.lake .cue .tools{flex-wrap:wrap;gap:6px}
+.lake .toolsbar{margin:4px 0 8px}
+.lake .toolsbar button{font-size:13px;border-color:var(--line);padding:6px 10px}
+.lake .cue .toolsbar{margin-bottom:0}
+.lake .cue .toolsbar button{font-size:13px}
+.lake #app .cue.current-cue,.lake #app .option.good{background:#e0faf1ed;border:1.5px solid var(--blue)}
+.lake .option.bad{background:#fff1e4;border-color:#b9794b}
+.lake .ru{font:500 19px/1.48 Georgia,"Noto Serif",serif}
+.lake .object{display:inline-block;width:24px;height:24px;flex:none;background:url(/brush/objects.png) no-repeat;background-size:118px 118px;vertical-align:middle}
+.lake .object-book{background-position:-48px -2px}
+.lake .object-review{background-position:-95px -71px}
+.lake .object-terms{background-position:-70px -72px}
+.lake .object-ear{background-position:-1px -71px}
+.lake .object-edit{background-position:-47px -48px}
+.lake .object-page{background-position:-93px -27px}
+.lake .object-next,.lake .object-back,.lake .object-plus,.lake .object-play,.lake .object-stop{background-image:url(/brush/tools.png)}
+.lake .object-next{background-position:-1px -2px}
+.lake .object-back{background-position:-24px -2px}
+.lake .object-plus{background-position:-71px -2px}
+.lake .object-play{background-position:-2px -24px}
+.lake .object-stop{background-position:-24px -24px}
+.lake .tile{background:none}
+.lake dialog{border-radius:24px;background:#fffef9f0;backdrop-filter:blur(22px)}
+.lake dialog::backdrop{background:#0026294d}
+.lake #app button:focus-visible,.lake button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.lake #app button:active,.lake button:active{background:#abe1d7;color:var(--ink)}
+@media(min-width:840px){.lake #app .reader-columns{column-rule:0;column-gap:16px}.lake #app{padding-inline:20px}}
+@media(prefers-reduced-motion:no-preference){.lake:not(.still) button{transition:background-color .16s ease,transform .16s ease}.lake:not(.still) button:active{transform:scale(.982)}}
+.lightGlass.lake #app *,.lightGlass.lake #nav,.lightGlass.lake #masthead{backdrop-filter:none}
+@media(max-width:360px){.lake #app{padding-inline:10px}.lake #app .cue-link{padding:7px 9px}.lake #nav button{font-size:13px}}

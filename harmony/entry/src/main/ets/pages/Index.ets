@@ -3,14 +3,15 @@ import { preferences } from '@kit.ArkData';
 import { util } from '@kit.ArkTS';
 import { Card, Book, Library, Lexicon, Progress, Turn, CASES, NOTES, QUESTIONS, ROLES, queue, schedule, context, Subject, Term, findTerms } from '../model/Learning';
 import { Coach, SERVICES } from '../model/Coach';
+import { SpeechRow, spokenMatches } from '../model/Daily';
 import { Voice } from '../model/Voice';
 import { Lessons, SECTIONS } from './Lessons';
 
-const INK = '#1F2328';
-const SUB = '#565F69';
-const TEAL = '#1F5FA8';
+const INK = '#12343B';
+const SUB = '#415C61';
+const TEAL = '#045860';
 const PAPER = '#ECEEF0';
-const MIST = '#F4F5F6';
+const MIST = '#E8F3F0';
 const RUST = '#1F2328';
 const RULE = '#C3C7CC';
 const TABS: string[] = ['学习', '斩词', '陪练'];
@@ -28,6 +29,17 @@ struct Index {
   private progress: Map<string, Progress> = new Map<string, Progress>();
   private prefs?: preferences.Preferences;
   private voice: Voice = new Voice();
+  private daily: SpeechRow[] = [];
+  private dailyTopics: string[] = [''];
+  private dailyScroller: Scroller = new Scroller();
+  @State dailyHits: SpeechRow[] = [];
+  @State dailyResults: SpeechRow[] = [];
+  @State dailyLimit: number = 18;
+  @State dailyError: string = '';
+  @State dailyQuery: string = '';
+  @State dailyTopic: string = '';
+  @State openLine: string = '';
+  @State showMeanings: boolean = true;
   private coach: Coach = new Coach();
   private chatScroll: Scroller = new Scroller();
   private pageScroll: Scroller = new Scroller();
@@ -86,6 +98,10 @@ struct Index {
   }
 
   onBackPress(): boolean {
+    if (this.lessonPage === 4) {
+      this.leaveDaily();
+      return true;
+    }
     if (this.lessonPage === 3) {
       this.leaveTerms();
       return true;
@@ -117,6 +133,11 @@ struct Index {
         this.subjects = JSON.parse(util.TextDecoder.create('utf-8').decodeToString(terms)) as Subject[];
         this.subjects.forEach((s: Subject) => {
           if (!this.fields.includes(s.section)) this.fields.push(s.section);
+        });
+        const daily = await host.resourceManager.getRawFileContent('daily.json');
+        this.daily = JSON.parse(util.TextDecoder.create('utf-8').decodeToString(daily)) as SpeechRow[];
+        this.daily.forEach((line: SpeechRow) => {
+          if (!this.dailyTopics.includes(line.topic)) this.dailyTopics.push(line.topic);
         });
         this.finishedLoading = true;
       }
@@ -198,6 +219,7 @@ struct Index {
       this.query = '';
       this.found = [];
       this.termHits = [];
+      this.dailyHits = [];
     }
     this.getUIContext().animateTo({ duration: 210, curve: Curve.EaseOut }, () => {
       this.searching = false;
@@ -290,23 +312,45 @@ struct Index {
   @Builder
   action(title: string, pressed: () => void, primary: boolean = false) {
     Button(title, { type: ButtonType.Normal })
-      .fontSize(14).fontWeight(FontWeight.Medium).height(42)
-      .padding({ left: 16, right: 16 }).borderRadius(3)
-      .backgroundColor(primary ? TEAL : MIST).fontColor(primary ? Color.White : TEAL)
+       .fontSize(14).fontWeight(FontWeight.Medium).height(46)
+      .padding({ left: 16, right: 16 })
+      .backgroundColor(primary ? TEAL : this.gray ? '#F4F5F6' : '#BFFFFEF8').fontColor(primary ? Color.White : TEAL)
+      .backgroundBlurStyle(this.gray ? BlurStyle.NONE : BlurStyle.Thin)
+      .border({ width: this.gray ? 0 : 0.75, radius: this.gray ? 3 : 21, color: primary ? '#30FFFFFF' : '#BBFFFFFF' })
+      .borderRadius(this.gray ? 3 : 21).clip(true)
       .onClick(pressed)
+  }
+
+  @Builder
+  symbol(x: number, y: number) {
+    Stack({ alignContent: Alignment.TopStart }) {
+      Image($r('app.media.atlas_art')).width(125.4).height(125.4)
+        .objectFit(ImageFit.Fill).position({ x: 12 - x / 10, y: 12 - y / 10 })
+        .hitTestBehavior(HitTestMode.None).accessibilityLevel('no')
+    }.width(24).height(24).clip(true)
   }
 
   @Builder
   tabRow() {
     Row({ space: 4 }) {
       ForEach(TABS, (title: string, i: number) => {
-        Text(title).height(36).textAlign(TextAlign.Center)
-          .layoutWeight(1).fontColor(this.page === i ? TEAL : SUB)
-          .fontSize(15).fontWeight(this.page === i ? FontWeight.Bold : FontWeight.Normal)
-          .backgroundColor(this.page === i ? MIST : Color.Transparent).borderRadius(3)
-          .onClick(() => this.navigate(i))
+        Row({ space: 6 }) {
+          if (!this.gray) {
+            this.symbol(i === 0 ? 145 : i === 1 ? 387 : 386, i === 0 ? 148 : i === 1 ? 158 : 644)
+          }
+          Text(title).textAlign(TextAlign.Center)
+            .fontColor(this.page === i ? TEAL : SUB).fontSize(14).fontWeight(this.page === i ? FontWeight.Bold : FontWeight.Normal)
+        }.layoutWeight(1).height(this.wide ? 36 : 48).justifyContent(FlexAlign.Center)
+          .backgroundColor(this.page === i ? this.gray ? MIST : '#ACACE5D9' : Color.Transparent)
+          .borderRadius(this.gray ? 3 : this.wide ? 17 : 23)
+          .border({ width: this.page === i && !this.gray ? 0.8 : 0, radius: this.gray ? 3 : this.wide ? 17 : 23, color: '#C8FFFFFF' })
+          .animation({ duration: this.gray ? 0 : 185, curve: Curve.EaseOut })
+          .accessibilityText(title).onClick(() => this.navigate(i))
       }, (title: string) => title)
-    }.width(this.wide ? 296 : '100%').padding(4).borderRadius(3).backgroundColor(this.gray || this.lessonPage >= 0 ? Color.White : '#E0FFFFFF')
+    }.width(this.wide ? 296 : '100%').padding(4).borderRadius(this.gray ? 3 : 28)
+      .backgroundBlurStyle(this.gray ? BlurStyle.NONE : BlurStyle.Regular)
+      .border({ width: this.gray ? 0 : 0.85, radius: this.gray ? 3 : 28, color: '#DBFFFFFF' }).clip(true)
+      .backgroundColor(this.gray ? Color.White : '#94FFFEF9')
   }
 
   @Builder
@@ -319,7 +363,7 @@ struct Index {
         this.tabRow()
       }
       if (this.page !== 2) {
-        Text(this.lex.books[this.book].title + '  ▾').fontSize(14).fontColor(TEAL)
+        Text(this.lex.books[this.book].title + '  ▾').fontSize(14).fontColor(this.gray ? '#1F5FA8' : TEAL)
           .constraintSize({ maxWidth: this.wide ? 230 : '55%' }).maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis }).height(44)
           .onClick(() => {
@@ -327,7 +371,7 @@ struct Index {
             this.showBooks = true;
           })
       } else {
-        Text(this.secret.trim() ? SERVICES[this.service] + '  ▾' : '连接模型').fontSize(14).fontColor(TEAL)
+        Text(this.secret.trim() ? SERVICES[this.service] + '  ▾' : '连接模型').fontSize(14).fontColor(this.gray ? '#1F5FA8' : TEAL)
           .height(44).onClick(() => { this.settings = !this.settings; })
       }
     }.width('100%').height(44)
@@ -339,7 +383,7 @@ struct Index {
       Row() {
         Text('选择词书').fontWeight(FontWeight.Bold).fontSize(16).fontColor(INK)
         Blank()
-        Text('关闭').fontColor(TEAL).height(44).fontSize(14).onClick(() => this.dismiss())
+        Text('关闭').fontColor(this.gray ? '#1F5FA8' : TEAL).height(44).fontSize(14).onClick(() => this.dismiss())
       }.width('100%')
       ForEach(this.lex.books, (book: Book, i: number) => {
         Row({ space: 12 }) {
@@ -348,7 +392,7 @@ struct Index {
         }.width('100%').constraintSize({ minHeight: 48 }).onClick(() => this.pickBook(i))
         Divider().color(RULE)
       }, (book: Book) => book.title)
-    }.width('100%').backgroundColor(this.gray || this.lessonPage >= 0 ? Color.White : '#E0FFFFFF').borderRadius(3).padding(16)
+    }.width('100%').backgroundColor(this.gray ? Color.White : '#CEFFFEFA').borderRadius(this.gray ? 3 : 20).padding(16)
   }
 
   private openSearch(): void {
@@ -365,7 +409,7 @@ struct Index {
       Text('查俄语、中文或变格词形').fontSize(15).fontColor(SUB)
         .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
         .layoutWeight(1).height(46).padding({ left: 14, right: 10 })
-        .backgroundColor(this.gray || this.lessonPage >= 0 ? Color.White : '#E0FFFFFF').borderRadius(3)
+        .backgroundColor(this.gray ? Color.White : '#CEFFFEFA').borderRadius(this.gray ? 3 : 20)
         .focusable(true).onClick(() => this.openSearch())
       this.action('问 AI', () => { this.navigate(2); }, true)
     }.width('100%')
@@ -376,9 +420,16 @@ struct Index {
     Column({ space: 8 }) {
       Scroll() {
         Column({ space: 2 }) {
-          if (this.query.trim() && this.found.length === 0 && this.termHits.length === 0) {
+          if (this.query.trim() && this.found.length === 0 && this.termHits.length === 0 && this.dailyHits.length === 0) {
             Text('暂未收录，试试更短的词或原形').fontColor(SUB).fontSize(14).padding(10)
           } else {
+            ForEach(this.dailyHits.slice(0, 2), (line: SpeechRow) => {
+              Row({ space: 8 }) {
+                Text(line.ru).fontSize(15).fontColor(this.gray ? '#1F5FA8' : TEAL).layoutWeight(1).maxLines(2)
+                Text(line.zh).fontSize(14).fontColor(SUB).layoutWeight(1).maxLines(2).textAlign(TextAlign.End)
+              }.padding({ left: 10, right: 10 }).constraintSize({ minHeight: 46 }).width('100%')
+                .onClick(() => this.openDaily(line.ru))
+            }, (line: SpeechRow) => line.ru)
             ForEach(this.found, (item: Card) => {
               Row({ space: 12 }) {
                 Text(item.word).fontSize(16).fontColor(INK).layoutWeight(1)
@@ -390,7 +441,7 @@ struct Index {
             }, (item: Card) => item.key)
             ForEach(this.termHits.slice(0, 2), (term: Term) => {
               Row({ space: 8 }) {
-                Text(term.ru).fontSize(16).fontColor(TEAL).layoutWeight(1).maxLines(2)
+                Text(term.ru).fontSize(16).fontColor(this.gray ? '#1F5FA8' : TEAL).layoutWeight(1).maxLines(2)
                 Text(term.zh + '  ›').fontSize(14).fontColor(SUB).textAlign(TextAlign.End).layoutWeight(1).maxLines(2)
               }.padding({ left: 12, right: 12 }).width('100%').constraintSize({ minHeight: 44 })
                 .onClick(() => this.openTerms(term.ru))
@@ -413,14 +464,16 @@ struct Index {
             this.query = value;
             this.found = value.trim() ? this.lex.search(value) : this.suggestions().slice(0, 3);
             this.termHits = value.trim() ? findTerms(this.subjects, value) : [];
+            this.dailyHits = value.trim().length > 1 ? spokenMatches(this.daily, value).slice(0, 2) : [];
           })
           .onSubmit(() => {
             if (this.query.trim() && this.found.length) this.selectCard(this.found[0]);
             else if (this.termHits.length > 0) this.openTerms(this.query);
+            else if (this.dailyHits.length > 0) this.openDaily(this.query);
           })
         Text('×').fontSize(16).fontColor(SUB).width(44).height(48).textAlign(TextAlign.Center)
           .accessibilityText('关闭查词').onClick(() => this.dismiss())
-      }.width('100%').backgroundColor(this.gray || this.lessonPage >= 0 ? Color.White : '#E0FFFFFF').borderRadius(3)
+      }.width('100%').backgroundColor(this.gray ? Color.White : '#CEFFFEFA').borderRadius(this.gray ? 3 : 20)
       Blank().layoutWeight(1)
     }.width('100%').constraintSize({ maxWidth: 560 }).height('100%')
       .transition(TransitionEffect.translate({ y: -26 }).combine(TransitionEffect.OPACITY))
@@ -444,9 +497,10 @@ struct Index {
         Text('圣彼得堡 · 涅瓦河').fontSize(12).fontColor('#565F69')
         Text(this.due > 0 ? '先复习 ' + this.due + ' 个词' : '继续学俄语')
           .fontWeight(FontWeight.Bold).fontSize(16).fontColor(INK)
-        Text('进入斩词  →').fontSize(14).fontColor(TEAL).height(32)
-      }.padding(12).backgroundColor('#F4F5F6').alignItems(HorizontalAlign.Start)
-    }.width('100%').height(this.wide ? 162 : 128).clip(true).borderRadius(3)
+        Text('进入斩词  →').fontSize(14).fontColor(this.gray ? '#1F5FA8' : TEAL).height(32)
+      }.padding(12).backgroundColor(this.gray ? '#F4F5F6' : '#C8FFFEF9').alignItems(HorizontalAlign.Start)
+        .backgroundBlurStyle(this.gray ? BlurStyle.NONE : BlurStyle.Thin).borderRadius(this.gray ? 3 : 18).margin(8)
+    }.width('100%').height(this.wide ? 162 : 128).clip(true).borderRadius(this.gray ? 3 : 20)
       .accessibilityText('进入斩词').onClick(() => this.navigate(1))
   }
 
@@ -467,7 +521,7 @@ struct Index {
         this.action('看释义', () => { this.revealed = true; }, true)
       } else {
         if (this.card.pos) {
-          Text(this.card.pos).fontSize(12).fontColor(TEAL)
+          Text(this.card.pos).fontSize(12).fontColor(this.gray ? '#1F5FA8' : TEAL)
         }
         Text(this.card.meaning).fontSize(16).fontColor(INK).lineSpacing(LengthMetrics.vp(4)).copyOption(CopyOptions.LocalDevice)
         if (this.card.ru) {
@@ -478,10 +532,10 @@ struct Index {
             Text(this.card.credit).fontSize(11).fontColor(SUB)
           }
         }
-        Text('请老师讲这个词  ↗').height(40).fontSize(14).fontColor(TEAL).onClick(() => this.askAboutWord())
+        Text('请老师讲这个词  ↗').height(40).fontSize(14).fontColor(this.gray ? '#1F5FA8' : TEAL).onClick(() => this.askAboutWord())
       }
-    }.alignItems(HorizontalAlign.Start).width('100%').backgroundColor(this.gray || this.lessonPage >= 0 ? Color.White : '#E0FFFFFF')
-      .borderRadius(3).padding(this.wide ? 22 : 16)
+    }.alignItems(HorizontalAlign.Start).width('100%').backgroundColor(this.gray ? Color.White : '#CEFFFEFA')
+      .borderRadius(this.gray ? 3 : 20).padding(this.wide ? 22 : 16)
   }
 
   @Builder
@@ -499,14 +553,14 @@ struct Index {
           Text(this.card.cases[i] || '—').layoutWeight(1).fontSize(15).fontColor(INK).padding({ right: 4 })
           Text(this.card.cases[6 + i] || '—').layoutWeight(1).fontSize(15).fontColor(INK)
         }.width('100%').constraintSize({ minHeight: 36 }).padding({ left: 6, right: 6 })
-          .borderRadius(3).backgroundColor(this.highlighted === i ? MIST : Color.Transparent)
+          .borderRadius(this.gray ? 3 : 20).backgroundColor(this.highlighted === i ? MIST : Color.Transparent)
           .onClick(() => { this.highlighted = this.highlighted === i ? -1 : i; })
         if (this.highlighted === i) {
-          Text(QUESTIONS[i] + '　' + NOTES[i]).fontColor(TEAL).fontSize(13).lineSpacing(LengthMetrics.vp(4))
+          Text(QUESTIONS[i] + '　' + NOTES[i]).fontColor(this.gray ? '#1F5FA8' : TEAL).fontSize(13).lineSpacing(LengthMetrics.vp(4))
             .width('100%').padding(8)
         }
       }, (label: string) => this.card.key + label)
-    }.backgroundColor(this.gray || this.lessonPage >= 0 ? Color.White : '#E0FFFFFF').borderRadius(3).padding(14).width('100%')
+    }.backgroundColor(this.gray ? Color.White : '#CEFFFEFA').borderRadius(this.gray ? 3 : 20).padding(14).width('100%')
   }
 
   @Builder
@@ -521,7 +575,104 @@ struct Index {
         }.width('100%').constraintSize({ minHeight: 44 }).onClick(() => this.selectCard(word))
         Divider().color(RULE)
       }, (word: Card) => word.key)
-    }.width('100%').backgroundColor(this.gray || this.lessonPage >= 0 ? Color.White : '#E0FFFFFF').borderRadius(3).padding(16)
+    }.width('100%').backgroundColor(this.gray ? Color.White : '#CEFFFEFA').borderRadius(this.gray ? 3 : 20).padding(16)
+  }
+
+  private openDaily(seed: string): void {
+    if (this.searching) this.dismiss();
+    this.filterDaily(seed, '');
+    this.showMeanings = true;
+    this.lessonPage = 4;
+  }
+
+  private filterDaily(seed: string, topic: string): void {
+    this.voice.stop(getContext(this).resourceManager);
+    this.dailyQuery = seed;
+    this.dailyTopic = topic;
+    this.openLine = '';
+    this.dailyError = '';
+    this.dailyResults = spokenMatches(this.daily, seed, topic);
+    this.dailyLimit = 18;
+    if (this.lessonPage === 4) this.dailyScroller.scrollEdge(Edge.Top);
+  }
+
+  private leaveDaily(): void {
+    this.voice.stop(getContext(this).resourceManager);
+    this.dailyError = '';
+    this.lessonPage = -1;
+  }
+
+  private pronounceLine(line: SpeechRow): void {
+    this.dailyError = '';
+    this.voice.excerpt(getContext(this).resourceManager, 'daily.mp3', line.start, line.size, () => {
+      this.dailyError = '这句没能播放，请再试一次。';
+    });
+  }
+
+  @Builder
+  dailyPage() {
+    Column({ space: 6 }) {
+      Row({ space: 8 }) {
+        Text('‹  学习').fontColor(this.gray ? '#1F5FA8' : TEAL).fontSize(15).width(60).height(44).id('daily-exit')
+          .onClick(() => this.leaveDaily())
+        Text('生活口语').fontColor(INK).fontSize(16).fontWeight(FontWeight.Medium).layoutWeight(1)
+        Text(this.dailyResults.length + ' 句').fontColor(SUB).fontSize(12)
+        Text(this.showMeanings ? '遮住译文' : '显示译文').fontColor(this.gray ? '#1F5FA8' : TEAL).fontSize(14).height(44)
+          .textAlign(TextAlign.End).width(70).id('daily-hide')
+          .onClick(() => { this.openLine = ''; this.showMeanings = !this.showMeanings; })
+      }.width('100%')
+      TextInput({ text: this.dailyQuery, placeholder: '按场景、中文或俄语查找' }).fontSize(15).height(44)
+        .backgroundColor(MIST).borderRadius(this.gray ? 3 : 20).id('daily-search')
+        .onChange((value: string) => { this.filterDaily(value, this.dailyTopic); })
+      Scroll() {
+        Row({ space: 6 }) {
+          ForEach(this.dailyTopics, (topic: string) => {
+            Text(topic || '全部').fontSize(14).height(42).padding({ left: 12, right: 12 })
+              .fontColor(topic === this.dailyTopic ? TEAL : INK)
+              .backgroundColor(topic === this.dailyTopic ? '#E8EFF7' : MIST).borderRadius(this.gray ? 3 : 20)
+              .onClick(() => this.filterDaily(this.dailyQuery, topic))
+          }, (topic: string) => topic || 'all')
+        }
+      }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%')
+      if (this.dailyError) {
+        Text(this.dailyError).fontSize(13).fontColor(SUB).width('100%')
+      }
+      if (this.dailyResults.length === 0) {
+        Text('没有找到这句话').fontColor(INK).fontSize(15).width('100%')
+        Text('查看全部场景').height(44).fontColor(this.gray ? '#1F5FA8' : TEAL).width('100%').onClick(() => this.filterDaily('', ''))
+        Blank().layoutWeight(1)
+      } else {
+        Scroll(this.dailyScroller) {
+          Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
+            ForEach(this.dailyResults.slice(0, this.dailyLimit), (line: SpeechRow) => {
+              Row({ space: 6 }) {
+                Column({ space: 5 }) {
+                  Text(line.topic).fontColor(SUB).fontSize(12)
+                  Text(line.ru).fontColor(INK).fontSize(16).copyOption(CopyOptions.LocalDevice)
+                  if (this.showMeanings || this.openLine === line.ru) {
+                    Text(line.zh).fontColor(SUB).fontSize(14).copyOption(CopyOptions.LocalDevice)
+                  }
+                  if (!this.showMeanings) {
+                    Text(this.openLine === line.ru ? '收起译文' : '看中文').fontColor(this.gray ? '#1F5FA8' : TEAL).fontSize(14).height(42)
+                      .onClick(() => { this.openLine = this.openLine === line.ru ? '' : line.ru; })
+                  }
+                }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+                Text('听读').height(44).width(50).fontSize(14).fontColor(this.gray ? '#1F5FA8' : TEAL).textAlign(TextAlign.Center)
+                  .backgroundColor(this.gray ? Color.White : '#C6EFF9F4').border({ width: 0.9, color: RULE, radius: this.gray ? 3 : 20 }).accessibilityText('朗读 ' + line.ru)
+                  .onClick(() => this.pronounceLine(line))
+              }.alignItems(VerticalAlign.Top).width(this.wide ? '49%' : '100%')
+                .padding({ top: 10, bottom: 10 }).border({ width: { bottom: 1 }, color: RULE })
+            }, (line: SpeechRow) => line.ru)
+            if (this.dailyResults.length > this.dailyLimit) {
+              Text('再看 18 句').height(44).width('100%').fontSize(14).fontColor(this.gray ? '#1F5FA8' : TEAL).textAlign(TextAlign.Center)
+                .onClick(() => { this.dailyLimit += 18; })
+            }
+          }.width('100%')
+        }.align(Alignment.Top).width('100%').layoutWeight(1)
+      }
+    }.width('100%').height('100%').padding({ left: 12, right: 12, bottom: 8 }).backgroundColor(this.gray ? Color.White : '#DCFFFEF9')
+      .backgroundBlurStyle(this.gray ? BlurStyle.NONE : BlurStyle.Thin)
+      .borderRadius(this.gray ? 3 : 21).clip(true)
   }
 
   private openTerms(seed: string): void {
@@ -553,7 +704,7 @@ struct Index {
   professionPage() {
     Column({ space: 8 }) {
       Row({ space: 10 }) {
-        Text(this.subjectIndex >= 0 || this.termQuery.length > 0 ? '‹  分类' : '‹  学习').fontColor(TEAL)
+        Text(this.subjectIndex >= 0 || this.termQuery.length > 0 ? '‹  分类' : '‹  学习').fontColor(this.gray ? '#1F5FA8' : TEAL)
           .fontSize(16).height(48).width(68).onClick(() => this.leaveTerms())
         Text(this.subjectIndex < 0 ? '专业词库' : this.subjects[this.subjectIndex].title)
           .fontSize(16).fontColor(INK).fontWeight(FontWeight.Medium).layoutWeight(1)
@@ -561,13 +712,13 @@ struct Index {
           .fontColor(SUB).fontSize(13)
       }.width('100%')
       TextInput({ text: this.termQuery, placeholder: this.subjectIndex < 0 ? '搜中文、俄语或专业' : '在本专业内搜索' })
-        .fontColor(INK).fontSize(16).width('100%').height(47).backgroundColor(this.gray || this.lessonPage >= 0 ? Color.White : '#E0FFFFFF').borderRadius(3)
+        .fontColor(INK).fontSize(16).width('100%').height(47).backgroundColor(this.gray ? Color.White : '#CEFFFEFA').borderRadius(this.gray ? 3 : 20)
         .onChange((value: string) => this.filterTerms(value, this.subjectIndex))
       Scroll(this.termScroll) {
         Column({ space: 8 }) {
           if (this.subjectIndex < 0 && !this.termQuery.trim()) {
             ForEach(this.fields, (field: string) => {
-              Text(field).fontSize(14).fontWeight(FontWeight.Medium).fontColor(TEAL).margin({ top: 9 })
+              Text(field).fontSize(14).fontWeight(FontWeight.Medium).fontColor(this.gray ? '#1F5FA8' : TEAL).margin({ top: 9 })
               Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
                 ForEach(this.subjects, (subject: Subject, i: number) => {
                   if (subject.section === field) {
@@ -575,7 +726,7 @@ struct Index {
                       Text(subject.title).fontSize(15).fontColor(INK).layoutWeight(1)
                       Text(subject.items.length + ' ›').fontSize(13).fontColor(SUB)
                     }.width(this.wide ? '32.5%' : '49%').constraintSize({ minHeight: 48 }).padding(10)
-                      .borderRadius(3).backgroundColor(this.gray || this.lessonPage >= 0 ? Color.White : '#E0FFFFFF').margin({ bottom: 6 })
+                      .borderRadius(this.gray ? 3 : 20).backgroundColor(this.gray ? Color.White : '#CEFFFEFA').margin({ bottom: 6 })
                       .onClick(() => this.filterTerms('', i))
                   }
                 }, (subject: Subject) => subject.title)
@@ -590,9 +741,9 @@ struct Index {
                   Text(term.ru).fontSize(16).fontColor(INK).copyOption(CopyOptions.LocalDevice)
                   Text(term.zh).fontSize(14).fontColor(SUB)
                 }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-                Text(this.subjectIndex < 0 ? term.subject : term.pos).fontSize(12).fontColor(TEAL)
+                Text(this.subjectIndex < 0 ? term.subject : term.pos).fontSize(12).fontColor(this.gray ? '#1F5FA8' : TEAL)
                   .constraintSize({ maxWidth: '32%' })
-              }.width('100%').padding(13).backgroundColor(this.gray || this.lessonPage >= 0 ? Color.White : '#E0FFFFFF').borderRadius(3)
+              }.width('100%').padding(13).backgroundColor(this.gray ? Color.White : '#CEFFFEFA').borderRadius(this.gray ? 3 : 20)
             }, (term: Term) => term.subject + term.ru)
             if (this.termHits.length > this.termLimit) {
               this.action('继续查看', () => { this.termLimit += 30; })
@@ -608,14 +759,20 @@ struct Index {
     Column({ space: 12 }) {
       this.lookup()
       if (!this.searching) {
+        Row({ space: 10 }) {
+          Text('生活口语').fontColor(INK).fontWeight(FontWeight.Medium).fontSize(15)
+          Text('27 个场景 · 256 句').fontColor(SUB).fontSize(13).layoutWeight(1)
+          Text('听读  ›').fontColor(this.gray ? '#1F5FA8' : TEAL).fontSize(14)
+        }.width('100%').height(44).backgroundColor(MIST).borderRadius(this.gray ? 3 : 20)
+          .padding({ left: 12, right: 12 }).id('daily-open').onClick(() => this.openDaily(''))
         Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
           ForEach(STUDY_SECTIONS, (title: string, i: number) => {
             Column({ space: 2 }) {
               Text(title).fontColor(INK).fontSize(15).fontWeight(FontWeight.Medium)
               Text(i === 0 ? '6 阶段 · 36 关' : i === 1 ? '100 组辨析' : i === 2 ? '120 段对话' : '26 类 · 447 词')
                 .fontSize(12).fontColor(SUB)
-            }.width(this.wide ? '24%' : '49%').padding({ top: 9, bottom: 9 }).borderRadius(3)
-              .margin({ bottom: 6 }).backgroundColor(i === 0 ? MIST : i === 1 ? '#ECEEF0' : i === 2 ? '#F4F5F6' : '#F4F5F6')
+            }.width(this.wide ? '24%' : '49%').padding({ top: 9, bottom: 9 }).borderRadius(this.gray ? 3 : 20)
+              .margin({ bottom: 6 }).backgroundColor(this.gray ? '#F4F5F6' : i === 0 ? '#D5DEEFE7' : '#DAFFFDF6')
               .onClick(() => {
                 if (i === 3) this.openTerms('');
                 else this.lessonPage = i;
@@ -650,12 +807,12 @@ struct Index {
             Text('打开后改用纯色面板，关闭恢复毛玻璃').fontSize(12).fontColor(SUB)
           }.alignItems(HorizontalAlign.Start).layoutWeight(1)
           Toggle({ type: ToggleType.Switch, isOn: this.gray })
-            .selectedColor(TEAL).accessibilityText('工程灰阶')
+            .selectedColor(this.gray ? '#1F5FA8' : TEAL).accessibilityText('工程灰阶')
             .onChange((value: boolean) => {
               this.gray = value;
               this.save('display.gray', value ? 1 : 0);
             })
-        }.width('100%').constraintSize({ minHeight: 44 }).padding(8).backgroundColor(this.gray || this.lessonPage >= 0 ? Color.White : '#E0FFFFFF')
+        }.width('100%').constraintSize({ minHeight: 44 }).padding(13).borderRadius(this.gray ? 3 : 18).backgroundColor(this.gray ? Color.White : '#CEFFFEFA')
         Text('数据与图片来源').fontSize(12).height(42).fontColor(SUB).onClick(() => {
           this.showSources = true;
           this.pageScroll.scrollEdge(Edge.Top);
@@ -696,9 +853,11 @@ struct Index {
   ratings() {
     Row({ space: 8 }) {
       ForEach(['忘了', '模糊', '我认识'], (label: string, index: number) => {
-        Button(label, { type: ButtonType.Normal }).layoutWeight(1).height(46).borderRadius(3)
-          .fontSize(15).backgroundColor(index === 2 ? TEAL : (index === 1 ? '#ECEEF0' : Color.White))
-          .fontColor(index === 2 ? Color.White : (index === 1 ? RUST : INK))
+        Button(label, { type: ButtonType.Normal }).layoutWeight(1).height(46)
+          .fontSize(15).backgroundColor(index === 2 ? this.gray ? TEAL : '#BFBBEADF' : (this.gray ? Color.White : '#BFFFFEF9'))
+          .backgroundBlurStyle(this.gray ? BlurStyle.NONE : BlurStyle.Thin).border({ width: this.gray ? 0 : 0.8, color: '#BDFFFFFF', radius: this.gray ? 3 : 21 })
+          .borderRadius(this.gray ? 3 : 21).clip(true)
+          .fontColor(index === 2 ? this.gray ? Color.White : TEAL : (index === 1 ? RUST : INK))
           .onClick(() => this.rate(index))
       }, (label: string) => label)
     }.width('100%').constraintSize({ maxWidth: 460 }).padding({ top: 6, bottom: 8 })
@@ -724,7 +883,7 @@ struct Index {
       Text('密钥只在本次运行中使用。发送时，所选服务会收到你的问题、关联词条和最近四轮对话。')
         .fontSize(13).fontColor(SUB).lineSpacing(LengthMetrics.vp(4))
       this.action('完成', () => { this.settings = false; }, true)
-    }.width('100%').alignItems(HorizontalAlign.Start).padding(16).backgroundColor(this.gray || this.lessonPage >= 0 ? Color.White : '#E0FFFFFF').borderRadius(3)
+    }.width('100%').alignItems(HorizontalAlign.Start).padding(16).backgroundColor(this.gray ? Color.White : '#CEFFFEFA').borderRadius(this.gray ? 3 : 20)
   }
 
   @Builder
@@ -733,7 +892,7 @@ struct Index {
       ForEach(ROLES, (label: string, i: number) => {
         Text(label).fontSize(14).height(40).fontColor(this.role === i ? TEAL : SUB)
           .fontWeight(this.role === i ? FontWeight.Bold : FontWeight.Normal)
-          .padding({ left: 10, right: 10 }).borderRadius(3)
+          .padding({ left: 10, right: 10 }).borderRadius(this.gray ? 3 : 20)
           .backgroundColor(this.role === i ? MIST : Color.Transparent)
           .onClick(() => this.roleChange(i))
       }, (label: string) => label)
@@ -745,7 +904,7 @@ struct Index {
     Column({ space: 8 }) {
       this.roles()
       if (this.linked) {
-        Text(this.reference.word + '  ×').fontSize(14).fontColor(TEAL).height(38)
+        Text(this.reference.word + '  ×').fontSize(14).fontColor(this.gray ? '#1F5FA8' : TEAL).height(38)
           .onClick(() => { this.linked = false; })
       }
       Scroll(this.chatScroll) {
@@ -756,7 +915,7 @@ struct Index {
             if (!this.messages.length && !this.pending) {
               Text(this.role === 0 ? 'О чём поговорим?' : ROLES[this.role])
                 .fontColor(INK).fontFamily('serif').fontSize(16).margin({ top: 20, bottom: 4 })
-              Text(SAMPLES[this.role] + '  ↗').fontColor(TEAL).fontSize(15).height(44)
+              Text(SAMPLES[this.role] + '  ↗').fontColor(this.gray ? '#1F5FA8' : TEAL).fontSize(15).height(44)
                 .onClick(() => { this.draft = SAMPLES[this.role]; })
               if (!this.secret.trim()) {
                 Text('连接模型后即可开始对话。').fontSize(14).fontColor(SUB)
@@ -781,7 +940,7 @@ struct Index {
       Row({ space: 8 }) {
         TextInput({ placeholder: '用中文或俄语提问', text: this.draft })
           .layoutWeight(1).enabled(!this.pending).maxLength(1200).height(48).fontSize(15)
-          .backgroundColor(this.gray || this.lessonPage >= 0 ? Color.White : '#E0FFFFFF').borderRadius(3).enterKeyType(EnterKeyType.Send)
+          .backgroundColor(this.gray ? Color.White : '#CEFFFEFA').borderRadius(this.gray ? 3 : 20).enterKeyType(EnterKeyType.Send)
           .onChange((value: string) => { this.draft = value; }).onSubmit(() => { this.send(); })
         if (this.pending) {
           this.action('停止', () => {
@@ -799,7 +958,7 @@ struct Index {
   bubble(line: string, mine: boolean) {
     Row() {
       Text(line).fontSize(16).fontColor(INK).lineSpacing(LengthMetrics.vp(5))
-        .copyOption(CopyOptions.LocalDevice).padding(13).borderRadius(3)
+        .copyOption(CopyOptions.LocalDevice).padding(13).borderRadius(this.gray ? 3 : 20)
         .backgroundColor(mine ? MIST : Color.White).constraintSize({ maxWidth: mine ? '88%' : '100%' })
     }.width('100%').justifyContent(mine ? FlexAlign.End : FlexAlign.Start)
       .transition(TransitionEffect.translate({ y: 8 }).combine(TransitionEffect.OPACITY))
@@ -813,17 +972,20 @@ struct Index {
       Text('中文维基词典贡献者、Kaikki / Wiktextract、OpenRussian · CC BY-SA 4.0。词形、释义和音标按词条整理。')
       Text('Tatoeba 俄汉译对 · CC BY 2.0 FR。可在 tatoeba.org 按例句编号查询原作者。标出机译的例句仅供参考。')
       Text('涅瓦河 · Vitali Adutskevich，Pexels 17792377，Pexels License。')
+      Text('阿尔泰 · Юрий Жданов，Pexels 35261724，Pexels License。')
       this.action('返回学习', () => this.dismiss())
-    }.alignItems(HorizontalAlign.Start).width('100%').padding(18).borderRadius(3).backgroundColor(this.gray || this.lessonPage >= 0 ? Color.White : '#E0FFFFFF')
+    }.alignItems(HorizontalAlign.Start).width('100%').padding(18).borderRadius(this.gray ? 3 : 20).backgroundColor(this.gray ? Color.White : '#CEFFFEFA')
   }
 
   @Builder
   workspace() {
     Column() {
-      if (this.lessonPage === 3) {
+      if (this.lessonPage === 4) {
+        this.dailyPage()
+      } else if (this.lessonPage === 3) {
         this.professionPage()
       } else if (this.lessonPage >= 0) {
-        Lessons({ kind: this.lessonPage, onExit: () => { this.lessonPage = -1; } })
+        Lessons({ gray: this.gray, kind: this.lessonPage, onExit: () => { this.lessonPage = -1; } })
       } else if (this.searching) {
         this.searchPage()
       } else if (this.ready) {
@@ -876,7 +1038,7 @@ struct Index {
         LoadingProgress().width(32).height(32).color(TEAL)
       }
     }.height('100%').width('100%').constraintSize({ maxWidth: 1120 })
-      .backgroundColor(this.gray || this.lessonPage >= 0 ? PAPER : Color.Transparent)
+      .backgroundColor(this.gray ? PAPER : Color.Transparent)
       .padding({ left: this.wide ? 16 : 12, right: this.wide ? 16 : 12, top: this.safeTop > 0 ? this.safeTop : (this.wide ? 40 : 30), bottom: Math.max(24, this.safeBottom) })
       .justifyContent(this.ready ? FlexAlign.Start : FlexAlign.Center)
       .onAreaChange((_previous: Area, current: Area) => {
@@ -886,9 +1048,9 @@ struct Index {
 
   build() {
     Stack() {
-      if (this.ready && !this.gray && this.lessonPage < 0) {
-        Image($r('app.media.neva')).width('100%').height('100%').objectFit(ImageFit.Cover)
-          .saturate(0.14).blur(30).opacity(0.20)
+      if (this.ready && !this.gray) {
+        Image($r('app.media.altai_autumn')).width('100%').height('100%').objectFit(ImageFit.Cover)
+          .saturate(0.95).blur(6).opacity(this.lessonPage >= 0 || this.searching ? 0.43 : 0.56)
           .hitTestBehavior(HitTestMode.None).accessibilityLevel('no')
       }
       this.workspace()

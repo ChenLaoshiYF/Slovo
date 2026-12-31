@@ -68,8 +68,22 @@ final class StudyStore extends SQLiteOpenHelper {
   int goal = 10, adjustments = 0;
   final Lexicon lex;
 
+  private final SharedPreferences switches;
+  private volatile RecallLens reading;
+  private volatile long rebuildAt;
+  void invalidatePortrait(){reading=null;}
+  synchronized RecallLens portrait(){
+    long now=System.currentTimeMillis();
+    RecallLens value=reading;
+    if(value==null||now>=rebuildAt||now+60000L<rebuildAt||value.paused!=switches.getBoolean(RecallLens.PAUSE,false)){
+      value=RecallLens.load(this,switches,now);rebuildAt=now+60000L;reading=value;
+    }
+    return value;
+  }
+
   StudyStore(Context c, Lexicon lex) throws JSONException {
-    super(c, "slovo-study.db", null, 5);
+    super(c, "slovo-study.db", null, 6);
+    switches=c instanceof WordActivity?((WordActivity)c).getPreferences(0):c.getSharedPreferences("WordActivity",0);
     this.lex = lex;
     setWriteAheadLoggingEnabled(true);
     try (Cursor cur =
@@ -132,6 +146,7 @@ final class StudyStore extends SQLiteOpenHelper {
     createLog(d);
     createChat(d);
     addEvidenceColumns(d);
+    RecallLens.create(d);
   }
 
   @Override
@@ -145,6 +160,7 @@ final class StudyStore extends SQLiteOpenHelper {
     if (a < 3) createLog(d);
     if (a < 4) createChat(d);
     if (a < 5) addEvidenceColumns(d);
+    if (a < 6) RecallLens.create(d);
   }
 
   private static void addEvidenceColumns(SQLiteDatabase db) {
@@ -158,7 +174,7 @@ final class StudyStore extends SQLiteOpenHelper {
     db.execSQL("create table chat_practice(id integer primary key, task text not null, words text not null, at integer not null)");
   }
 
-  void clearChat() { getWritableDatabase().delete("chat_practice",null,null); }
+  void clearChat() { getWritableDatabase().delete("chat_practice",null,null);invalidatePortrait(); }
 
   void recordChat(String task,Set<String> words,Set<String> replyWords) {
     SQLiteDatabase db=getWritableDatabase();
@@ -169,6 +185,7 @@ final class StudyStore extends SQLiteOpenHelper {
       db.execSQL("delete from chat_practice where id <= (select max(id)-256 from chat_practice)");
       db.setTransactionSuccessful();
     } finally { db.endTransaction(); }
+    invalidatePortrait();
   }
 
   Map<String,Double> interests() {
@@ -434,11 +451,12 @@ final class StudyStore extends SQLiteOpenHelper {
     put("session", session.json());
   }
 
-  private static Comparator<Card> reviewOrder(long now) {
+  private Comparator<Card> reviewOrder(long now) {
+    RecallLens view=portrait();
     // Recall falls as elapsed time grows relative to the card's memory half-life.
     return Comparator.<Card>comparingDouble(card -> {
           double half = Double.isFinite(card.half) && card.half > 0 ? card.half : 2;
-          return Math.max(0d, (double) now - card.last) / (MemoryModel.DAY * half);
+          return Math.max(0d, (double) now - card.last) / (MemoryModel.DAY * half) + view.boost(card.k,now);
         })
         .reversed()
         .thenComparingLong(card -> card.due)
@@ -531,7 +549,7 @@ final class StudyStore extends SQLiteOpenHelper {
       upcoming.retry.add(c.k);
       upcoming.queue.add(Math.min(upcoming.queue.size(), upcoming.index + 3), c.k);
     }
-    if (g == 2) upcoming.right++;
+    if (g == 2 && source.unaided()) upcoming.right++;
     upcoming.index++;
     SQLiteDatabase d = getWritableDatabase();
     d.beginTransaction();
@@ -555,6 +573,7 @@ final class StudyStore extends SQLiteOpenHelper {
     System.arraycopy(learned, 0, weights, 0, learned.length);
     adjustments = updates;
     session = upcoming;
+    invalidatePortrait();
     return c.due;
   }
 }

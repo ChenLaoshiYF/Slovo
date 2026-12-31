@@ -17,10 +17,23 @@ s,n=re.subn(r'(<script type="application/json" id="lessons">).*?(</script>)',lam
 assert n==1
 (docs/'dictionary.html').write_text(s,encoding='utf8',newline='\n')
 
-css=(docs/'dictionary.css').read_text(encoding="utf8").replace('media/journal-train.webp','data:image/webp;base64,'+enc(docs/'media/journal-train.webp'))
+version=re.search(r"versionName\s+'([0-9.]+)'",(r/'app/build.gradle').read_text(encoding='utf8'))[1]
+s=re.sub(r'<footer><span>[0-9.]+</span>','<footer><span>'+version+' · 离线版</span>',s)
+css=(docs/'dictionary.css').read_text(encoding="utf8")
+# The offline HTML cannot rely on a sibling media folder, a manifest, or an installable PWA.
+s=re.sub(r'<link rel="(?:manifest|apple-touch-icon)"[^>]*>','',s)
+for image in ("journal-train.webp","slovo-lake.webp","altai-lake.webp"):
+ ref="media/"+image
+ if ref in css or ref in s:
+  encoded='data:image/webp;base64,'+enc(docs/ref)
+  css=css.replace(ref,encoded)
+  s=s.replace(ref,encoded)
+assert "url(\"media/" not in css
 js=(docs/'dictionary.js').read_text(encoding="utf8")
 assert '</script' not in js and '</style' not in css
-s=s.replace('<link rel="stylesheet" href="dictionary.css">','<style>'+css+'</style>').replace('<template id="bundled"></template>','<script type="application/octet-stream" id="packed">'+enc(db)+'</script>').replace('<script src="dictionary.js"></script>','<script>'+js+'</script>')
+s=s.replace('<link rel="stylesheet" href="dictionary.css">','<style>'+css+'</style>').replace('<template id="bundled"></template>','<script type="application/octet-stream" id="packed">'+enc(db)+'</script>')
+s,n=re.subn(r'<script src="dictionary\.js(?:\?[^"]*)?"></script>',lambda m:'<script>'+js+'</script>',s)
+assert n==1 and '<script src=' not in s and 'id="packed"' in s and '<template id="bundled">' not in s
 s=s.replace('<meta charset="utf-8">',"""<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">""")
 out.write_text(s,encoding="utf8")
 print(out.name,out.stat().st_size,hashlib.sha256(db.read_bytes()).hexdigest())

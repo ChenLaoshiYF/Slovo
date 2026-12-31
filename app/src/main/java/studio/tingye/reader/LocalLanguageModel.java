@@ -21,6 +21,8 @@ import java.util.concurrent.Executors;
 final class LocalLanguageModel {
   static final String ENABLED="onDeviceLanguageModel";
   static final String TRANSLATION_ADAPTER="ru-zh-v2.gguf";
+  static final String CLASSROOM_ADAPTER="ru-zh-v3.gguf";
+  static final String LARGE_TRANSLATION="translation.power";
   private static final int CHUNKS=8;
   private static final long BYTES=396705472L;
   private static final ExecutorService RELEASE=Executors.newSingleThreadExecutor();
@@ -30,7 +32,7 @@ final class LocalLanguageModel {
 
   static boolean enabled(SharedPreferences prefs) { return prefs.getBoolean(ENABLED,false); }
 
-  private static synchronized boolean loadLibrary() {
+  static synchronized boolean loadLibrary() {
     if(!available) return false;
     if(!loaded) {
       try { System.loadLibrary("slovo_inference"); loaded=true; }
@@ -50,22 +52,46 @@ final class LocalLanguageModel {
 
   static String translate(Context context,String text) throws IOException {
     if(text == null || text.trim().isEmpty()) throw new IOException("先输入要翻译的文字");
+    String calendar=CalendarPhrases.translate(text);
+    if(calendar!=null)return calendar;
+    RuIndex.Pair exact=ScenarioPhrases.of(context).find(text);
+    if(exact!=null)return toRussian(text)?exact.ru:exact.zh;
     String ticket=TranslationAgreement.tickets(text);
     if(ticket!=null)return ticket;
     String travel=TranslationAgreement.travel(text);
     if(travel!=null)return travel;
-    boolean toRussian = toRussian(text);
-    String result=translateModel(context,text,TRANSLATION_ADAPTER);
-    int days = TranslationAgreement.weekdays(text,!toRussian);
-    if (days != 0 && days != TranslationAgreement.weekdays(result,toRussian)) {
-      String instruction = TRANSLATION + TranslationAgreement.weekdayInstruction(days,toRussian);
-      result = generate(context,turn("system",instruction)+turn("user",text),192,null,TRANSLATION_ADAPTER,true);
-      if (days != TranslationAgreement.weekdays(result,toRussian)) throw new IOException("译文中的星期未能核对");
+    CourseGrammar.Pair grammar=CourseGrammar.parse(text);
+    if(grammar!=null)return grammar.translation();
+    boolean target=toRussian(text);
+    String weights=TranslationChecks.classroom(text)?CLASSROOM_ADAPTER:TRANSLATION_ADAPTER;
+    CourseModels.Pack large=translationPack(context);
+    String invalid="";
+    for(int attempt=0;attempt<2;attempt++){
+      if(Thread.currentThread().isInterrupted())throw new java.io.InterruptedIOException("已取消");
+      String prompt=large!=null?turn("system",directional(target))+turn("user",text):translationPrompt(text);
+      if(attempt>0)prompt=turn("system",TRANSLATION+TranslationChecks.hints(text,target)
+          +(TranslationAgreement.weekdays(text,!target)==0?"":TranslationAgreement.weekdayInstruction(TranslationAgreement.weekdays(text,!target),target))
+          +" 保留时间、数字和原句的肯定或否定语气，不添加原文没有的信息。")+turn("user",text);
+      String result;
+      try{
+        CourseModels.Pack current=attempt==0?large:null;
+        String chosen=attempt==1&&CLASSROOM_ADAPTER.equals(weights)&&large==null?TRANSLATION_ADAPTER:weights;
+        result=generate(context,prompt,192,current,current==null?chosen:null,true);
+      }catch(java.io.InterruptedIOException cancelled){throw cancelled;}
+      catch(IOException failure){
+        if(attempt!=0||large==null||Thread.currentThread().isInterrupted()||"已取消".equals(failure.getMessage()))throw failure;
+        continue;
+      }
+      invalid=TranslationChecks.check(text,result,target);
+      if(invalid.isEmpty())return target?TranslationAgreement.correct(result):result;
     }
-    Character.UnicodeScript target = toRussian ? Character.UnicodeScript.CYRILLIC : Character.UnicodeScript.HAN;
-    if (result.equalsIgnoreCase(text.trim()) || result.codePoints().noneMatch(cp -> Character.UnicodeScript.of(cp) == target))
-      throw new IOException(toRussian ? "没有译出俄语" : "没有译出中文");
-    return toRussian ? TranslationAgreement.correct(result) : result;
+    throw new IOException(invalid+"，请拆成短句再试");
+  }
+
+  static CourseModels.Pack translationPack(Context c){
+    if(!CourseModels.prefs(c).getBoolean(LARGE_TRANSLATION,true)||EnginePolicy.warm(c))return null;
+    CourseModels.Pack active=CourseModels.active(c);
+    return active!=null&&active.qwen3()?active:null;
   }
 
   static boolean toRussian(String text) {
@@ -75,7 +101,19 @@ final class LocalLanguageModel {
   }
 
   static String translateModel(Context context, String text, String weights) throws IOException {
-    return generate(context,turn("system",TRANSLATION)+turn("user",text),192,null,weights,true);
+    return generate(context,translationPrompt(text),192,null,weights,true);
+  }
+
+  static String directional(boolean target){
+    return (target?"将用户发来的中文翻译成自然、准确的俄语。只输出俄语译文。":"将用户发来的俄语翻译成自然、准确的简体中文。只输出中文译文。")
+        +"保留人名、地名、时间、数量和否定。不要回答原文的问题。 /no_think";
+  }
+
+  static String translationPrompt(String text) {
+    boolean toRussian=toRussian(text);
+    int days=TranslationAgreement.weekdays(text,!toRussian);
+    String instruction=TRANSLATION+(days!=0?TranslationAgreement.weekdayInstruction(days,toRussian):"");
+    return turn("system",instruction)+turn("user",text);
   }
 
   static String chat(Context context,String instruction,List<String> history,String message)
@@ -98,7 +136,7 @@ final class LocalLanguageModel {
     }
   }
 
-  private static String turn(String role,String text) {
+  static String turn(String role,String text) {
     return "<|im_start|>"+role+"\n"+text.replace("<|","‹|")+"<|im_end|>\n";
   }
 
@@ -107,10 +145,13 @@ final class LocalLanguageModel {
     return generate(context,prompt,tokens,pack,pack==null?null:pack.adapterName(),false);
   }
 
-  private static synchronized File adapter(Context context,String name) throws IOException {
+  static synchronized File adapter(Context context,String name) throws IOException {
     File target=new File(context.getNoBackupFilesDir(),name);
     String expected;
     switch(name) {
+      case CLASSROOM_ADAPTER:
+        expected="5cb35952cfd4a024be6452c0655b4cf137e656a3714dde48d56ad6c0d8508c5b";
+        break;
       case TRANSLATION_ADAPTER:
         expected="7c26e370b9fe30163c514f75c72709f6c86664ba1ac1f24d8174a94fde8bb963";
         break;
@@ -160,20 +201,21 @@ final class LocalLanguageModel {
     File model=pack==null?prepare(context):pack.ready(context);
     if(Thread.currentThread().isInterrupted()) throw new IOException("已取消");
     prompt += "<|im_start|>assistant\n"+(pack==null || pack.qwen3()?"<think>\n\n</think>\n\n":"");
-    int threads=Math.max(1,Math.min(3,Runtime.getRuntime().availableProcessors()-1));
-    byte[] result=run(model,prompt,threads,tokens,weights==null?null:adapter(context,weights),deterministic);
+    int threads=EnginePolicy.threads(context);
+    File adapter=weights==null?null:adapter(context,weights);
+    byte[] result=EnginePerformance.generate(context,model,prompt,threads,tokens,adapter,deterministic);
     if(result==null) throw new IOException("端侧模型暂未生成文字");
     return cleanResult(new String(result,StandardCharsets.UTF_8));
   }
 
   private static String runningPath="";
-  private static synchronized byte[] run(File model,String prompt,int threads,int tokens,File adapter,boolean deterministic) {
+  static synchronized byte[] run(File model,String prompt,int threads,int tokens,File adapter,boolean deterministic) {
     if(!runningPath.equals(model.getPath())){release();runningPath=model.getPath();}
     return infer(runningPath.getBytes(StandardCharsets.UTF_8),prompt.getBytes(StandardCharsets.UTF_8),threads,tokens,
         adapter==null?null:adapter.getPath().getBytes(StandardCharsets.UTF_8),deterministic);
   }
 
-  private static synchronized File prepare(Context context) throws IOException {
+  static synchronized File prepare(Context context) throws IOException {
     File model=new File(context.getNoBackupFilesDir(),"qwen3-0.6b-q4km-v1.gguf");
     if(model.isFile() && model.length()==BYTES)return model;
     File partial=new File(model.getPath()+".part");
@@ -199,14 +241,22 @@ final class LocalLanguageModel {
     return model;
   }
 
+  static synchronized void unloadCpu() {
+    if(loaded&&!runningPath.isEmpty()){release();runningPath="";}
+  }
+
   static void cancel() {
+    EnginePerformance.cancel();
+    GpuLink.cancel();
     if(loaded) interrupt();
   }
 
   static void stop() {
+    EnginePerformance.cancel();
+    GpuLink.disconnect();
     if(!loaded)return;
     interrupt();
-    RELEASE.execute(LocalLanguageModel::release);
+    RELEASE.execute(LocalLanguageModel::unloadCpu);
   }
 
   private static native byte[] infer(byte[] filename,byte[] prompt,int threads,int maxTokens,byte[] adapter,boolean deterministic);

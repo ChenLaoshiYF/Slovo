@@ -1,24 +1,24 @@
 {
   "package": "studio.tingye.reader",
-  "versionCode": 30,
-  "versionName": "0.15.1",
+  "versionCode": 33,
+  "versionName": "0.16.0",
   "minSdk": 26,
-  "notes": "改善截图取词，减少图标和状态栏附近的误识别，保留原文、短词和手动校对。建议使用同架构安装包覆盖旧版。",
+  "notes": "风景毛玻璃与跟手底栏回归。新增回想三题和六项学习画像，改进离线查词、例句和分角色对话。请用相同架构覆盖安装。",
   "assets": {
     "arm64-v8a": {
-      "sha256": "23ebe1f6dbc1fe63cec2183304ee8dbc7a2bb4014797cea61e19979cbacb146d",
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.15.1/Slovo-ARM64.apk",
-      "size": 642051180
+      "sha256": "8b7247c4548c5272957eb81a75754ad0e11ed4d20361f428805f436cb5f26a97",
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.16.0/Slovo-ARM64.apk",
+      "size": 681464054
     },
     "armeabi-v7a": {
-      "sha256": "473cbedb63e9976fd6dac7dc0af339af34984f342bc5ea2e4e6247f879a99bdd",
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.15.1/Slovo-ARM32.apk",
-      "size": 630733952
+      "sha256": "ede1a80ae3477d681380aecb2f493342d0f0959da47ab6ca601d3efd147422bf",
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.16.0/Slovo-ARM32.apk",
+      "size": 646930539
     },
     "x86_64": {
-      "sha256": "80f2a96cf065fb7711e5b84c649ae1b8c28fb19611b8904890059ca01b2b76cc",
-      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.15.1/Slovo-x86_64.apk",
-      "size": 645680206
+      "sha256": "b863572ac7be13d94a0f1175a82b158ba71488fc8f28bca97fb804e9d0fbe864",
+      "url": "https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.16.0/Slovo-x86_64.apk",
+      "size": 685662415
     }
   }
 }

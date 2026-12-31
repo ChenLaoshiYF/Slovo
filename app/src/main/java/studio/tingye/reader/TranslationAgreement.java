@@ -28,7 +28,7 @@ final class TranslationAgreement {
   };
   static {
     for (int i = 0; i < RUSSIAN_DAYS.length; i++)
-      RUSSIAN_DAY_PATTERNS[i] = Pattern.compile("\\b(?:" + RUSSIAN_DAYS[i] + ")\\b",
+      RUSSIAN_DAY_PATTERNS[i] = Pattern.compile("(?<![\\p{L}\\p{M}])(?:" + RUSSIAN_DAYS[i] + ")(?![\\p{L}\\p{M}])",
           Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
   }
 

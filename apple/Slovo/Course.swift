@@ -156,7 +156,7 @@ struct CoursePage: View {
                 Text("课程资料读取失败。").padding()
             } else { ProgressView().padding() }
         }
-        .background(Color.paper)
+        .background(SlovoSurface())
         .navigationTitle(pitfalls ? "俄语易错点" : "中文学俄语")
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -187,7 +187,7 @@ struct CoursePage: View {
                 } label: {
                     let action = completed == book.units.count ? "重温" : (completed == 0 && log.report.next[i] == nil ? "开始" : "继续")
                     Label(action + "第 \(i + 1) 关 · " + book.units[i].title, systemImage: "play.fill")
-                }.buttonStyle(.borderedProminent).accessibilityIdentifier("resume-course")
+                }.lakeKey(primary: true).accessibilityIdentifier("resume-course")
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 274, maximum: 470), spacing: 16, alignment: .top)], spacing: 14) {
                 ForEach(book.stages.indices, id: \.self) { section in
@@ -261,6 +261,7 @@ private struct RoundView: View {
     @State private var hadMiss = false
     @State private var options = [String]()
     @State private var showText = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(log: CourseLog, name: String, questions: [Prompt], lesson: Int?) {
         self.log = log
@@ -275,8 +276,10 @@ private struct RoundView: View {
     var body: some View {
         GeometryReader { geo in
         let tall = geo.size.width >= 720 && geo.size.height > geo.size.width
+        let wide = geo.size.width >= 850 && geo.size.width >= geo.size.height && !typeSize.isAccessibilitySize
         ScrollView {
-            VStack(alignment: .leading, spacing: tall ? 20 : 14) {
+            HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: tall ? 20 : 12) {
                 if tall { Spacer(minLength: 8) }
                 if questions.indices.contains(index) {
                     let problem = questions[index]
@@ -304,7 +307,14 @@ private struct RoundView: View {
                                 if rejected.contains(option) { Image(systemName: "xmark").foregroundStyle(Color.rust) }
                                 if correct && option == problem.correct { Image(systemName: "checkmark.circle.fill") }
                             }.frame(minHeight: 44).contentShape(Rectangle())
-                        }.buttonStyle(.bordered).disabled(correct || rejected.contains(option))
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 12)
+                        .foregroundStyle(correct && option == problem.correct ? Color.white : Color.rust)
+                        .background(correct && option == problem.correct ? Color.pine : Color.white,
+                                    in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.pine.opacity(0.22),lineWidth: 1).allowsHitTesting(false))
+                        .disabled(correct || rejected.contains(option))
                             .accessibilityLabel(Text(option))
                             .accessibilityIdentifier("choice-\(problem.id)-\(option)")
                     }
@@ -317,48 +327,56 @@ private struct RoundView: View {
                         Button(index + 1 == questions.count ? "查看成绩" : "继续") {
                             index += 1
                             start()
-                        }.buttonStyle(.borderedProminent).controlSize(.large)
+                        }.lakeKey(primary: true).controlSize(.large)
                             .accessibilityIdentifier("advance-\(problem.id)")
                     } else if hadMiss {
                         Text("再试一次，这题已放进错题回练。").accessibilityIdentifier("try-again").foregroundStyle(Color.rust).font(.subheadline)
                     }
                 } else {
                     Text("首答正确 \(max(0, questions.count - errors)) / \(questions.count)").font(.headline).accessibilityIdentifier("score")
-                    if lesson != nil { Text(String(repeating: "★", count: max(1, 3 - errors))).foregroundStyle(Color.rust) }
-                    Button("返回目录") { dismiss() }.buttonStyle(.borderedProminent).controlSize(.large).accessibilityIdentifier("back-catalog")
+                    if lesson != nil { Text(errors == 0 ? "全部答对" : "错题已记下，可在目录回练").font(.subheadline).foregroundStyle(.secondary) }
+                    Button("返回目录") { dismiss() }.lakeKey(primary: true).controlSize(.large).accessibilityIdentifier("back-catalog")
                 }
-                if tall {
-                    Spacer(minLength: 12)
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Text("本关回顾").font(.headline)
-                            Spacer()
-                            Text("已答 \(min(index + (correct ? 1 : 0),questions.count)) / \(questions.count)").monospacedDigit()
-                        }
-                        ForEach(Array(questions.enumerated()), id: \.element.id) { pos, q in
-                            Divider()
-                            HStack(spacing: 12) {
-                                Text(String(format: "%02d",pos+1)).font(.body.monospacedDigit()).foregroundStyle(.secondary)
-                                if pos < index || (pos == index && correct) {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(q.text)
-                                        Text(q.correct).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Listen(text: q.audio)
-                                } else {
-                                    Text(q.title)
-                                    Spacer()
-                                    Text(pos == index ? "正在练习" : "待练习").foregroundStyle(.secondary)
-                                }
-                            }.font(.subheadline).frame(minHeight: 44)
-                        }
-                    }.paperPanel()
+                if !wide && !questions.isEmpty {
+                    if tall { Spacer(minLength: 12) }
+                    recap
                 }
-            }.padding(20).frame(maxWidth: tall ? 740 : 610, minHeight: tall ? geo.size.height : 0).frame(maxWidth: .infinity)
+            }.frame(maxWidth: .infinity,alignment: .topLeading)
+            if wide { recap.frame(width: min(420, geo.size.width * 0.4)) }
+            }.padding(tall ? 20 : 12)
+                .frame(maxWidth: wide ? 1180 : (tall ? 740 : 610), minHeight: tall ? geo.size.height : 0)
+                .frame(maxWidth: .infinity)
         }
-        }.background(Color.paper).navigationTitle(name).navigationBarTitleDisplayMode(.inline)
+        }.background(SlovoSurface()).navigationTitle(name).navigationBarTitleDisplayMode(.inline)
             .onAppear { if options.isEmpty { start() } }
+    }
+
+    private var recap: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(lesson == nil ? "本轮回顾" : "本关回顾").font(.headline).accessibilityIdentifier("round-review")
+                Spacer()
+                Text("已答 \(min(index + (correct ? 1 : 0),questions.count)) / \(questions.count)").monospacedDigit()
+            }
+            ForEach(Array(questions.enumerated()), id: \.element.id) { pos, q in
+                Divider()
+                HStack(spacing: 12) {
+                    Text(String(format: "%02d",pos+1)).font(.body.monospacedDigit()).foregroundStyle(.secondary)
+                    if pos < index || (pos == index && correct) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(q.text)
+                            Text(q.correct).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Listen(text: q.audio)
+                    } else {
+                        Text(q.title)
+                        Spacer()
+                        Text(pos == index ? "正在练习" : "待练习").foregroundStyle(.secondary)
+                    }
+                }.font(.subheadline).frame(minHeight: 44)
+            }
+        }.paperPanel()
     }
 
     private func start() {
@@ -423,7 +441,7 @@ struct CourseShelf: View {
                                     Text(locked ? "通过第 \(n*6) 关后解锁" : book.units[first].title)
                                         .font(.caption).foregroundStyle(.secondary)
                                 }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(Color.paper, in: RoundedRectangle(cornerRadius: 3))
+                                    .lakePanel(17)
                             }.buttonStyle(.plain).disabled(locked)
                                 .accessibilityIdentifier("stage-\(n)")
                         }

@@ -1,5 +1,11 @@
 # 词汐 · HarmonyOS
 
+## 0.16.0（32）验证边界
+
+本轮共用湖绿花体 ф、风景和透光圆角控件。已用本机 OpenHarmony 26 SDK（26.0.0.38）适配副本，按 default 设备类型构建。在 OpenHarmony 7.0.0.39 的 1280 × 800 模拟器上安装专用调试签名包，实走 36 关 132 题，包含答错、强制退出和恢复进度。保留了 75 张过程图及题库、签名、安装记录。此配置与下面的商用 HarmonyOS NEXT 项目须区分。调试包只适用对应模拟器，另有未签名包。当前没有华为商用签名和真机测试。
+
+## 商用 SDK 工程
+
 使用 DevEco Studio 打开本目录。工程采用 ArkTS、ArkUI 和 Stage 模型，最低 HarmonyOS NEXT API 12。选择本地匹配的 HarmonyOS SDK，在 Signing Configs 里配置自己的调试签名后可运行 entry。命令行环境可执行 `hvigorw assembleHap --mode module -p module=entry@default -p product=default`。应用标识是 `studio.tingye.reader`，正式发布前需核实鸿蒙应用标识和签名归属。
 
 ## 0.15.1（30）验证范围

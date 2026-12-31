@@ -8,10 +8,70 @@ import static studio.tingye.reader.PaperActivity.*;
 /** Sentence and morphology results are prepared on the same worker as the offline dictionary. */
 final class ReferencePanel {
   final WordActivity a;
+  private final java.util.concurrent.ExecutorService examples=java.util.concurrent.Executors.newSingleThreadExecutor(
+      task->new Thread(()->{android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);task.run();},"slovo-examples"));
+  private java.util.concurrent.Future<?> active;
   ReferencePanel(WordActivity a){this.a=a;}
+  void cancel(){if(active!=null)active.cancel(true);active=null;}
+  void close(){cancel();examples.shutdownNow();}
+  private void noMatch(LinearLayout host){
+    a.feedback.inline(host,"empty","没有查到释义。试试原形或更短的关键词。",null,null);
+  }
+  private boolean active(int seq,View target){
+    return seq==a.searchGeneration&&a.screen.equals("search")&&target.isAttachedToWindow()&&!a.isDestroyed();
+  }
+  void related(LinearLayout host,Result data,int seq,boolean unmatched){
+    String q=data.query;
+    if(q.length()<2||q.length()>190||!a.getPreferences(0).getBoolean("examples.enabled",true)
+        ||!q.matches("(?s).*[А-Яа-яЁё一-鿿].*")){
+      if(unmatched)noMatch(host);
+      return;
+    }
+    LinearLayout target=a.box(true);target.setVisibility(View.GONE);target.setTag("reference.related");
+    a.add(host,target,-2);
+    a.ui.postDelayed(()->{
+      if(!active(seq,target))return;
+      cancel();
+      if(unmatched){
+        target.setVisibility(View.VISIBLE);
+        Workbench.band(a,target,"检索例句…","本机");
+      }
+      active=examples.submit(()->{
+        List<RuIndex.Pair> found;
+        try{
+          found=ExampleSearch.find(a.getApplicationContext(),a.lex.reference,q,data.samples,3);
+        }catch(java.io.IOException|RuntimeException|OutOfMemoryError unavailable){
+          ExampleModel.trim();found=Collections.emptyList();
+        }
+        if(Thread.currentThread().isInterrupted())return;
+        final List<RuIndex.Pair> values=found;
+        a.ui.post(()->{
+          if(!active(seq,target))return;
+          target.removeAllViews();
+          if(values.isEmpty()){
+            if(unmatched)noMatch(target);
+            return;
+          }
+          target.setVisibility(View.VISIBLE);
+          showRelated(target,values,q,unmatched);
+        });
+      });
+    },unmatched?40:180);
+  }
+  private void showRelated(LinearLayout target,List<RuIndex.Pair> list,String query,boolean all){
+    target.removeAllViews();
+    Workbench.band(a,target,"相近表达","例句参考");
+    for(int i=0;i<(all?list.size():1);i++){
+      RuIndex.Pair p=list.get(i);
+      sample(target,p.ru,p.zh,p.source,"search",query);
+    }
+    if(list.size()>1)a.add(target,a.action(all?"收起":"另看 "+(list.size()-1)+" 句",0,false,
+            ()->showRelated(target,list,query,!all)),-2);
+  }
   static final class Result {
     String query,layout="";
     boolean phrase;
+    CourseGrammar.Pair grammar;
     String note="",meaning="";
     List<RuIndex.Reading> forms;
     List<RuIndex.Pair> samples;
@@ -20,7 +80,19 @@ final class ReferencePanel {
     Result result=new Result();result.query=q;
     String normalized=RuIndex.clean(q);
     result.forms=a.lex.reference.forms(normalized);
-    result.samples=a.lex.reference.examples(q,5);
+    result.samples=new ArrayList<>(a.lex.reference.examples(q,5));
+    RuIndex.Pair original=ScenarioPhrases.of(a).find(q);
+    if(original!=null){
+      result.samples.removeIf(s->ScenarioPhrases.key(s.ru).equals(ScenarioPhrases.key(original.ru)));
+      result.samples.add(0,original);
+    }
+    if(original==null&&result.samples.isEmpty()){
+      result.grammar=CourseGrammar.parse(q);
+      if(result.grammar!=null){
+        CourseGrammar.Pair g=result.grammar;
+        result.samples.add(new RuIndex.Pair(g.ru,g.zh,"词汐 · 句型练习"));
+      }
+    }
     result.phrase=RuIndex.TOKEN.matcher(q).find()&&normalized.contains(" ");
     if(result.phrase){
       org.json.JSONArray guide=a.lex.reference.guide(q);
@@ -41,6 +113,12 @@ final class ReferencePanel {
   }
   void heading(LinearLayout host,Result data){
     String q=data.query;
+    if(data.grammar!=null){
+      Workbench.band(a,host,"句型提示","本机");
+      TextView line=a.txt(data.grammar.tip,13,ink,false);
+      a.pad(line,8,8,8,8);a.add(host,line,-2);
+      return;
+    }
     if(data.phrase){
       if(!data.meaning.isEmpty()){
         a.row(host,data.meaning,data.note,R.drawable.s_audio,()->a.voice.playExtracted(q));

@@ -25,6 +25,7 @@ final class Workbench {
     return t;
   }
   static void band(WordActivity a,LinearLayout p,String left,String right){
+    if(a.frosted){Journal.band(a,p,left,right);return;}
     LinearLayout r=a.box(false);r.setBackgroundColor(paper);a.pad(r,8,0,8,0);
     r.setMinimumHeight(a.dp(32));a.pad(r,8,4,8,4);
     a.wide(r,a.txt(left,13,ink,true));
@@ -32,6 +33,7 @@ final class Workbench {
     a.add(p,r,-2);a.rule(p);
   }
   static LinearLayout lineItem(WordActivity a,LinearLayout p,int icon,String name,String value,Runnable action){
+    if(a.frosted)return Journal.item(a,p,icon,name,value,action,false);
     LinearLayout r=a.box(false);a.pad(r,8,0,8,0);
     if(icon!=0){a.sym(r,icon,ink,20);a.gap(r,8);}
     r.setMinimumHeight(a.dp(36));a.pad(r,8,4,8,4);

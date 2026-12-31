@@ -152,7 +152,7 @@ final class StateChecks {
             }
         }finally{test.runOnMainSync(r::finish);}
     }
-    private void checkMark()throws Exception{
+    void checkMark()throws Exception{
         ui.main(()->{
             View mark=a.shell.findViewWithTag("settings.logo");
             ui.check(mark!=null&&mark.isShown()&&mark.getWidth()>=a.dp(40)&&mark.getWidth()==mark.getHeight(),"settings brand size");
@@ -165,9 +165,9 @@ final class StateChecks {
             android.graphics.Rect bounds=new android.graphics.Rect();
             for(int y=0;y<px;y++)for(int x=0;x<px;x++){
                 int p=b.getPixel(x,y);
-                if(android.graphics.Color.blue(p)-android.graphics.Color.red(p)>50)bounds.union(x,y,x+1,y+1);
+                if(android.graphics.Color.alpha(p)>160&&android.graphics.Color.red(p)>180&&android.graphics.Color.green(p)>165)bounds.union(x,y,x+1,y+1);
             }
-            ui.check(bounds.width()>=px*.55 && bounds.height()>=px*.62 &&
+            ui.check(bounds.width()>=px*.55 && bounds.height()>=px*.62 && bounds.width()<=px*.72 && bounds.height()<=px*.89 &&
                 Math.abs(bounds.exactCenterX()-px/2f)<=px*.07 &&
                 Math.abs(bounds.exactCenterY()-px/2f)<=px*.07,"launcher glyph "+px+" "+bounds);
             try(FileOutputStream f=new FileOutputStream(new File(a.getExternalFilesDir(null),"s9-icon"+px+".png"))){
@@ -186,10 +186,11 @@ final class StateChecks {
             open(route);
             if(route.equals("settings")&&!glass)checkMark();
             ui.main(()->{
-                boolean frosted=glass&&!route.equals("course");
+                boolean frosted=glass;
                 View bg=a.findViewById(android.R.id.content).findViewWithTag("glass.plane");
                 ui.check(bg!=null && bg.isShown()==frosted && a.frosted==frosted,"theme "+route);
-                ui.check(a.bar.getHeight()<=a.dp(44)&&a.shell.findViewWithTag("workbench.status").isShown(),"chrome "+route);
+                if(frosted)ui.check(a.bar.getHeight()<=a.dp(56)&&a.bar.isShown(),"glass title "+route);
+                else ui.check(a.bar.getHeight()<=a.dp(44)&&a.shell.findViewWithTag("workbench.status").isShown(),"chrome "+route);
                 ui.check(a.shell.findViewWithTag("state.error")==null,"error loading "+route);
             });
             snap(route+(glass?"-glass":"-normal"));
@@ -226,10 +227,6 @@ final class StateChecks {
             if(suite.equals("themeFirst10")||suite.equals("themeReturn10")||suite.equals("themeOn10")){
                 boolean first=suite.equals("themeFirst10"), turnOn=suite.equals("themeOn10");
                 ui.check(a.getPreferences(0).contains(FrostPane.KEY)!=first,"unexpected stored choice");
-                // Dedicated emulator fixture only. Production still assigns each learner a unique portrait.
-                if(first && !a.getPreferences(0).contains("portraitIdentity")){
-                    ui.check(a.getPreferences(0).edit().putInt("portraitIdentity",1317063925).commit(),"fixture portrait seed");
-                }
                 open("desk");
                 if(!turnOn){
                     for(int i=0;i<150&&!planeReady();i++)Thread.sleep(100);

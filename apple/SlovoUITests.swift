@@ -25,6 +25,88 @@ final class SlovoUITests: XCTestCase {
     }
 
     @MainActor
+    func testReviewChoices() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages","(zh-Hans)","-AppleLocale","zh_CN"]
+        app.launch()
+        addTeardownBlock { @MainActor in self.capture("last-review") }
+        let open = app.buttons["review-options"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 55))
+        XCTAssertTrue(open.isHittable)
+        XCTAssertGreaterThanOrEqual(open.frame.height, 44)
+        open.tap()
+        let wrong = app.buttons["meaning-other"].firstMatch
+        XCTAssertTrue(wrong.waitForExistence(timeout: 8))
+        capture("42-options")
+        wrong.tap()
+        XCTAssertTrue(app.staticTexts["meaning-retry"].firstMatch.waitForExistence(timeout: 6))
+        capture("43-review-retry")
+        app.buttons["meaning-right"].firstMatch.tap()
+        let later = app.buttons["稍后再练"].firstMatch
+        XCTAssertTrue(later.waitForExistence(timeout: 6))
+        later.tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 6))
+        XCTAssertFalse(app.staticTexts["meaning-retry"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["meaning-other"].firstMatch.exists)
+        capture("44-next-card")
+    }
+
+    @MainActor
+    func testDailyAudio() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages","(zh-Hans)","-AppleLocale","zh_CN"]
+        app.launch()
+        addTeardownBlock { @MainActor in self.capture("last-daily") }
+        XCTAssertTrue(app.buttons["open-course"].firstMatch.waitForExistence(timeout: 55))
+        let daily = app.descendants(matching: .any)["daily-open"].firstMatch
+        for _ in 0..<5 {
+            if daily.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(daily.isHittable)
+        daily.tap()
+        let first = app.staticTexts["Как пройти к вокзалу?"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        capture("39-phrases")
+        let listen = app.buttons["朗读 Как пройти к вокзалу?"].firstMatch
+        XCTAssertTrue(listen.isHittable)
+        listen.tap()
+        capture("39-listening")
+        let mask = app.buttons["daily-mask"].firstMatch
+        XCTAssertTrue(mask.isHittable)
+        XCTAssertGreaterThanOrEqual(mask.frame.height, 44)
+        XCTAssertEqual(mask.label, "遮住译文")
+        mask.tap()
+        XCTAssertFalse(app.staticTexts["去火车站怎么走？"].firstMatch.exists)
+        let reveal = app.buttons["answer-Как пройти к вокзалу?"].firstMatch
+        XCTAssertTrue(reveal.isHittable)
+        XCTAssertEqual(reveal.label, "看中文")
+        reveal.tap()
+        XCTAssertTrue(app.staticTexts["去火车站怎么走？"].firstMatch.waitForExistence(timeout: 5))
+        capture("40-recall")
+        let field = app.textFields["daily-search"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("123456\n")
+        XCTAssertTrue(app.staticTexts["没有找到这句话"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["查看全部场景"].firstMatch.tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        capture("41-find-phrase")
+    }
+
+    @MainActor
+    private func enterCourse(_ app: XCUIApplication, _ open: XCUIElement) throws {
+        for _ in 0..<4 {
+            if open.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(open.isHittable, "Course must be reachable from this device")
+        open.tap()
+    }
+
+    @MainActor
     func testAllLessons() throws {
         continueAfterFailure = false
         addTeardownBlock { @MainActor in self.capture("last-state") }
@@ -35,9 +117,12 @@ final class SlovoUITests: XCTestCase {
         app.launch()
         let open = app.buttons["open-course"].firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 55), "Desk did not open")
-        XCTAssertTrue(app.buttons["stage-0"].firstMatch.waitForExistence(timeout: 15))
+        let viewport = app.windows.firstMatch.frame
+        if viewport.width >= 720 && viewport.height > viewport.width {
+            XCTAssertTrue(app.buttons["stage-0"].firstMatch.waitForExistence(timeout: 15))
+        }
         capture("00-desk")
-        open.tap()
+        try enterCourse(app, open)
         let resume = app.buttons["resume-course"].firstMatch
         XCTAssertTrue(resume.waitForExistence(timeout: 20))
         capture("00-course")
@@ -54,6 +139,11 @@ final class SlovoUITests: XCTestCase {
                 let choice = app.buttons["choice-\(id)-\(expected)"].firstMatch
                 XCTAssertTrue(choice.exists || choice.waitForExistence(timeout: 14), "Choice not shown for \(level).\(i)")
                 if i == 0 {
+                    if n == 0 {
+                        let rec = app.staticTexts["round-review"].firstMatch
+                        XCTAssertTrue(rec.waitForExistence(timeout: 8))
+                        XCTAssertLessThan(rec.frame.minY, app.windows.firstMatch.frame.height)
+                    }
                     capture("level-\(level)")
                     if n == 0 {
                         app.buttons["choice-0-\(lesson.items[1][1])"].firstMatch.tap()
@@ -92,7 +182,7 @@ final class SlovoUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(open.waitForExistence(timeout: 45))
         capture("38-reopened")
-        open.tap()
+        try enterCourse(app, open)
         XCTAssertTrue(resume.waitForExistence(timeout: 15))
         XCTAssertTrue(resume.label.contains("重温"))
         print("PASS 36 levels / 132 questions / relaunch")
