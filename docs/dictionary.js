@@ -113,7 +113,7 @@ async function prepareOffline(){
  try{
   const ready=await Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(()=>r(null),12000))]);
   if(!ready)return retry("本次可查 · 离线缓存未开启");
-  const cache=await caches.open("slovo-study-lake-2");
+  const cache=await caches.open("slovo-study-lake-0160");
   // On the first visit the worker might not yet control the page. Store the actual local
   // scripts, stylesheet and brand assets before promising a cold offline restart.
   const shellFiles = new Set(["dictionary.html","media/altai-lake.webp","media/slovo-lake.webp"]);
