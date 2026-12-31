@@ -22,6 +22,21 @@ def inline_entrypoints(web):
             # Retain the official release link if JS is unavailable.
             assert any("const box = document.querySelector('#install .downloads')" in s for s in scripts)
         raw=re.sub(r'<img(?![^>]+\bloading=)',r'<img loading="lazy"',raw)
+        def small(stem):
+            path = web/'media'/(stem+'-mini.webp')
+            return 'data:image/webp;base64,'+base64.b64encode(path.read_bytes()).decode('ascii')
+        raw=raw.replace('url("media/slovo-lake.webp")','url("'+small('slovo-lake')+'")')
+        if name=="index.html":
+            # Render both device views and the selector even when external media stalls.
+            for kind in ("tablet","phone"):
+                raw=raw.replace('src="media/'+kind+'-0-0160.webp"', 'src="'+small(kind+'-0-0160')+'"',1)
+            slides={str(k):[small(x+'-'+str(k)+'-0160') for x in ('tablet','phone')] for k in (1,4)}
+            raw=raw.replace('</body>','<script type="application/json" id="lake-views">'+json.dumps(slides)+'</script></body>')
+            for pos in ('center 56%','center'):
+                expr='url("media/altai-lake.webp") '+pos+'/cover'
+                raw=raw.replace(expr,expr+',url("'+small('altai-lake')+'") '+pos+'/cover')
+        if name=="updates.html":
+            raw=raw.replace('src="media/dock-0160.webp"', 'src="'+small('dock-0160')+'" srcset="media/dock-0160.webp 2x"')
         if name in ("index.html","guide.html","updates.html"):
             if name=="index.html":
                 posters=[]
@@ -33,7 +48,7 @@ def inline_entrypoints(web):
                     if scene=='tram':
                         selector='#picture,'+selector
                     posters.append(selector+'{--scene:url(data:image/webp;base64,'+preview+')}')
-                posters.append('.route-visual[data-scene-preview]{position:relative}.route-visual[data-scene-preview]>img{position:relative}#picture::before,.route-visual[data-scene-preview]::before{content:"";position:absolute;inset:0;background:var(--scene) center 55%/cover;filter:grayscale(1)}')
+                posters.append('.route-visual[data-scene-preview]{position:relative}.route-visual[data-scene-preview]>img{position:relative}#picture::before,.route-visual[data-scene-preview]::before{content:"";position:absolute;inset:0;background:var(--scene) center 55%/cover;filter:none}')
                 raw=raw.replace('</head>','<style>'+''.join(posters)+'</style></head>')
             def defer(m):
                 img=m[0]
