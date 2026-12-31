@@ -26,6 +26,11 @@ def inline_entrypoints(web):
             path = web/'media'/(stem+'-mini.webp')
             return 'data:image/webp;base64,'+base64.b64encode(path.read_bytes()).decode('ascii')
         raw=raw.replace('url("media/slovo-lake.webp")','url("'+small('slovo-lake')+'")')
+        if name=="guide.html":
+            # Keep the first screenshot pair in the page even on a cold mobile connection.
+            # The anchors always point to the full-resolution originals.
+            for kind in ("tablet","phone"):
+                raw=raw.replace('src="media/'+kind+'-0-0160.webp"', 'src="'+small(kind+'-0-0160')+'"',1)
         if name=="index.html":
             # Render both device views and the selector even when external media stalls.
             for kind in ("tablet","phone"):
