@@ -464,3 +464,9 @@ main:has(.hero){overflow-x:clip}
 @media(max-width:760px){.hero .edition-nav{margin-top:12px}.field-notes-grid .note-photo{height:315px}#screen-tabs button{font-size:13px;padding:7px 10px}}
 
 @media(max-width:760px){.hero-copy>p br{display:block}.hero-copy>.edition-signal{row-gap:8px}}
+
+.local-patch{display:flex;align-items:baseline;gap:6px 18px;flex-wrap:wrap;margin:22px 0;padding:16px 0;border-block:1px solid currentColor;scroll-margin-top:100px}
+.local-patch strong{font-size:16px;line-height:1.55}
+.local-patch .text-link{font-size:15px;min-height:36px;display:inline-flex;align-items:center}
+.download .local-patch p{font-size:14px;flex:1 0 100%;line-height:1.65;margin:0}
+.local-patch:target{border-block-width:2px}

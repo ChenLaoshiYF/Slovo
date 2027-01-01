@@ -60,7 +60,20 @@ final class FrostPane {
         horizon.setBackgroundColor(Atelier.MILK);
         horizon.setVisibility(View.GONE);return horizon;
     }
+    // A burst of tab taps has one destination. Leave the displayed photo in place
+    // while the new crop and its matching glass plane are decoded off-thread.
+    private Runnable pageTurn;
+    void pageChanged(PaperActivity host){
+        if(pageTurn!=null)horizon.removeCallbacks(pageTurn);
+        if(!host.frosted||!Atelier.motion(host))return;
+        pageTurn=()->{
+            pageTurn=null;
+            if(!host.isFinishing()&&!host.isDestroyed())rotate(host);
+        };
+        horizon.postDelayed(pageTurn,105);
+    }
     void rotate(PaperActivity host){
+        if(pageTurn!=null){horizon.removeCallbacks(pageTurn);pageTurn=null;}
         if(!host.frosted||!Atelier.motion(host))return;
         if(request!=null||!ready||plane.getAlpha()<.999f){waiting=true;return;}
         page=page==Integer.MAX_VALUE?0:page+1;ready=false;show(host,true);
@@ -151,7 +164,8 @@ final class FrostPane {
                             sheets.over.setImageBitmap(blurred);
                         }
                         plane.setAlpha(0f);plane.setImageBitmap(result);
-                        plane.animate().alpha(1f).setDuration(570).setUpdateListener(v->{
+                        plane.animate().alpha(1f).setDuration(630)
+                            .setInterpolator(new android.view.animation.PathInterpolator(.35f,0f,.22f,1f)).setUpdateListener(v->{
                             luminosity(before+Math.round((exposure-before)*plane.getAlpha()));
                             if(optical)sheets.over.setAlpha(plane.getAlpha());
                             refresh(host);
@@ -214,6 +228,7 @@ final class FrostPane {
         c.drawBitmap(b,null,bounds,glassSample);
     }
     void close(){
+        if(pageTurn!=null){horizon.removeCallbacks(pageTurn);pageTurn=null;}
         ticket++;
         if(request!=null)request.cancel(false);
         if(plane!=null){plane.animate().cancel();plane.setImageDrawable(null);under.setImageDrawable(null);}

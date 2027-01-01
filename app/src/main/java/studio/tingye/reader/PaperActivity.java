@@ -59,7 +59,7 @@ abstract class PaperActivity extends Activity {
   void finishTheme(String screen) {
     if(!frosted && this instanceof WordActivity)Workbench.finish((WordActivity)this,workspace,header);
   }
-  void scenicCard(View card) {card.setBackground(frosted?Atelier.paper(this,0xcffffdf5,0xe6ffffff,30):surface(white,2,line));}
+  void scenicCard(View card) {card.setBackground(frosted?Atelier.paper(this,0xb3fffdf5,0xe6ffffff,30):surface(white,2,line));}
   void scenicDock(View v) {v.setBackgroundColor(chrome());}
   void joinedGlass(View v,boolean primary){v.setBackground(TideControls.button(this,primary,false));}
   void glass(View v, boolean primary,Runnable run){joinedGlass(v,primary);touchAction(v,run);}
@@ -287,7 +287,7 @@ abstract class PaperActivity extends Activity {
     boolean reading=frosted&&java.util.Arrays.asList(StudyText.PAGE,"reader","detail","life","errors","puzzle","cases","readings",
         "ai_settings","ai_translate","assistant","settings","credits","memory","bookwords","updates","keepsakes","radio",
         "quotes","reminder_settings","lab","echo","recent","library").contains(route);
-    shell.setBackgroundColor(frosted?(reading?0x59f4f5ea:illustrated?0x65f4f5ea:0x86f7f7ee):Color.TRANSPARENT);
+    shell.setBackgroundColor(frosted?(reading?0x43f4f5ea:illustrated?0x38f4f5ea:0x54f7f7ee):Color.TRANSPARENT);
     shell.setFocusableInTouchMode(true);
     stage.addView(shell, new FrameLayout.LayoutParams(-1, -1));
     bar=box(false);pad(bar,8,0,8,0);bar.setBackgroundColor(chrome());

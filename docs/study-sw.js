@@ -1,4 +1,4 @@
-const name9="slovo-study-lake-0160";
+const name9="slovo-study-lake-0161";
 const base=new URL(self.registration.scope);
 const pocketName="slovo-pocket-v1-b600b4320c";
 const local=["pocket.html","pocket.css","pocket-data.js","pocket.js","slovo.webmanifest","updates.html","dictionary.html","dictionary.css","dictionary.js","index.html","guide.html","learn.html","practice.html","stories.html","feedback.html","site.css","site.js","study-state.js","study-state.css","guide.js","practice.js","stories.js","feedback.js","readings.json","install.js","previews.js"];

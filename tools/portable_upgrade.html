@@ -1,0 +1,40 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>词汐 · 离线升级</title>
+<style>
+body{background:#edf4ed;color:#133e3c;margin:10vh auto;max-width:35rem;padding:0 24px;line-height:1.7;font:16px/1.7 system-ui}
+h1{font:normal 28px/1.5 Georgia,serif}b{font:italic 38px Georgia;color:#22615e}
+button,a{font:inherit;display:inline-block;background:#105a51;color:white;border:0;border-radius:16px;padding:11px 22px;cursor:pointer;text-decoration:none}
+[hidden]{display:none}button:disabled{opacity:.5}small{overflow-wrap:anywhere}p{margin:16px 0}#status{color:#195750}
+</style>
+<b>ф</b><h1>词汐 · 离线升级</h1><strong>__NEW__</strong>
+<p>选择之前下载的 __OLD__ 原版 ARM64 安装包。保留手机上已安装的词汐，完成后用新包覆盖安装。</p>
+<p>仅在本机合成，不联网，不改动旧文件。建议在电脑的新版 Chrome 中打开。</p>
+<input type="file" accept=".apk" hidden id="source"><button type="button" id="pick">选择旧安装包</button>
+<a hidden id="save" download="__NEW__">保存新安装包</a>
+<p role="status" id="status"></p><small id="checksum"></small>
+<script type="application/json" id="patch">__DATA__</script>
+<script>
+const el=id=>document.getElementById(id), source=el('source'),pick=el('pick'),statusText=el('status'),save=el('save');
+pick.onclick=()=>source.click();
+const hex=async b=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",b)),v=>v.toString(16).padStart(2,"0")).join("");
+source.onchange=async()=>{
+ const file=source.files[0]; if(!file)return;
+ source.value="";pick.disabled=true;save.hidden=true;el('checksum').textContent="";
+ if(save.hasAttribute("href")){URL.revokeObjectURL(save.href);save.removeAttribute('href')}
+ try{
+  if(!crypto.subtle||!window.DecompressionStream)throw Error('请在电脑的新版 Chrome 中打开。');
+  const p=JSON.parse(el("patch").textContent);
+  if(file.size!==p.size||await hex(await file.slice(-4096).arrayBuffer())!==p.tail)throw Error("文件不匹配，请选择 __OLD__ 原版 ARM64 安装包。");
+  statusText.textContent="正在本机合成并校验完整文件…";
+  const bytes=Uint8Array.from(atob(p.compressed),ch=>ch.charCodeAt(0));
+  const delta=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).blob();
+  const apk=new Blob(p.segments.map(([old,i,n])=>(old?file:delta).slice(i,i+n)),{type:"application/vnd.android.package-archive"});
+  if(await hex(await apk.arrayBuffer())!==p.sha) throw Error("完整校验失败。请确认旧文件未损坏。");
+  save.href=URL.createObjectURL(apk); save.hidden=false; statusText.textContent="校验通过，可以保存了。";
+  el('checksum').textContent="SHA-256  "+p.sha;
+ }catch(e){statusText.textContent=e.message||"内存不足或文件读取失败，请换电脑重试。"}
+ finally{pick.disabled=false;}
+};
+</script></html>

@@ -12,7 +12,7 @@ import java.util.Locale;
 /** Pigment, paper, and the original two sheets of painted objects. Text is never rasterised. */
 final class Atelier {
     static final int INK=0xff12343b,FADE=0xff425e63,PINE=0xff045860,BRICK=0xffa13b29,
-        MILK=0xfffff9ef,EDGE=0x26507671,GLAZE=0xaafffef9,MIST=0x99fffcf6;
+        MILK=0xfffff9ef,EDGE=0x26507671,GLAZE=0x94fffef9,MIST=0x83fffcf6;
     static final String STILL="reading.still";
     static final int HOUSE=0,CARDS=1,BOOKS=2,LOOK=3,SATURN=4,MAP=5,RADIO=6,PUZZLE=7,CASES=8,
         OPEN=9,TEA=10,CHAT=11,PENCILS=12,CAMERA=13,GEAR=14,SOUND=15,YES=16,UNDO=17,
@@ -160,12 +160,15 @@ final class Atelier {
     // Two cubic Béziers per corner. Both controls adjoining a straight edge lie on
     // that edge, so the corner starts and ends at zero curvature, even on short keys.
     static void perimeter(Path p,float x,float y,float w,float h,float rad){
-        float t=Math.max(0,Math.min(rad,Math.min(w,h)*.5f));
+        float extent=Math.min(w,h);
+        // Short keys have a shoulder and a straight side. Blend coefficients
+        // continuously, so pressing or stretching never swaps corner profiles.
+        float t=Math.max(0,Math.min(rad,extent*.5f));
         float r=x+w,b=y+h;
         p.rewind();
         if(t<.5f){p.addRect(x,y,r,b,Path.Direction.CW);return;}
-        boolean key=t*2f>=.80f*Math.min(w,h);
-        float i=(key?.267f:.239f)*t,j=2*i,k=(key?.837f:.754f)*t;
+        float mix=Math.max(0f,Math.min(1f,(t/extent-.26f)/.24f));
+        float i=(.211f+.046f*mix)*t,j=2*i,k=(.675f+.108f*mix)*t;
         p.moveTo(x+t,y);p.lineTo(r-t,y);
         p.cubicTo(r-k,y,r-j,y,r-i,y+i);p.cubicTo(r,y+j,r,y+k,r,y+t);
         p.lineTo(r,b-t);
@@ -206,28 +209,27 @@ final class Atelier {
         KeyState(boolean accent,boolean plain){primary=accent;flat=plain;}
     }
     static Drawable button(Context c,boolean primary,boolean flat) {
-        int radius=flat?18:24;
+        int radius=flat?14:18;
         StateListDrawable s=new KeyState(primary,flat);
         s.addState(new int[]{-android.R.attr.state_enabled},paper(c,0xa9e3e6e1,0,radius));
         s.addState(new int[]{android.R.attr.state_pressed},paper(c,primary?0xff9fcfc3:0xbdd8e7dc,PINE,radius));
         s.addState(new int[]{android.R.attr.state_focused},paper(c,0xfffffbf2,PINE,radius));
-        s.addState(new int[]{android.R.attr.state_selected},paper(c,0xffd1eee4,0xb109786b,radius));
-        s.addState(new int[]{},paper(c,flat?0:primary?0xd3b7e7de:0xbafffff9,flat?0:primary?0xbcf5ffff:0xd9ffffff,radius));
+        s.addState(new int[]{android.R.attr.state_selected},paper(c,0xd2c8ede3,0xb109786b,radius));
+        s.addState(new int[]{},paper(c,flat?0:primary?0xaab7e7de:0x8efffff9,flat?0:primary?0xbcf5ffff:0xd9ffffff,radius));
         return s;
     }
     static Drawable round(Context a,boolean accent){
         StateListDrawable d=new StateListDrawable();
         int[] states={-android.R.attr.state_enabled,android.R.attr.state_pressed,android.R.attr.state_focused,android.R.attr.state_selected,0};
-        int[] colors={0x70efefeb,0xffacd7c8,0xffd2eae6,0xffb3ded9,accent?0xffbee5d9:0xd4fffdfa};
+        int[] colors={0x70efefeb,0xffacd7c8,0xffd2eae6,0xffb3ded9,accent?0xb3bee5d9:0x82fffdfa};
         for(int i=0;i<states.length;i++){
-            GradientDrawable v=new GradientDrawable();v.setShape(GradientDrawable.OVAL);
-            v.setColor(colors[i]);v.setStroke(i==2?px(a,2):1,i==2?PINE:0xbfffffff);
+            Drawable v=paper(a,colors[i],i==2?PINE:0xcaffffff,17);
             d.addState(i==4?new int[]{}:new int[]{states[i]},v);
         }return d;
     }
     static void show(View v){
         if(!(v.getContext() instanceof PaperActivity)||!motion((PaperActivity)v.getContext()))return;
-        v.setAlpha(.5f);v.setTranslationY(px(v.getContext(),5));
+        v.setAlpha(.9f);v.setTranslationY(px(v.getContext(),5));
         v.animate().alpha(1).translationY(0).setDuration(185).setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f)).start();
     }
     static void style(View v){

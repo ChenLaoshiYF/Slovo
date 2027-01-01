@@ -226,10 +226,10 @@ final class LiquidDock extends LinearLayout {
             catch(RuntimeException e){optic.close();optic=null;android.util.Log.w("SlovoGlass","Reduced optics",e);}
         }
         boolean sampled=optic==null&&a.frost.behindGlass(c,this);
-        paint(c,outline,optic!=null||sampled?0x88fffefa:0xd0fffefa,null,0);
-        paint(c,outline,0x57ffffff,reflection,0);
+        paint(c,outline,optic!=null||sampled?0x69fffefa:0xb0fffefa,null,0);
+        paint(c,outline,0x48ffffff,reflection,0);
         paint(c,focus,0x42366261,null,a.dp(1.5f));
-        paint(c,focus,0x788cddd1,null,0);
+        paint(c,focus,0x718cddd1,null,0);
         paint(c,focus,0xebffffff,water,0);
         paint(c,focus,0x91ffffff,reflection,0);
         paint(c,focus,0xccffffff,rim,a.dp(1));

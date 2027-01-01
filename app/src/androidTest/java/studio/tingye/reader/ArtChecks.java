@@ -296,9 +296,15 @@ final class ArtChecks {
         }
         log(n+" full-resolution sources, 5 seeds, 4 complete cycles, boundary and restore PASS");
         SharedPreferences prefs=a.getPreferences(0);
+        int before=prefs.getInt(FrostPane.LAST_SCENE,0);
+        ui.main(()->{a.show("shelf");a.show("search");a.show("home");});
+        for(int k=0;k<130 && prefs.getInt(FrostPane.LAST_SCENE,0)==before;k++)Thread.sleep(80);
+        Thread.sleep(780);
         int start=prefs.getInt(FrostPane.LAST_SCENE,0);
+        ok(start==before+1,"rapid page taps advance the deck once");
         String id=a.frost.activePhoto;
         ui.main(()->a.show("home"));settle();
+        ok(prefs.getInt(FrostPane.LAST_SCENE,0)==start,"same page redraw keeps its scene");
         ui.main(()->{a.nextStudyScenery();a.nextStudyScenery();});
         for(int k=0;k<130&&prefs.getInt(FrostPane.LAST_SCENE,0)<start+2;k++)Thread.sleep(80);
         Thread.sleep(770);

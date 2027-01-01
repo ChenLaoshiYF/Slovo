@@ -44,7 +44,7 @@ function travelCover(){
  const shots=[document.querySelector('#lake-wide'),document.querySelector('#lake-phone')];
  for (const button of buttons)button.addEventListener("click",async()=>{
    const k=button.dataset.demo, tic=++seq;
-   const imgs=['tablet','phone'].map((kind,i)=>{const im=new Image();im.src=views[k]?.[i]||('media/'+kind+'-'+k+'-0160.webp');return im});
+   const imgs=['tablet','phone'].map((kind,i)=>{const im=new Image();im.src=views[k]?.[i]||('media/'+kind+'-'+k+'-0161.webp');return im});
    try{await Promise.all(imgs.map(im=>im.decode()))}catch{if(tic===seq)location.href='guide.html?screen='+k+'#screens';return}
    if(tic!==seq)return;
    pair.dataset.view=k;pair.href='guide.html?screen='+k+'#screens';

@@ -51,7 +51,7 @@ final class GlassKey extends Drawable implements View.OnAttachStateChangeListene
         if(r.isEmpty())return;
         int w=r.width(),h=r.height();
         float inset=a.dp(1);
-        Atelier.perimeter(bevel,inset,inset,w-2*inset,h-2*inset,h*.456f);
+        Atelier.perimeter(bevel,inset,inset,w-2*inset,h-2*inset,Math.min(a.dp(22),h*.395f));
         contact=new RadialGradient(0,0,.87f*h,0xf2ffffff,0x00ffffff,Shader.TileMode.CLAMP);
         setHotspot(w/2f,h/2f);
         glint=new LinearGradient(0,0,0,h,
@@ -103,17 +103,17 @@ final class GlassKey extends Drawable implements View.OnAttachStateChangeListene
         }
         dirty=false;
         boolean sampled=glass==null&&a.frost.behindGlass(c,view);
-        int veil=glass==null&&!sampled?0xdafffdf5:0xaffffefa;
-        layer(c,!enabled?0xdde0e6e4:primary?0xbdb1e7dd:veil,null,0);
+        int veil=glass==null&&!sampled?0xbafffdf5:0x7efffefa;
+        layer(c,!enabled?0xdde0e6e4:primary?0x9bb1e7dd:veil,null,0);
         if(pulse>.01f)layer(c,Color.argb(Math.round(66*pulse),13,95,100),null,0);
-        layer(c,0xe6ffffff,glint,0);
+        layer(c,0xa6ffffff,glint,0);
         if(pulse>.01f&&contact!=null){
             layer(c,Color.argb((int)(80*pulse),255,255,255),contact,0);
             layer(c,Color.argb((int)(235*pulse),255,255,255),contact,a.dp(3));
         }
         c.restoreToCount(save);
         layer(c,focused?Atelier.PINE:0x52ffffff,focused?null:edge,a.dp(focused?1.5f:1));
-        if(!focused)layer(c,0xf0ffffff,edge,a.dp(.65f));
+        if(!focused)layer(c,0xc3ffffff,edge,a.dp(.65f));
     }
     public void setAlpha(int alpha){opacity=alpha;invalidateSelf();}
     public void setColorFilter(ColorFilter f){pen.setColorFilter(f);invalidateSelf();}

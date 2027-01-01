@@ -1,24 +1,24 @@
 # 词汐 · 安卓俄语学习
 
-[**安卓版 0.16.0**](https://github.com/ChenLaoshiYF/Slovo/releases/tag/v0.16.0) · [在线学习索引](https://chenlaoshiyf.github.io/Slovo/learn.html) · [安卓 8 手表轻量版 1.2](https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.16.0/Slovo-Watch-Android8.apk)
+[**安卓版 0.16.1**](https://github.com/ChenLaoshiYF/Slovo/releases/tag/v0.16.1) · [在线学习索引](https://chenlaoshiyf.github.io/Slovo/learn.html) · [安卓 8 手表轻量版 1.2](https://github.com/ChenLaoshiYF/Slovo/releases/download/v0.16.1/Slovo-Watch-Android8.apk)
 
 用中文学俄语，从问候、点单、坐火车一路练到讲原因和商量计划。**[中文网站与安卓下载](https://chenlaoshiyf.github.io/Slovo/)**。
 
 **[安卓版 ARM64](https://github.com/ChenLaoshiYF/Slovo/releases/latest/download/Slovo-ARM64.apk)** · **[下载安卓安装包](https://github.com/ChenLaoshiYF/Slovo/releases/latest)** · [提交使用反馈](https://github.com/ChenLaoshiYF/Slovo/issues/new)
 
-**0.16.0 · 湖光与回想**　风景毛玻璃、可滑动底栏和湖绿花体 ф。点「回想三题」，先估计把握再作答。练完后可以在「我的粒子像」查看六项记录和依据。
+**0.16.1 · 风景与闯关**　51 张风景随页面切换，六章地图显示进度和得分。保留了 0.16.0 原版 ARM64 安装包？[下载 5.36 MB 离线升级页](https://chenlaoshiyf.github.io/Slovo/guide.html#upgrade)，在电脑上用 Chrome 选择旧包，校验后保存新版。
 
 [手机与平板实拍](https://chenlaoshiyf.github.io/Slovo/guide.html#screens) · [查看更新](https://chenlaoshiyf.github.io/Slovo/updates.html)
 
-![练过的词如何改变粒子像](docs/media/tablet-4-0160.webp)
+![练过的词如何改变粒子像](docs/media/tablet-4-0161.webp)
 
-[iPhone 与 iPad 工程](apple) · [HarmonyOS 工程](harmony) · [模拟器测试说明](qa/0.16.0.md)
+[iPhone 与 iPad 工程](apple) · [HarmonyOS 工程](harmony) · [模拟器测试说明](qa/0.16.1.md)
 
 iPad 竖屏新增待学词和六阶段进度。苹果端保留答错后中途退出的首次成绩。OpenHarmony 开发版调整了系统栏避让、答题提示和通关记录。两端目前供开发测试，尚未提供面向公众的真机安装包。
 
 [网页版随身词典](https://chenlaoshiyf.github.io/Slovo/dictionary.html) · [版本与更新清单](https://chenlaoshiyf.github.io/Slovo/updates.html)
 
-![词汐平板端学习首页](docs/media/tablet-0-0160.webp)
+![词汐平板端学习首页](docs/media/tablet-0-0161.webp)
 
 - **背词**　21 个学习词库，内置 7,219 个词的录音，另带整句离线语音引擎。根据你的作答调整复习间隔。
 - **拍照查词**　识别中、英、俄文字。长按俄语看释义或听读音，选中的词可以加入词库。
@@ -84,7 +84,7 @@ iPad 竖屏新增待学词和六阶段进度。苹果端保留答错后中途退
 
 默认以 51 张风景为底。横向拖动底栏，松手切换页面。旧系统使用较轻的柔焦效果，在「设置」可以开启轻量玻璃、减少动态或工程灰阶。
 
-![平板词库](docs/media/tablet-2-0160.webp)
+![平板词库](docs/media/tablet-2-0161.webp)
 
 ## 学习助手和 AI
 

@@ -219,7 +219,8 @@
                 first+count>chunks.length || at+count*spec.block>previous.size)continue;
               for(let j=0;j<count;j++)sources.set(first+j,at+j*spec.block);
             }
-            explain.textContent='已识别 '+found.version+'，正在逐段校验。';
+            const need=spec.size-sources.size*spec.block;
+            explain.textContent='已识别 '+found.version+'，预计还需下载 '+mb(need)+' MB。正在本机校验。';
           }else explain.textContent='没有匹配这份旧文件，将正常下载。';
         }catch{explain.textContent='文件无法读取，将正常下载。'}
       }
@@ -290,10 +291,12 @@
             const bytes=await previous.slice(start,start+expected).arrayBuffer();
             if(bytes.byteLength===expected&&await hex(bytes)===spec.ids[i]){
               reused+=bytes.byteLength;
-              if(!signal.aborted&&(reused===bytes.byteLength||i%20===0))explain.textContent='已复用 '+mb(reused)+' MB · 本地校验通过';
+              if(!signal.aborted&&(reused===bytes.byteLength||i%20===0))
+                explain.textContent='本机已校验 '+mb(reused)+' MB · 预计需下载 '+mb(spec.size-sources.size*spec.block)+' MB';
               return bytes;
             }
           }catch{}
+          sources.delete(i);
         }
         try{
           const hit=await cache?.match("packages/"+spec.ids[i]+".bin");
@@ -362,14 +365,14 @@
       // Pull only data files already published in this exact project tag.
       // The website can finish the entire download by itself. Never send a file,
       // a credential, a search term or a secret to either public endpoint.
-      const reserved=new Set(),readers=new Set();
+      const reserved=new Set(),readers=new Set(),claimedFiles=new Set();
       let primaryDone=false,releaseTimer;
       const eligible=Array.isArray(spec.resources)&&spec.block===524288&&/^\d+\.\d+\.\d+$/.test(version)
         ?spec.resources.filter(row=>{
           if(!Array.isArray(row)||row.length!==4||!row.slice(0,3).every(Number.isSafeInteger))return false;
           const [first,count,start,path]=row;
           return first>=0&&count>0&&count<=64&&start>=0&&start<spec.block&&(first+count)*spec.block<=spec.size&&
-            typeof path==="string"&&/^(?:app\/src\/main\/assets\/(?:lexicon|ru-reference|speech-denis|voices-supplements|professions|dictionary-details|example-model)\.bin|tools\/vocabulary-parts\/catalog-\d{3}\.part)$/.test(path);
+            typeof path==="string"&&/^(?:app\/src\/main\/assets\/(?:lexicon|ru-reference|speech-denis|voices-supplements|professions|dictionary-details|example-model)\.bin|app\/src\/main\/assets\/ocr\/(?:chi_sim|eng|rus)\.traineddata|tools\/vocabulary-parts\/catalog-\d{3}\.part)$/.test(path);
         }).sort((a,b)=>b[1]-a[1]):[];
       async function resourceWorker(api){
         if(primaryDone||signal.aborted||sources.size||navigator.connection?.saveData||!eligible.length||
@@ -377,9 +380,10 @@
         const repo="ChenLaoshiYF/Slovo";
         let requests=0;
         for(const [from,count,offset,path] of eligible){
-          if(primaryDone||signal.aborted||(api&&requests>=4))return;
-          // Preserve the public API quota. Use it only for long, contiguous reads.
-          if(api!==Boolean(count>=24))continue;
+          if(primaryDone||signal.aborted||(api&&requests>=8))return;
+          // Prefer large contiguous runs on the API. If raw is slow or unavailable,
+          // it can also pick up the next unclaimed catalog file within the same budget.
+          if((!api&&count>=24)||claimedFiles.has(path))continue;
           if(from<=(general[next+5]??Infinity)||reserved.has(from))continue;
           let start=-1,end=0;
           for(let n=0;n<count;n++){
@@ -394,6 +398,8 @@
             }else{if(start<0)start=i;end=i}
           }
           if(start<0||end-start<2||start<=(general[next+4]??Infinity))continue;
+          if(claimedFiles.has(path)||primaryDone||signal.aborted||start<=(general[next+4]??Infinity))continue;
+          claimedFiles.add(path);
           const mark=new AbortController(), stop=()=>mark.abort();
           let timer;
           const watch=()=>{clearTimeout(timer);timer=setTimeout(stop,30000)};
@@ -431,10 +437,10 @@
                 }else{inflight.set(i,used);paint()}
               }
             }
-            if(i!==end+1||(api&&!(remaining>16)))return;
+            if(i!==end+1||(api&&!(remaining>24)))return;
           }catch{return}
           finally{
-            clearTimeout(timer);stop();readers.delete(stop);
+            clearTimeout(timer);stop();readers.delete(stop);claimedFiles.delete(path);
             signal.removeEventListener("abort",stop);
             if(i<=end)inflight.delete(i);
             for(let n=start;n<=end;n++)reserved.delete(n);
@@ -445,8 +451,8 @@
       let helpers=[];
       if(eligible.length&&!sources.size&&!navigator.connection?.saveData){
         releaseTimer=setTimeout(()=>{
-          helpers=[resourceWorker(true),resourceWorker(false)].map(job=>job.catch(()=>{}));
-        },4800);
+          helpers=[resourceWorker(true),resourceWorker(false),resourceWorker(false)].map(job=>job.catch(()=>{}));
+        },3400);
       }
       async function worker(){
         while(!signal.aborted && next<general.length){

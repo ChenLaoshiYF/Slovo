@@ -128,7 +128,7 @@ final class RussianTrail {
         try {
             if (index < 0 || index >= units().length()) return;
             if (index > completed()) {
-                routeNotice("先通过第 " + (index) + " 关「" + title(index - 1) + "」");
+                routeNotice("先通过第 " + (index) + " 关「" + title(index - 1) + "」", false);
                 return;
             }
             review.clear();
@@ -221,33 +221,61 @@ final class RussianTrail {
     }
 
     // Keep route feedback in the route. A separate timed window can outlive it.
-    private void routeNotice(String message) {
+    private void routeNotice(String message) { routeNotice(message,true); }
+
+    private void routeNotice(String message, boolean reveal) {
         View target = a.shell.findViewWithTag("trail.notice");
         if (!(target instanceof TextView)) return;
         TextView label = (TextView) target;
         label.setTextColor(PaperActivity.blue);
         label.setText(message);
-        if(a.frosted)label.post(()->label.requestRectangleOnScreen(new android.graphics.Rect(0,0,label.getWidth(),label.getHeight()+a.dp(6)),false));
+        if(a.frosted&&reveal)label.post(()->label.requestRectangleOnScreen(new android.graphics.Rect(0,0,label.getWidth(),label.getHeight()+a.dp(6)),false));
     }
 
     private void map() throws JSONException {
         int done=completed();
         LinearLayout route=a.body,menu=a.secondary();
         JSONObject stage=stages.getJSONObject(chapter);
-        Workbench.band(a,route,"第 "+(chapter+1)+" 章    "+stage.getString("title"),stage.getString("level"));
+        if(a.frosted){
+            LinearLayout marker=a.box(false);
+            marker.setGravity(Gravity.CENTER_VERTICAL);
+            a.pad(marker,15,10,15,10);
+            marker.setBackground(Atelier.paper(a,0xe20b625f,0x98ffffff,19));
+            LinearLayout caption=a.box(true);
+            TextView top=a.txt("第 "+(chapter+1)+" 章   ·   "+stage.getString("level"),12,Atelier.INK,false);
+            top.setTextColor(0xffd2f6e7);a.add(caption,top,-2);
+            TextView title=a.txt(stage.getString("title"),18,Atelier.INK,true);
+            title.setTextColor(0xffffffff);a.add(caption,title,-2);
+            a.wide(marker,caption);
+            TextView score=a.txt(Math.min(6,Math.max(0,done-chapter*6))+" / 6",15,Atelier.INK,true);
+            score.setTextColor(0xffffffff);marker.addView(score);
+            a.gap(marker,9);marker.addView(Atelier.image(a,Atelier.MENU),a.dp(26),a.dp(26));
+            marker.setContentDescription("章节目录，"+stage.getString("title")+"，"+score.getText());
+            a.touchAction(marker,()->{
+                View menuTitle=a.shell.findViewWithTag("trail.chapters");
+                if(menuTitle!=null)menuTitle.requestRectangleOnScreen(new android.graphics.Rect(0,0,menuTitle.getWidth(),menuTitle.getHeight()),false);
+                if(menuTitle!=null)menuTitle.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED);
+            });
+            a.add(route,marker,-2);a.gap(route,9);
+        }else Workbench.band(a,route,"第 "+(chapter+1)+" 章    "+stage.getString("title"),stage.getString("level"));
         if(result>=0){
             TextView summary=text(route,title(result)+"   已通过     本次得分 "+earned+"/3",13,PaperActivity.blue,true);
             a.pad(summary,8,8,8,8);
             if(a.frosted){summary.setBackground(Atelier.paper(a,0xe7eef9f4,0,16));a.gap(route,6);}
         }
         if(a.frosted){
-            TramLine line=new TramLine(a,done);
+            TramLine line=new TramLine(a,done,chapter);
             for(int i=0;i<PER_STAGE;i++){
                 int n=chapter*PER_STAGE+i;
                 String state=n==done?(prefs().getInt("course.step",0)>0?"继续":"开始"):n<done?"重练":"未解锁";
                 line.addStation(n,title(n),count(n),prefs().getInt(PREFIX+"stars."+n,0),state,()->start(n));
             }
             a.add(route,line,-2);
+            if(result>=0&&done/6==chapter&&done%6>2){
+                View upcoming=line.getChildAt(done%6);
+                upcoming.post(()->{if(upcoming.isAttachedToWindow())upcoming.requestRectangleOnScreen(
+                    new android.graphics.Rect(0,0,upcoming.getWidth(),upcoming.getHeight()),true);});
+            }
         }else{
             lessonRow(route,-1,done);
             for(int i=0;i<PER_STAGE;i++)lessonRow(route,chapter*PER_STAGE+i,done);
@@ -267,6 +295,7 @@ final class RussianTrail {
         if(menu==route)a.gap(menu,12);
         if(a.frosted)menu=Journal.page(a,menu);
         Workbench.band(a,menu,"章节目录","已完成");
+        menu.getChildAt(menu.getChildCount()-1).setTag("trail.chapters");
         for(int i=0;i<stages.length();i++){
             int index=i;
             JSONObject ch=stages.getJSONObject(i);
@@ -395,6 +424,13 @@ final class RussianTrail {
             if(shortPage)a.pad(prompt,9,7,9,8);
             if(!together)options.setGravity(Gravity.CENTER_VERTICAL);
         }
+        if(a.frosted&&!shortPage){
+            android.widget.ProgressBar meter=new android.widget.ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
+            meter.setMax(reviewing?review.size():count(lesson));
+            meter.setProgress((reviewing?reviewIndex:step)+(answered?1:0));
+            meter.setProgressTintList(android.content.res.ColorStateList.valueOf(Atelier.PINE));
+            a.add(prompt,meter,8);a.gap(prompt,7);
+        }
         String heading=reviewing?"错题回练   " + (reviewIndex+1) + " / " + review.size():"第 " + (lesson+1) + " 关   ·   " + title(lesson);
         if(shortPage){
             LinearLayout title=a.box(false);
@@ -428,7 +464,7 @@ final class RussianTrail {
         if(step!=2&&!gap)a.touchAction(bubble,()->a.voice.playExtracted(ru));
         if(a.frosted){
             int side=a.dp(shortPage?48:a.docked()?118:84);
-            scene.addView(Atelier.image(a,50+Math.floorMod(lesson+step+4,12)),side,side);
+            scene.addView(TramLine.companion(a,lesson+step,side),side,side);
             a.gap(scene,shortPage?6:11);
             if(shortPage){a.pad(bubble,9,7,8,7);bubble.setMinHeight(a.dp(48));bubble.setGravity(Gravity.CENTER_VERTICAL);}
             else a.pad(bubble,14,15,14,15);

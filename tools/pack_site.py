@@ -30,18 +30,18 @@ def inline_entrypoints(web):
             # Keep the first screenshot pair in the page even on a cold mobile connection.
             # The anchors always point to the full-resolution originals.
             for kind in ("tablet","phone"):
-                raw=raw.replace('src="media/'+kind+'-0-0160.webp"', 'src="'+small(kind+'-0-0160')+'"',1)
+                raw=raw.replace('src="media/'+kind+'-0-0161.webp"', 'src="'+small(kind+'-0-0161')+'"',1)
         if name=="index.html":
             # Render both device views and the selector even when external media stalls.
             for kind in ("tablet","phone"):
-                raw=raw.replace('src="media/'+kind+'-0-0160.webp"', 'src="'+small(kind+'-0-0160')+'"',1)
-            slides={str(k):[small(x+'-'+str(k)+'-0160') for x in ('tablet','phone')] for k in (1,4)}
+                raw=raw.replace('src="media/'+kind+'-0-0161.webp"', 'src="'+small(kind+'-0-0161')+'"',1)
+            slides={str(k):[small(x+'-'+str(k)+'-0161') for x in ('tablet','phone')] for k in (1,4)}
             raw=raw.replace('</body>','<script type="application/json" id="lake-views">'+json.dumps(slides)+'</script></body>')
             for pos in ('center 56%','center'):
                 expr='url("media/altai-lake.webp") '+pos+'/cover'
                 raw=raw.replace(expr,expr+',url("'+small('altai-lake')+'") '+pos+'/cover')
         if name=="updates.html":
-            raw=raw.replace('src="media/dock-0160.webp"', 'src="'+small('dock-0160')+'" srcset="media/dock-0160.webp 2x"')
+            raw=raw.replace('src="media/dock-0161.webp"', 'src="'+small('dock-0161')+'" srcset="media/dock-0161.webp 2x"')
         if name in ("index.html","guide.html","updates.html"):
             if name=="index.html":
                 posters=[]
@@ -113,6 +113,11 @@ def resource_runs(apk,block):
         if count>0:
             runs.append([first,count,first*block-start,path])
     with zipfile.ZipFile(apk) as z, apk.open('rb') as fp:
+        for lang in ("chi_sim","eng","rus"):
+            path="assets/ocr/"+lang+".traineddata"
+            if path in z.namelist():
+                region=stored_region(z,fp,path)
+                if region:add(*region,"app/src/main/"+path)
         for item in ('speech-denis','voices-supplements','ru-reference',
                      'dictionary-details','lexicon','professions','example-model','topic-library'):
             key='assets/'+item+'.bin'
@@ -144,8 +149,8 @@ def optional_packs(web,index):
     todo=[]
     for h in sorted(set(sizes)-direct):
         raw=(pool/(h+'.bin')).read_bytes()
-        z=gzip.compress(raw,compresslevel=5,mtime=0)
-        if len(z)<=len(raw)*.82:
+        z=gzip.compress(raw,compresslevel=7,mtime=0)
+        if len(z)<=len(raw)*.965:
             todo.append((len(z)/len(raw),h,z))
     for _,h,z in sorted(todo):
         if len(z)>spare:continue
@@ -206,9 +211,15 @@ def build(web, folder):
     from apk_reuse import compile_sources
     path=pathlib.Path(__file__).with_name('reuse-sources.json')
     sources=json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+    precise=path.with_name("upgrade-runs.json")
+    upgrades=json.loads(precise.read_text(encoding="utf-8")) if precise.exists() else {}
     for name,spec in index.items():
         older={k:v for k,v in sources.get(name,{}).items() if k!=ver}
         spec['reuse']=compile_sources(folder/name,spec['block'],older)
+        # Only signed targets with the exact recorded digest can use these ranges.
+        exact=upgrades.get(name,{}).get(spec['sha256'],{})
+        if exact:
+            spec['reuse']=list(exact.values())+[item for item in spec['reuse'] if item['version'] not in exact]
         spec['resources']=resource_runs(folder/name,spec['block'])
     optional_packs(web,index)
     inline_manifests(web,manifest,index)

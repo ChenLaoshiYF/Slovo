@@ -402,6 +402,17 @@ public final class WordActivity extends PaperActivity {
         home();
     }
     tabs(next, this::navigateTab);
+    if(frosted && hadPage && !from.equals(next) && Atelier.motion(this)){
+      frost.pageChanged(this);
+      // Keep top and bottom anchored. Avoid a half-transparent flash in the
+      // middle, especially when the user taps another tab before settling.
+      int dir=Integer.compare(tabIndex(next),tabIndex(from));
+      readingArea.setTranslationX(dp(8)*dir);
+      readingArea.setTranslationY(dir==0?dp(5):0);
+      readingArea.setAlpha(.94f);
+      readingArea.animate().translationX(0).translationY(0).alpha(1f).setDuration(205)
+          .setInterpolator(new android.view.animation.PathInterpolator(.2f,.8f,.24f,1f)).start();
+    }
     finishTheme(next);
     feedback.refresh();
     if (next.equals("desk")) desk.resumeSearch();
